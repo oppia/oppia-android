@@ -126,11 +126,32 @@ sudo xcodebuild -license accept
 
 **Step 2: Download the Bazel installer**
 
-Click [here](https://github.com/bazelbuild/bazel/releases/download/6.5.0/bazel-6.5.0-installer-darwin-x86_64.sh) to download the Bazel 6.5.0 binary installer.
+Open Terminal and download the Bazel 6.5.0 installer for your Mac.
+
+**Apple Silicon Macs**
+
+```shell
+curl -fLO https://github.com/bazelbuild/bazel/releases/download/6.5.0/bazel-6.5.0-installer-darwin-arm64.sh
+```
+
+**Intel Macs**
+
+```shell
+curl -fLO https://github.com/bazelbuild/bazel/releases/download/6.5.0/bazel-6.5.0-installer-darwin-x86_64.sh
+```
 
 **Step 3: Run the installer**
 
-Run the Bazel installer as follows:
+From the directory where you downloaded the installer, run the commands for your Mac.
+
+**Apple Silicon Macs**
+
+```shell
+chmod +x "bazel-6.5.0-installer-darwin-arm64.sh"
+./bazel-6.5.0-installer-darwin-arm64.sh --user
+```
+
+**Intel Macs**
 
 ```shell
 chmod +x "bazel-6.5.0-installer-darwin-x86_64.sh"
