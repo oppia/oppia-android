@@ -5,6 +5,24 @@ Tests for general-purpose utilities for parsing & rendering HTML within the app.
 load("//:oppia_android_test.bzl", "oppia_android_test")
 
 oppia_android_test(
+    name = "AccessibleClickableSpansHelperTest",
+    srcs = ["AccessibleClickableSpansHelperTest.kt"],
+    custom_package = "org.oppia.android.util.parser.html",
+    test_class = "org.oppia.android.util.parser.html.AccessibleClickableSpansHelperTest",
+    test_manifest = "//utility:test_manifest",
+    deps = [
+        "//third_party:androidx_core_core-ktx",
+        "//third_party:androidx_test_core",
+        "//third_party:androidx_test_ext_junit",
+        "//third_party:com_google_truth_truth",
+        "//third_party:junit_junit",
+        "//third_party:org_robolectric_robolectric",
+        "//third_party:robolectric_android-all",
+        "//utility/src/main/java/org/oppia/android/util/parser/html:accessible_clickable_spans_helper",
+    ],
+)
+
+oppia_android_test(
     name = "ConceptCardTagHandlerTest",
     srcs = ["ConceptCardTagHandlerTest.kt"],
     custom_package = "org.oppia.android.util.parser.html",

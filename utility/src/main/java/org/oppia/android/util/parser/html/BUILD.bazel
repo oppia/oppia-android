@@ -5,12 +5,24 @@ General-purpose utilities for parsing & rendering HTML within the app.
 load("@io_bazel_rules_kotlin//kotlin:android.bzl", "kt_android_library")
 
 kt_android_library(
+    name = "accessible_clickable_spans_helper",
+    srcs = ["AccessibleClickableSpansHelper.kt"],
+    visibility = ["//utility:__subpackages__"],
+    deps = [
+        "//third_party:androidx_annotation_annotation",
+        "//third_party:androidx_core_core-ktx",
+        "//third_party:androidx_customview_customview",
+    ],
+)
+
+kt_android_library(
     name = "html_parser",
     srcs = [
         "HtmlParser.kt",
     ],
     visibility = ["//:oppia_api_visibility"],
     deps = [
+        ":accessible_clickable_spans_helper",
         ":custom_html_content_handler",
         ":list_item_leading_margin_span",
         ":tag_handlers",

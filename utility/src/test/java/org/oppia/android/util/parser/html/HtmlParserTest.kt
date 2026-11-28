@@ -16,6 +16,7 @@ import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
@@ -1344,7 +1345,7 @@ class HtmlParserTest {
   }
 
   @Test
-  fun testContentDescription_withLinks_includesHrefInDescription() {
+  fun testContentDescription_withLinks_isClearedForAccessibilityNodes() {
     val htmlParser = htmlParserFactory.create(
       resourceBucketName,
       entityType = "",
@@ -1363,9 +1364,309 @@ class HtmlParserTest {
         )
         textView.text = htmlResult
 
-        assertThat(textView.contentDescription.toString()).isEqualTo(
-          "Visit https://www.example.com this website for more information."
+        assertThat(htmlResult.getSpans(0, htmlResult.length, URLSpan::class.java)).hasLength(1)
+        assertThat(textView.contentDescription).isNull()
+        assertThat(ViewCompat.getAccessibilityDelegate(textView)).isNotNull()
+      }
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  @Test
+  fun testHtmlContent_withMultipleLinksInLongText_exposesLinkAccessibilityNodes() {
+    val htmlParser = htmlParserFactory.create(
+      policyOppiaTagActionListener = mockPolicyOppiaTagActionListener,
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+    val longLinkText = "This clickable link starts on one line<br>and continues on the next line"
+    val externalUrl = "https://www.example.com/long-link"
+
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val htmlResult = htmlParser.parseOppiaHtml(
+          "Before the link, <a href=\"$externalUrl\">$longLinkText</a>, and then " +
+            "<oppia-noninteractive-policy link=\"privacy\">Privacy Policy" +
+            "</oppia-noninteractive-policy>.",
+          textView,
+          supportsLinks = true,
+          linkRoleDescription = "localized link"
         )
+        textView.text = htmlResult
+        assertThat(htmlResult.getSpans(0, htmlResult.length, ClickableSpan::class.java))
+          .hasLength(2)
+        assertThat(textView.accessibilityDelegate).isNotNull()
+        textView.layoutParams.width = 180
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+
+        assertThat(textView.layout.lineCount).isGreaterThan(1)
+        val hostNode = AccessibilityNodeInfoCompat.wrap(textView.createAccessibilityNodeInfo())
+        assertThat(hostNode.childCount).isEqualTo(2)
+        assertThat(hostNode.contentDescription).isNull()
+        assertThat(hostNode.text.toString()).isEqualTo(htmlResult.toString())
+        assertThat(hostNode.getChild(0)).isNotNull()
+        assertThat(hostNode.getChild(1)).isNotNull()
+        val firstLinkNodeBounds = android.graphics.Rect()
+        hostNode.getChild(0).getBoundsInParent(firstLinkNodeBounds)
+        assertThat(firstLinkNodeBounds.width()).isLessThan(textView.width)
+        assertThat(firstLinkNodeBounds.height()).isLessThan(textView.height)
+
+        val accessibilityDelegate =
+          checkNotNull(ViewCompat.getAccessibilityDelegate(textView))
+        val accessibilityNodeProvider =
+          checkNotNull(accessibilityDelegate.getAccessibilityNodeProvider(textView))
+        val policyLinkNode =
+          checkNotNull(accessibilityNodeProvider.createAccessibilityNodeInfo(1))
+        assertThat(policyLinkNode.text.toString()).isEqualTo("Privacy Policy")
+        assertThat(policyLinkNode.isClickable).isTrue()
+        assertThat(policyLinkNode.roleDescription).isEqualTo("localized link")
+        assertThat(
+          accessibilityNodeProvider.performAction(
+            1, AccessibilityNodeInfoCompat.ACTION_CLICK, /* arguments= */ null
+          )
+        ).isTrue()
+        verify(mockPolicyOppiaTagActionListener)
+          .onPolicyPageLinkClicked(PolicyType.PRIVACY_POLICY)
+      }
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  @Test
+  fun testHtmlContent_touchOnSecondLink_doesNotHitWrappedFirstLinkBounds() {
+    val htmlParser = htmlParserFactory.create(
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val htmlResult = htmlParser.parseOppiaHtml(
+          "<a href=\"https://www.example.com/first\">First link wraps<br>ok</a> " +
+            "<a href=\"https://www.example.com/second\">second link</a>",
+          textView,
+          supportsLinks = true
+        )
+        textView.text = htmlResult
+        textView.layoutParams.width = 180
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+
+        val clickableSpans = htmlResult.getSpans(
+          0, htmlResult.length, ClickableSpan::class.java
+        ).sortedBy(htmlResult::getSpanStart)
+        assertThat(clickableSpans).hasSize(2)
+        val layout = checkNotNull(textView.layout)
+        val firstLinkStart = htmlResult.getSpanStart(clickableSpans[0])
+        val firstLinkEnd = htmlResult.getSpanEnd(clickableSpans[0])
+        val secondLinkStart = htmlResult.getSpanStart(clickableSpans[1])
+        val firstLinkLastLine = layout.getLineForOffset(firstLinkEnd - 1)
+        assertThat(layout.getLineForOffset(firstLinkStart)).isLessThan(firstLinkLastLine)
+        val secondLinkEnd = htmlResult.getSpanEnd(clickableSpans[1])
+        val secondLinkLine = layout.getLineForOffset(secondLinkStart)
+        assertThat(secondLinkLine).isEqualTo(firstLinkLastLine)
+        val lineStart = layout.getLineStart(secondLinkLine)
+        val textBeforeLinkWidth = textView.paint.measureText(
+          htmlResult.toString(), lineStart, secondLinkStart
+        )
+        val secondLinkWidth = textView.paint.measureText(
+          htmlResult.toString(), secondLinkStart, secondLinkEnd
+        )
+        val touchX =
+          (layout.getLineLeft(secondLinkLine) + textBeforeLinkWidth + secondLinkWidth / 2).toInt() +
+            textView.compoundPaddingLeft - textView.scrollX
+        val touchY =
+          (layout.getLineTop(secondLinkLine) + layout.getLineBottom(secondLinkLine)) / 2
+        + textView.compoundPaddingTop - textView.scrollY
+
+        val helper = checkNotNull(ViewCompat.getAccessibilityDelegate(textView))
+          as AccessibleClickableSpansHelper
+        assertThat(helper.getVirtualViewIdAt(touchX.toFloat(), touchY.toFloat())).isEqualTo(1)
+      }
+    }
+  }
+
+  @Test
+  fun testHtmlContent_reusedTextViewWithoutClickableSpans_removesVirtualLinks() {
+    val htmlParser = htmlParserFactory.create(
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val linkedText = htmlParser.parseOppiaHtml(
+          "<a href=\"https://www.example.com\">Link on the first line<br>and on the next" +
+            " line</a>",
+          textView,
+          supportsLinks = true
+        )
+        textView.text = linkedText
+        textView.layoutParams.width = 180
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+        val linkedHostNode =
+          AccessibilityNodeInfoCompat.wrap(textView.createAccessibilityNodeInfo())
+        assertThat(linkedHostNode.childCount).isEqualTo(1)
+
+        val plainText = htmlParser.parseOppiaHtml(
+          "This plain paragraph has enough words<br>to wrap over multiple lines " +
+            "after the view is reused.",
+          textView
+        )
+        textView.text = plainText
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+
+        assertThat(textView.layout.lineCount).isGreaterThan(1)
+        val plainHostNode =
+          AccessibilityNodeInfoCompat.wrap(textView.createAccessibilityNodeInfo())
+        assertThat(plainHostNode.childCount).isEqualTo(0)
+      }
+    }
+  }
+
+  @Test
+  fun testHtmlContent_withConceptCardLink_preservesContentDescription() {
+    val htmlParser = htmlParserFactory.create(
+      resourceBucketName,
+      entityType = "",
+      entityId = "",
+      imageCenterAlign = false,
+      customOppiaTagActionListener = mockCustomOppiaTagActionListener,
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val htmlResult = htmlParser.parseOppiaHtml(
+          "<oppia-noninteractive-skillreview skill_id-with-value=\"skill_id_1\" " +
+            "text-with-value=\"A concept card link that continues on the next line\"></" +
+            "oppia-noninteractive-skillreview><br>Additional content",
+          textView,
+          supportsLinks = true,
+          supportsConceptCards = true
+        )
+        textView.text = htmlResult
+        assertThat(htmlResult.toString()).contains("A concept card link")
+        textView.layoutParams.width = 180
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+
+        assertThat(textView.layout.lineCount).isGreaterThan(1)
+        val hostNode = AccessibilityNodeInfoCompat.wrap(textView.createAccessibilityNodeInfo())
+        assertThat(hostNode.childCount).isEqualTo(1)
+        assertThat(hostNode.contentDescription.toString()).contains("skill_id_1 concept card")
+      }
+    }
+  }
+
+  @Test
+  fun testHtmlContent_accessibilityHelper_preservesDescriptionSetAfterParsing() {
+    val htmlParser = htmlParserFactory.create(
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val htmlResult = htmlParser.parseOppiaHtml(
+          "<a href=\"https://www.example.com\">Lesson link<br>continued on next line</a>",
+          textView,
+          supportsLinks = true
+        )
+        textView.text = htmlResult
+        textView.contentDescription = "Lesson text with accessible blank replacement"
+        textView.layoutParams.width = 180
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+
+        val hostNode = AccessibilityNodeInfoCompat.wrap(textView.createAccessibilityNodeInfo())
+        assertThat(hostNode.childCount).isEqualTo(1)
+        assertThat(hostNode.contentDescription)
+          .isEqualTo("Lesson text with accessible blank replacement")
+      }
+    }
+  }
+
+  @Test
+  fun testHtmlContent_withUrlAsLinkText_doesNotAddDuplicateUrlSpan() {
+    val htmlParser = htmlParserFactory.create(
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+    val url = "https://www.oppia.org"
+
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val htmlResult = htmlParser.parseOppiaHtml(
+          "<a href=\"$url\">$url</a><br><a href=\"$url\">Read $url</a><br>" +
+            "Additional content that wraps onto another line.",
+          textView,
+          supportsLinks = true
+        )
+        textView.text = htmlResult
+        textView.layoutParams.width = 180
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+
+        assertThat(htmlResult.getSpans(0, htmlResult.length, URLSpan::class.java)).hasLength(2)
+        assertThat(textView.layout.lineCount).isGreaterThan(1)
+        val hostNode = AccessibilityNodeInfoCompat.wrap(textView.createAccessibilityNodeInfo())
+        assertThat(hostNode.childCount).isEqualTo(2)
+      }
+    }
+  }
+
+  @Test
+  fun testHtmlContent_withClickableSpanAndLinkSupportDisabled_doesNotAddAccessibilityHelper() {
+    val htmlParser = htmlParserFactory.create(
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val htmlResult = htmlParser.parseOppiaHtml(
+          "<a href=\"https://www.example.com\">Link on the first line<br>and on the next" +
+            " line</a>",
+          textView,
+          supportsLinks = false
+        )
+        textView.text = htmlResult
+        textView.layoutParams.width = 180
+        textView.measure(
+          View.MeasureSpec.makeMeasureSpec(180, View.MeasureSpec.EXACTLY),
+          View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        textView.layout(0, 0, textView.measuredWidth, textView.measuredHeight)
+
+        assertThat(textView.layout.lineCount).isGreaterThan(1)
+        val hostNode = AccessibilityNodeInfoCompat.wrap(textView.createAccessibilityNodeInfo())
+        assertThat(hostNode.childCount).isEqualTo(0)
       }
     }
   }
@@ -1481,7 +1782,7 @@ class HtmlParserTest {
   }
 
   @Test
-  fun testContentDescription_withPolicyTag_includesPolicyDescription() {
+  fun testContentDescription_withPolicyTag_isClearedForAccessibilityNodes() {
     val htmlParser = htmlParserFactory.create(
       policyOppiaTagActionListener = mockPolicyOppiaTagActionListener,
       displayLocale = appLanguageLocaleHandler.getDisplayLocale()
@@ -1502,10 +1803,10 @@ class HtmlParserTest {
         )
         textView.text = htmlResult
 
-        assertThat(textView.contentDescription.toString()).isEqualTo(
-          "By using %s, you agree to our " +
-            " Link to Terms of Service and Link to Privacy Policy."
-        )
+        assertThat(htmlResult.getSpans(0, htmlResult.length, ClickableSpan::class.java))
+          .hasLength(2)
+        assertThat(textView.contentDescription).isNull()
+        assertThat(ViewCompat.getAccessibilityDelegate(textView)).isNotNull()
       }
     }
   }
