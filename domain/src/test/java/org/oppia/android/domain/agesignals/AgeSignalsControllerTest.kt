@@ -111,6 +111,7 @@ class AgeSignalsControllerTest {
 
     runStartupWithFollowingListener()
 
+    assertThat(testAgeSignalsManager.creationCount).isEqualTo(1)
     assertThat(testAgeSignalsManager.requestCount).isEqualTo(0)
     assertOutcome(Log.ERROR, "Age signals request could not start.")
   }
@@ -126,11 +127,12 @@ class AgeSignalsControllerTest {
   }
 
   @Test
-  fun testCompletedInitialization_missingSdkClass_continuesStartup() {
+  fun testCompletedInitialization_managerCreationLinkageError_continuesStartup() {
     testAgeSignalsManager.creationFailure = NoClassDefFoundError("SDK unavailable")
 
     runStartupWithFollowingListener()
 
+    assertThat(testAgeSignalsManager.creationCount).isEqualTo(1)
     assertThat(testAgeSignalsManager.requestCount).isEqualTo(0)
     assertOutcome(Log.ERROR, "Age signals SDK unavailable.")
   }

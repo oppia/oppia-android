@@ -30,8 +30,7 @@ class AgeSignalsController @Inject constructor(
           oppiaLogger.e("AgeSignalsController", "Failed to ingest age signals", exception)
         }
     } catch (e: RuntimeException) {
-      // Catching Throwable to ensure that any unexpected runtime issues (e.g. missing classes on
-      // non-GMS devices) do not crash the app.
+      // Guard against unexpected runtime failures while creating the manager or requesting signals.
       oppiaLogger.e("AgeSignalsController", "Age signals request could not start.", e)
     } catch (e: LinkageError) {
       // Missing or incompatible SDK classes must not prevent use of non-Play installations.
