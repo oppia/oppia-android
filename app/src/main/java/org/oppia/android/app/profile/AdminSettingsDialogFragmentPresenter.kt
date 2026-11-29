@@ -101,15 +101,10 @@ class AdminSettingsDialogFragmentPresenter @Inject constructor(
           binding.adminSettingsInputPinEditText.startAnimation(
             AnimationUtils.loadAnimation(activity, R.anim.shake)
           )
-          val incorrectPin = binding.adminSettingsInputPinEditText.text.toString()
           with(lifecycleSafeTimerFactory) {
             fragment.runWithDelay(CLEAR_INCORRECT_PIN_DELAY_MILLIS) {
-              // Keep any new input typed during the delay.
-              if (binding.adminSettingsInputPinEditText.text.toString() == incorrectPin) {
-                // Clear inputPin first so that onTextChanged keeps the error message visible.
-                adminViewModel.inputPin.set("")
-                binding.adminSettingsInputPinEditText.setText("")
-              }
+              // Clearing the input also clears the error message through onTextChanged.
+              binding.adminSettingsInputPinEditText.setText("")
             }
           }
         }

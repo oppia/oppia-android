@@ -442,7 +442,7 @@ class PinPasswordActivityTest {
   }
 
   @Test
-  fun testPinPassword_withUser_forgot_inputWrongAdminPin_clearsInputAndKeepsError() {
+  fun testPinPassword_withUser_forgot_inputWrongAdminPin_clearsInputAndError() {
     setUpTestApplicationComponent()
     launch<PinPasswordActivity>(
       PinPasswordActivity.createPinPasswordActivityIntent(
@@ -460,7 +460,6 @@ class PinPasswordActivityTest {
         )
       ).inRoot(isDialog())
         .perform(appendText("1234"), closeSoftKeyboard())
-
       onView(withText(context.getString(R.string.admin_settings_submit)))
         .inRoot(isDialog())
         .perform(click())
@@ -485,12 +484,29 @@ class PinPasswordActivityTest {
 
       testCoroutineDispatchers.advanceTimeBy(delayTimeMillis = TimeUnit.SECONDS.toMillis(1))
 
+      // After the delay, both the PIN and the error are cleared.
       onView(
         allOf(
           withId(R.id.admin_settings_input_pin_edit_text),
           isDescendantOfA(withId(R.id.admin_settings_input_pin))
         )
       ).inRoot(isDialog()).check(matches(withText("")))
+      onView(withId(R.id.admin_settings_input_pin))
+        .inRoot(isDialog())
+        .check(matches(hasNoErrorText()))
+
+      // Another incorrect PIN shows the error again.
+      onView(
+        allOf(
+          withId(R.id.admin_settings_input_pin_edit_text),
+          isDescendantOfA(withId(R.id.admin_settings_input_pin))
+        )
+      ).inRoot(isDialog())
+        .perform(appendText("4321"), closeSoftKeyboard())
+      onView(withText(context.getString(R.string.admin_settings_submit)))
+        .inRoot(isDialog())
+        .perform(click())
+      testCoroutineDispatchers.runCurrent()
       onView(withId(R.id.admin_settings_input_pin))
         .inRoot(isDialog())
         .check(
@@ -500,61 +516,6 @@ class PinPasswordActivityTest {
             )
           )
         )
-
-      // Typing a new character dismisses the error.
-      onView(
-        allOf(
-          withId(R.id.admin_settings_input_pin_edit_text),
-          isDescendantOfA(withId(R.id.admin_settings_input_pin))
-        )
-      ).inRoot(isDialog())
-        .perform(appendText("1"), closeSoftKeyboard())
-      testCoroutineDispatchers.runCurrent()
-      onView(withId(R.id.admin_settings_input_pin))
-        .inRoot(isDialog())
-        .check(matches(hasNoErrorText()))
-    }
-  }
-
-  @Test
-  fun testPinPassword_withUser_forgot_inputWrongAdminPinThenTypeDuringDelay_keepsNewInput() {
-    setUpTestApplicationComponent()
-    launch<PinPasswordActivity>(
-      PinPasswordActivity.createPinPasswordActivityIntent(
-        context = context,
-        adminPin = adminPin,
-        profileId = userId
-      )
-    ).use {
-      onView(withId(R.id.forgot_pin)).perform(click())
-      testCoroutineDispatchers.runCurrent()
-      onView(
-        allOf(
-          withId(R.id.admin_settings_input_pin_edit_text),
-          isDescendantOfA(withId(R.id.admin_settings_input_pin))
-        )
-      ).inRoot(isDialog())
-        .perform(appendText("1234"), closeSoftKeyboard())
-      onView(withText(context.getString(R.string.admin_settings_submit)))
-        .inRoot(isDialog())
-        .perform(click())
-      testCoroutineDispatchers.runCurrent()
-
-      onView(
-        allOf(
-          withId(R.id.admin_settings_input_pin_edit_text),
-          isDescendantOfA(withId(R.id.admin_settings_input_pin))
-        )
-      ).inRoot(isDialog())
-        .perform(appendText("5"), closeSoftKeyboard())
-      testCoroutineDispatchers.advanceTimeBy(delayTimeMillis = TimeUnit.SECONDS.toMillis(1))
-
-      onView(
-        allOf(
-          withId(R.id.admin_settings_input_pin_edit_text),
-          isDescendantOfA(withId(R.id.admin_settings_input_pin))
-        )
-      ).inRoot(isDialog()).check(matches(withText("12345")))
     }
   }
 
