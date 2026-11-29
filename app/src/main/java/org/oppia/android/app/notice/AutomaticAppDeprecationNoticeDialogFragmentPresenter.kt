@@ -12,16 +12,23 @@ import javax.inject.Inject
 class AutomaticAppDeprecationNoticeDialogFragmentPresenter @Inject constructor(
   private val activity: AppCompatActivity
 ) {
-  private val deprecationNoticeExitAppListener by lazy {
-    activity as DeprecationNoticeExitAppListener
+  private val deprecationNoticeActionListener by lazy {
+    activity as DeprecationNoticeActionListener
   }
 
   fun handleOnCreateDialog(): Dialog {
-    val dialog = AlertDialog.Builder(activity)
+    val dialog = AlertDialog.Builder(activity, R.style.DeprecationAlertDialogTheme)
       .setTitle(R.string.unsupported_app_version_dialog_title)
       .setMessage(R.string.unsupported_app_version_dialog_message)
+      .setPositiveButton(R.string.forced_app_update_dialog_update_button_text) { _, _ ->
+        deprecationNoticeActionListener.onActionButtonClicked(
+          DeprecationNoticeActionResponse.Update
+        )
+      }
       .setNegativeButton(R.string.unsupported_app_version_dialog_close_button_text) { _, _ ->
-        deprecationNoticeExitAppListener.onCloseAppButtonClicked()
+        deprecationNoticeActionListener.onActionButtonClicked(
+          DeprecationNoticeActionResponse.Close
+        )
       }
       .setCancelable(false)
       .create()

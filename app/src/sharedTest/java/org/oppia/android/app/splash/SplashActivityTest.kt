@@ -14,7 +14,9 @@ import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasData
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
@@ -26,6 +28,7 @@ import dagger.Component
 import dagger.Module
 import dagger.Provides
 import org.hamcrest.Matcher
+import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.not
 import org.junit.After
 import org.junit.Before
@@ -302,6 +305,16 @@ class SplashActivityTest {
         assertThat(activity.isFinishing).isTrue()
       }
     }
+  }
+
+  @Test
+  fun testOpenApp_expired_deprecationDisabled_clickUpdate_opensPlayStoreAndFinishesActivity() {
+    checkExpiredAppUpdateOpensPlayStore(appAndOsDeprecationEnabled = false)
+  }
+
+  @Test
+  fun testOpenApp_expired_deprecationEnabled_clickUpdate_opensPlayStoreAndFinishesActivity() {
+    checkExpiredAppUpdateOpensPlayStore(appAndOsDeprecationEnabled = true)
   }
 
   @Test
@@ -1395,6 +1408,31 @@ class SplashActivityTest {
       it.addCategory(Intent.CATEGORY_LAUNCHER)
     }
     ActivityScenario.launch<SplashActivity>(openFromLauncher).use(testBlock)
+  }
+
+  private fun checkExpiredAppUpdateOpensPlayStore(appAndOsDeprecationEnabled: Boolean) {
+    TestPlatformParameterModule.forceEnableAppAndOsDeprecation(appAndOsDeprecationEnabled)
+    initializeTestApplication()
+    setAutoAppExpirationEnabled(enabled = true)
+    setAutoAppExpirationDate(dateStringBeforeToday())
+    val storeIntent = allOf(
+      hasAction(Intent.ACTION_VIEW),
+      hasData("market://details?id=${context.packageName}")
+    )
+    Intents.intending(storeIntent).respondWith(Instrumentation.ActivityResult(0, null))
+
+    launchSplashActivityFully { scenario ->
+      onView(withText(R.string.forced_app_update_dialog_update_button_text))
+        .inRoot(isDialog())
+        .check(matches(isDisplayed()))
+        .perform(click())
+      testCoroutineDispatchers.advanceUntilIdle()
+
+      intended(storeIntent)
+      scenario.onActivity { activity ->
+        assertThat(activity.isFinishing).isTrue()
+      }
+    }
   }
 
   private fun setAutoAppExpirationEnabled(enabled: Boolean) {
