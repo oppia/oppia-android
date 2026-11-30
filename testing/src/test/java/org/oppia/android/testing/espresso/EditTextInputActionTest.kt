@@ -110,6 +110,22 @@ class EditTextInputActionTest {
   }
 
   @Test
+  @Config(application = Application::class)
+  fun testReplaceText_withoutInjectorProvider_throwsException() {
+    runWithLaunchedActivity {
+      onActivity { activity ->
+        val editText = EditText(activity)
+        val exception = assertThrows<IllegalStateException> {
+          replaceText("45").perform(null, editText)
+        }
+        assertThat(exception).hasMessageThat().contains(
+          "The test application context must implement TestCoroutineDispatchersInjectorProvider"
+        )
+      }
+    }
+  }
+
+  @Test
   fun testReplaceText_replaces_value_in_robolectric() {
     runWithLaunchedActivity {
       onActivity { activity ->
@@ -151,6 +167,36 @@ class EditTextInputActionTest {
     }
   }
 
+  @Test
+  fun testAppendText_runsCurrentDispatchers() {
+    runWithLaunchedActivity {
+      onActivity { activity ->
+        val testApp = ApplicationProvider.getApplicationContext<TestApplication>()
+        val initialCallCount = testApp.fakeDispatchers.runCurrentCallCount
+        val editText = EditText(activity)
+
+        appendText("123").perform(null, editText)
+
+        assertThat(testApp.fakeDispatchers.runCurrentCallCount).isEqualTo(initialCallCount + 1)
+      }
+    }
+  }
+
+  @Test
+  fun testReplaceText_runsCurrentDispatchers() {
+    runWithLaunchedActivity {
+      onActivity { activity ->
+        val testApp = ApplicationProvider.getApplicationContext<TestApplication>()
+        val initialCallCount = testApp.fakeDispatchers.runCurrentCallCount
+        val editText = EditText(activity)
+
+        replaceText("123").perform(null, editText)
+
+        assertThat(testApp.fakeDispatchers.runCurrentCallCount).isEqualTo(initialCallCount + 1)
+      }
+    }
+  }
+
   private fun runWithLaunchedActivity(
     testBlock: ActivityScenario<TextInputActionTestActivity>.() -> Unit
   ) {
@@ -160,20 +206,27 @@ class EditTextInputActionTest {
   }
 
   class TestApplication : Application(), TestCoroutineDispatchersInjectorProvider {
+    val fakeDispatchers = FakeTestCoroutineDispatchers()
+
     private val testCoroutineDispatchersInjector = object : TestCoroutineDispatchersInjector {
-      override fun getTestCoroutineDispatchers(): TestCoroutineDispatchers {
-        return object : TestCoroutineDispatchers {
-          override fun registerIdlingResource() {}
-          override fun unregisterIdlingResource() {}
-          override fun runCurrent() {}
-          override fun advanceTimeBy(delayTimeMillis: Long) {}
-          override fun advanceUntilIdle() {}
-        }
-      }
+      override fun getTestCoroutineDispatchers(): TestCoroutineDispatchers = fakeDispatchers
     }
 
     override fun getTestCoroutineDispatchersInjector(): TestCoroutineDispatchersInjector {
       return testCoroutineDispatchersInjector
     }
+  }
+
+  class FakeTestCoroutineDispatchers : TestCoroutineDispatchers {
+    var runCurrentCallCount = 0
+      private set
+
+    override fun registerIdlingResource() {}
+    override fun unregisterIdlingResource() {}
+    override fun runCurrent() {
+      runCurrentCallCount++
+    }
+    override fun advanceTimeBy(delayTimeMillis: Long) {}
+    override fun advanceUntilIdle() {}
   }
 }

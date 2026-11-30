@@ -19,8 +19,9 @@ import org.oppia.android.testing.threading.TestCoroutineDispatchersInjectorProvi
  * 'android:digits' or other filters. See https://github.com/robolectric/robolectric/issues/5110
  * for specifics.
  *
- * Note that tests using this action must have their test [Application] context implement
- * [TestCoroutineDispatchersInjectorProvider].
+ * Note that Robolectric tests using this action must have their test [Application] context
+ * implement [TestCoroutineDispatchersInjectorProvider], and their test component extend
+ * [org.oppia.android.testing.threading.TestCoroutineDispatchersInjector].
  */
 object EditTextInputAction {
   /**
@@ -52,21 +53,19 @@ object EditTextInputAction {
       override fun perform(uiController: UiController?, view: View?) {
         // Appending text only works on Robolectric, whereas Espresso needs to use typeText().
         if (Build.FINGERPRINT.contains("robolectric", ignoreCase = true)) {
+          val application = ApplicationProvider.getApplicationContext<Application>()
+          val provider = checkNotNull(application as? TestCoroutineDispatchersInjectorProvider) {
+            "The test application context must implement" +
+              " TestCoroutineDispatchersInjectorProvider to use EditTextInputAction." +
+              " Found: ${application::class.java.name}"
+          }
           val editText = view as? EditText
           if (isAppend) {
             editText?.append(text)
           } else {
             editText?.setText(text)
           }
-          val context = ApplicationProvider.getApplicationContext<Application>()
-          val provider = context as? TestCoroutineDispatchersInjectorProvider
-          val dispatchers =
-            provider?.getTestCoroutineDispatchersInjector()?.getTestCoroutineDispatchers()
-          checkNotNull(dispatchers) {
-            "The test application context must implement" +
-              " TestCoroutineDispatchersInjectorProvider to use EditTextInputAction."
-          }
-          dispatchers.runCurrent()
+          provider.getTestCoroutineDispatchersInjector().getTestCoroutineDispatchers().runCurrent()
         } else {
           baseAction.perform(uiController, view)
         }
