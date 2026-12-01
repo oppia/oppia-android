@@ -12,8 +12,6 @@ import org.oppia.android.app.model.NumberUnitExpression
 import org.oppia.android.app.model.NumberWithUnitsExpression
 import org.oppia.android.testing.math.FractionSubject.Companion.assertThat
 
-// TODO(#6151): Add tests for this class.
-
 /**
  * Truth subject for verifying properties of [NumberWithUnitsExpression]s.
  *
