@@ -2,6 +2,7 @@ package org.oppia.android.domain.profile
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -64,10 +65,14 @@ import org.oppia.android.util.logging.LogLevel
 import org.oppia.android.util.logging.SyncStatusModule
 import org.oppia.android.util.networking.NetworkConnectionUtilDebugModule
 import org.oppia.android.util.threading.BackgroundDispatcher
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -695,6 +700,52 @@ class ProfileManagementControllerTest {
     monitorFactory.waitForNextSuccessfulResult(updateProvider)
     val profile = monitorFactory.waitForNextSuccessfulResult(profileProvider)
     assertThat(profile.avatar.avatarColorRgb).isEqualTo(DEFAULT_AVATAR_COLOR_RGB)
+  }
+
+  @Test
+  fun testUpdateProfileAvatar_withImageUri_closesExifInputStream() {
+    setUpTestApplicationComponent()
+    addTestProfiles()
+
+    val pngBytes = createTestAvatarPngBytes()
+    var closeCount = 0
+    val reusableTrackedStream = object : InputStream() {
+      private var delegate = ByteArrayInputStream(pngBytes)
+
+      override fun read(): Int = delegate.read()
+
+      override fun read(b: ByteArray, off: Int, len: Int): Int = delegate.read(b, off, len)
+
+      override fun available(): Int = delegate.available()
+
+      override fun close() {
+        closeCount++
+        delegate = ByteArrayInputStream(pngBytes)
+      }
+    }
+
+    val testUri = Uri.parse("content://org.oppia.android.test.avatar/avatar.png")
+    Shadows.shadowOf(context.contentResolver).registerInputStream(testUri, reusableTrackedStream)
+
+    val updateProvider = profileManagementController.updateProfileAvatar(
+      PROFILE_ID_2,
+      avatarImagePath = testUri,
+      colorRgb = DEFAULT_AVATAR_COLOR_RGB
+    )
+    val profileProvider = profileManagementController.getProfile(PROFILE_ID_2)
+
+    monitorFactory.waitForNextSuccessfulResult(updateProvider)
+    val profile = monitorFactory.waitForNextSuccessfulResult(profileProvider)
+    assertThat(profile.avatar.avatarImageUri).isNotEmpty()
+    assertThat(closeCount).isAtLeast(1)
+  }
+
+  private fun createTestAvatarPngBytes(): ByteArray {
+    val bitmap = Bitmap.createBitmap(/* width= */ 10, /* height= */ 10, Bitmap.Config.ARGB_8888)
+    return ByteArrayOutputStream().use { outputStream ->
+      bitmap.compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, outputStream)
+      outputStream.toByteArray()
+    }
   }
 
   @Test
