@@ -8,7 +8,6 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.text.Html
@@ -280,6 +279,9 @@ class UrlImageParser private constructor(
         var drawableHeight = drawable.intrinsicHeight.toFloat()
         val maxContentItemPadding =
           context.resources.getDimensionPixelSize(R.dimen.maximum_content_item_padding)
+        val blockBackgroundPadding = if (proxyDrawable.shouldDrawBackground()) {
+          proxyDrawable.backgroundPadding
+        } else 0
         if (autoResizeImage) {
           // Treat the drawable's dimensions as dp so that the image scales for higher density
           // displays.
@@ -304,8 +306,9 @@ class UrlImageParser private constructor(
             drawableWidth *= multipleFactor
           }
 
-          val maximumImageSize = maxAvailableWidth - maxContentItemPadding
-          if (drawableWidth >= maximumImageSize) {
+          val maximumImageSize =
+            maxAvailableWidth - maxContentItemPadding - 2 * blockBackgroundPadding
+          if (maximumImageSize > 0 && drawableWidth >= maximumImageSize) {
             // The multipleFactor value is used to make sure that the aspect ratio of the image
             // remains the same. Example: Height is 420, width is 440 and maximumImageSize is 200.
             // Then multipleFactor will be (200/440). The new height will be 191 and new width will
@@ -326,15 +329,18 @@ class UrlImageParser private constructor(
           drawableWidth -= maxContentItemPadding
         }
 
+        val totalWidth = drawableWidth + 2 * blockBackgroundPadding
+        val totalHeight = drawableHeight + 2 * blockBackgroundPadding
+
         val drawableLeft = if (imageCenterAlign && !isRTLMode()) {
-          calculateInitialMargin(maxAvailableWidth, drawableWidth)
+          calculateInitialMargin(maxAvailableWidth, totalWidth)
         } else {
           0f
         }
 
         val drawableTop = 0f
-        val drawableRight = drawableLeft + drawableWidth
-        val drawableBottom = drawableTop + drawableHeight
+        val drawableRight = drawableLeft + totalWidth
+        val drawableBottom = drawableTop + totalHeight
         return Rect(
           drawableLeft.toInt(), drawableTop.toInt(), drawableRight.toInt(), drawableBottom.toInt()
         )
@@ -469,6 +475,14 @@ class UrlImageParser private constructor(
     val cornerRadius by lazy {
       context.resources.getDimension(R.dimen.block_image_background_corner_radius)
     }
+    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
+    val backgroundPadding by lazy {
+      context.resources.getDimensionPixelSize(R.dimen.block_image_background_padding)
+    }
+
+    internal fun shouldDrawBackground(): Boolean {
+      return isBlockImage && Color.alpha(backgroundPaint.color) > 0
+    }
 
     /** Initializes the drawable with the specified root [Drawable] and [bounds]. */
     fun initialize(drawable: Drawable, bounds: Rect) {
@@ -478,11 +492,28 @@ class UrlImageParser private constructor(
 
     override fun draw(canvas: Canvas) {
       val currentDrawable = drawable ?: return
-      if (isBlockImage && Color.alpha(backgroundPaint.color) > 0 && !bounds.isEmpty) {
-        val rectF = RectF(bounds)
-        canvas.drawRoundRect(rectF, cornerRadius, cornerRadius, backgroundPaint)
+      if (shouldDrawBackground() && !bounds.isEmpty) {
+        canvas.drawRoundRect(
+          bounds.left.toFloat(),
+          bounds.top.toFloat(),
+          bounds.right.toFloat(),
+          bounds.bottom.toFloat(),
+          cornerRadius,
+          cornerRadius,
+          backgroundPaint
+        )
+        val padding = backgroundPadding.takeIf {
+          bounds.width() > it * 2 && bounds.height() > it * 2
+        } ?: 0
+        currentDrawable.setBounds(
+          bounds.left + padding,
+          bounds.top + padding,
+          bounds.right - padding,
+          bounds.bottom - padding
+        )
+      } else {
+        currentDrawable.bounds = bounds
       }
-      currentDrawable.bounds = bounds
       currentDrawable.draw(canvas)
     }
 

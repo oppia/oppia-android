@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Looper
 import android.widget.TextView
@@ -21,10 +20,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyFloat
-import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
@@ -33,7 +30,6 @@ import org.mockito.junit.MockitoRule
 import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModule
 import org.oppia.android.testing.TestImageLoaderModule
 import org.oppia.android.testing.TestLogReportingModule
-import org.oppia.android.testing.mockito.capture
 import org.oppia.android.testing.platformparameter.TestPlatformParameterModule
 import org.oppia.android.testing.robolectric.RobolectricModule
 import org.oppia.android.testing.threading.TestDispatcherModule
@@ -44,6 +40,7 @@ import org.oppia.android.util.logging.LoggerModule
 import org.oppia.android.util.parser.html.CustomHtmlContentHandler.ImageRetriever.Type.BLOCK_IMAGE
 import org.oppia.android.util.parser.html.CustomHtmlContentHandler.ImageRetriever.Type.INLINE_TEXT_IMAGE
 import org.robolectric.Shadows
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -321,6 +318,15 @@ class UrlImageParserTest {
   }
 
   @Test
+  fun testLoadDrawable_inlineSvg_createsNonBlockImageProxyDrawable() {
+    val drawable = urlImageParser.loadDrawable("test_image.svg", INLINE_TEXT_IMAGE)
+
+    assertThat(drawable).isInstanceOf(UrlImageParser.ProxyDrawable::class.java)
+    val proxyDrawable = drawable as UrlImageParser.ProxyDrawable
+    assertThat(proxyDrawable.isBlockImage).isFalse()
+  }
+
+  @Test
   fun testLoadMathDrawable_createsNonBlockImageProxyDrawable() {
     val drawable = urlImageParser.loadMathDrawable(
       rawLatex = "\\frac{2}{6}",
@@ -335,9 +341,13 @@ class UrlImageParserTest {
   }
 
   @Test
-  fun testProxyDrawable_draw_blockImageWithOpaqueBackground_drawsRoundedBackground() {
-    val proxyDrawable = UrlImageParser.ProxyDrawable(context, isBlockImage = true)
-    proxyDrawable.backgroundPaint.color = Color.WHITE
+  @Config(qualifiers = "night")
+  fun testProxyDrawable_nightMode_blockImage_hasWhiteBackgroundAndDrawsPaddedRoundedRect() {
+    val proxyDrawable = urlImageParser.loadDrawable(
+      "test_image.svg", BLOCK_IMAGE
+    ) as UrlImageParser.ProxyDrawable
+    assertThat(proxyDrawable.backgroundPaint.color).isEqualTo(Color.WHITE)
+
     val mockDrawable = mock(Drawable::class.java)
     val mockCanvas = mock(Canvas::class.java)
     val bounds = Rect(0, 0, 100, 100)
@@ -345,21 +355,34 @@ class UrlImageParserTest {
 
     proxyDrawable.draw(mockCanvas)
 
-    val rectCaptor = ArgumentCaptor.forClass(RectF::class.java)
     verify(mockCanvas).drawRoundRect(
-      capture(rectCaptor),
-      eq(proxyDrawable.cornerRadius),
-      eq(proxyDrawable.cornerRadius),
-      eq(proxyDrawable.backgroundPaint)
+      bounds.left.toFloat(),
+      bounds.top.toFloat(),
+      bounds.right.toFloat(),
+      bounds.bottom.toFloat(),
+      proxyDrawable.cornerRadius,
+      proxyDrawable.cornerRadius,
+      proxyDrawable.backgroundPaint
     )
-    assertThat(rectCaptor.value).isEqualTo(RectF(bounds))
+    val padding = proxyDrawable.backgroundPadding
+    assertThat(padding).isGreaterThan(0)
+    verify(mockDrawable).setBounds(
+      bounds.left + padding,
+      bounds.top + padding,
+      bounds.right - padding,
+      bounds.bottom - padding
+    )
     verify(mockDrawable).draw(mockCanvas)
   }
 
   @Test
-  fun testProxyDrawable_draw_blockImageWithTransparentBackground_doesNotDrawBackground() {
-    val proxyDrawable = UrlImageParser.ProxyDrawable(context, isBlockImage = true)
-    proxyDrawable.backgroundPaint.color = Color.TRANSPARENT
+  @Config(qualifiers = "notnight")
+  fun testProxyDrawable_lightMode_blockImage_hasTransparentBackgroundAndDoesNotDrawBackground() {
+    val proxyDrawable = urlImageParser.loadDrawable(
+      "test_image.svg", BLOCK_IMAGE
+    ) as UrlImageParser.ProxyDrawable
+    assertThat(proxyDrawable.backgroundPaint.color).isEqualTo(Color.TRANSPARENT)
+
     val mockDrawable = mock(Drawable::class.java)
     val mockCanvas = mock(Canvas::class.java)
     val bounds = Rect(0, 0, 100, 100)
@@ -368,18 +391,24 @@ class UrlImageParserTest {
     proxyDrawable.draw(mockCanvas)
 
     verify(mockCanvas, never()).drawRoundRect(
-      any(RectF::class.java),
+      anyFloat(),
+      anyFloat(),
+      anyFloat(),
+      anyFloat(),
       anyFloat(),
       anyFloat(),
       any(Paint::class.java)
     )
+    verify(mockDrawable).bounds = bounds
     verify(mockDrawable).draw(mockCanvas)
   }
 
   @Test
-  fun testProxyDrawable_draw_nonBlockImage_doesNotDrawBackground() {
-    val proxyDrawable = UrlImageParser.ProxyDrawable(context, isBlockImage = false)
-    proxyDrawable.backgroundPaint.color = Color.WHITE
+  @Config(qualifiers = "night")
+  fun testProxyDrawable_nightMode_inlineSvg_doesNotDrawBackground() {
+    val proxyDrawable = urlImageParser.loadDrawable(
+      "test_image.svg", INLINE_TEXT_IMAGE
+    ) as UrlImageParser.ProxyDrawable
     val mockDrawable = mock(Drawable::class.java)
     val mockCanvas = mock(Canvas::class.java)
     val bounds = Rect(0, 0, 100, 100)
@@ -388,11 +417,15 @@ class UrlImageParserTest {
     proxyDrawable.draw(mockCanvas)
 
     verify(mockCanvas, never()).drawRoundRect(
-      any(RectF::class.java),
+      anyFloat(),
+      anyFloat(),
+      anyFloat(),
+      anyFloat(),
       anyFloat(),
       anyFloat(),
       any(Paint::class.java)
     )
+    verify(mockDrawable).bounds = bounds
     verify(mockDrawable).draw(mockCanvas)
   }
 
