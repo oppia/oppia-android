@@ -124,6 +124,64 @@ class AnalyticsControllerTest {
   }
 
   @Test
+  fun testController_productionExploration_withProfile_capturesProfileContext() {
+    setUpTestApplicationComponent(enableOnboardingFlowV2 = true)
+    val profileId = addNewProfileAndLogIn()
+
+    analyticsController.logImportantEvent(
+      EventLog.Context.newBuilder().setStartExplorationContext(
+        EventLog.ExplorationContext.newBuilder().setLearnerDetails(
+          EventLog.LearnerDetailsContext.newBuilder().setInstallId("installation")
+        )
+      ).build(),
+      profileId, TEST_TIMESTAMP
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    assertThat(fakeAnalyticsEventLogger.getMostRecentEvent().profileContext.profileId)
+      .isEqualTo(profileId)
+  }
+
+  @Test
+  fun testController_studyExploration_withProfile_omitsNewProfileContext() {
+    setUpTestApplicationComponent(
+      enableOnboardingFlowV2 = true, enableLoggingLearnerStudyIds = true
+    )
+    val profileId = addNewProfileAndLogIn()
+
+    analyticsController.logImportantEvent(
+      EventLog.Context.newBuilder().setStartExplorationContext(
+        EventLog.ExplorationContext.newBuilder().setLearnerDetails(
+          EventLog.LearnerDetailsContext.newBuilder().setLearnerId("study-learner")
+        )
+      ).build(),
+      profileId, TEST_TIMESTAMP
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    assertThat(fakeAnalyticsEventLogger.getMostRecentEvent().hasProfileContext()).isFalse()
+  }
+
+  @Test
+  fun testController_studyExploration_withStudyLoggingDisabled_capturesProfileContext() {
+    setUpTestApplicationComponent(enableOnboardingFlowV2 = true)
+    val profileId = addNewProfileAndLogIn()
+
+    analyticsController.logImportantEvent(
+      EventLog.Context.newBuilder().setStartExplorationContext(
+        EventLog.ExplorationContext.newBuilder().setLearnerDetails(
+          EventLog.LearnerDetailsContext.newBuilder().setLearnerId("study-learner")
+        )
+      ).build(),
+      profileId, TEST_TIMESTAMP
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    assertThat(fakeAnalyticsEventLogger.getMostRecentEvent().profileContext.profileId)
+      .isEqualTo(profileId)
+  }
+
+  @Test
   fun testController_eligibleEvent_flagOff_capturesProfileWithoutType() {
     setUpTestApplicationComponent()
     val profileId = addNewProfileAndLogIn()
@@ -221,6 +279,41 @@ class AnalyticsControllerTest {
     val context = fakeAnalyticsEventLogger.getMostRecentEvent().profileContext
     assertThat(context.profileId).isEqualTo(profileId)
     assertThat(context.profileType).isEqualTo(ProfileType.PROFILE_TYPE_UNSPECIFIED)
+  }
+
+  @Test
+  fun testController_openHomeBeforeProfileMigration_omitsTypeUntilMigrationCompletes() {
+    setUpTestApplicationComponent(enableOnboardingFlowV2 = true)
+    val profileId = addNewProfileAndLogIn()
+    profileCacheStore.store.storeDataAsync(updateInMemoryCache = true) { database ->
+      database.toBuilder().putProfiles(
+        profileId.internalId,
+        database.profilesMap.getValue(profileId.internalId).toBuilder()
+          .clearProfileType().build()
+      ).build()
+    }.waitForSuccessfulResult()
+
+    analyticsController.logImportantEvent(
+      oppiaLogger.createOpenHomeContext(), profileId, TEST_TIMESTAMP
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    val firstEvent = fakeAnalyticsEventLogger.getMostRecentEvent()
+    assertThat(firstEvent.profileContext.profileId).isEqualTo(profileId)
+    assertThat(firstEvent.profileContext.profileType)
+      .isEqualTo(ProfileType.PROFILE_TYPE_UNSPECIFIED)
+
+    monitorFactory.waitForNextSuccessfulResult(
+      profileManagementController.getProfile(profileId.toProfileIdPreservingZero())
+    )
+    testCoroutineDispatchers.runCurrent()
+    analyticsController.logImportantEvent(
+      oppiaLogger.createOpenHomeContext(), profileId, TEST_TIMESTAMP + 1
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    assertThat(fakeAnalyticsEventLogger.getMostRecentEvent().profileContext.profileType)
+      .isEqualTo(ProfileType.ADDITIONAL_LEARNER)
   }
 
   @Test
@@ -1413,10 +1506,12 @@ class AnalyticsControllerTest {
 
   private fun setUpTestApplicationComponent(
     enableLearnerStudyAnalytics: Boolean = false,
-    enableOnboardingFlowV2: Boolean = false
+    enableOnboardingFlowV2: Boolean = false,
+    enableLoggingLearnerStudyIds: Boolean = false
   ) {
     TestPlatformParameterModule.forceEnableLearnerStudyAnalytics(enableLearnerStudyAnalytics)
     TestPlatformParameterModule.forceEnableOnboardingFlowV2(enableOnboardingFlowV2)
+    TestPlatformParameterModule.forceEnableLoggingLearnerStudyIds(enableLoggingLearnerStudyIds)
     ApplicationProvider.getApplicationContext<TestApplication>().inject(this)
   }
 

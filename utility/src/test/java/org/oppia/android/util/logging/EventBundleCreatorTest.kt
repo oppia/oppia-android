@@ -240,6 +240,55 @@ class EventBundleCreatorTest {
   }
 
   @Test
+  fun testFillEventBundle_productionExploration_includesProfileAndRedactsStudyIdentifiers() {
+    setUpTestApplicationComponentWithoutLearnerAnalyticsStudy()
+    val bundle = Bundle()
+    val event = EventLog.newBuilder()
+      .setContext(
+        EventLog.Context.newBuilder().setStartExplorationContext(
+          ExplorationContext.newBuilder().setLearnerDetails(
+            LearnerDetailsContext.newBuilder().setLearnerId("study-learner")
+              .setInstallId("installation")
+          )
+        )
+      ).setProfileContext(
+        EventLog.ProfileContext.newBuilder()
+          .setProfileId(LegacyProfileId.newBuilder().setInternalId(0))
+          .setProfileType(ProfileType.SOLE_LEARNER)
+      ).build()
+
+    eventBundleCreator.fillEventBundle(event, bundle)
+
+    assertThat(bundle.getInt("profile_id", -1)).isEqualTo(0)
+    assertThat(bundle.getString("profile_type")).isEqualTo("sole_learner")
+    assertThat(bundle.keySet().none { it.endsWith("install_id") }).isTrue()
+    assertThat(bundle.keySet().none { it.endsWith("learner_id") }).isTrue()
+  }
+
+  @Test
+  fun testFillEventBundle_studyExploration_withStudyLoggingEnabled_omitsNewProfileMetadata() {
+    setUpTestApplicationComponentWithLearnerAnalyticsStudy()
+    val bundle = Bundle()
+    val event = EventLog.newBuilder()
+      .setContext(
+        EventLog.Context.newBuilder().setStartExplorationContext(
+          ExplorationContext.newBuilder().setLearnerDetails(
+            LearnerDetailsContext.newBuilder().setLearnerId("study-learner")
+          )
+        )
+      ).setProfileContext(
+        EventLog.ProfileContext.newBuilder()
+          .setProfileId(LegacyProfileId.newBuilder().setInternalId(0))
+          .setProfileType(ProfileType.SOLE_LEARNER)
+      ).build()
+
+    eventBundleCreator.fillEventBundle(event, bundle)
+
+    assertThat(bundle.containsKey("profile_id")).isFalse()
+    assertThat(bundle.containsKey("profile_type")).isFalse()
+  }
+
+  @Test
   fun testFillEventBundle_invalidProfileId_omitsMetadata() {
     setUpTestApplicationComponent()
     val bundle = Bundle()

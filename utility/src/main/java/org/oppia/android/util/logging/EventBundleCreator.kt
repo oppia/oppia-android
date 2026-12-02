@@ -193,7 +193,9 @@ class EventBundleCreator @Inject constructor(
     bundle.putInt(
       "screen_density", screenDensity
     )
-    if (EventProfileContextPolicy.canIncludeProfileContext(eventLog.context) &&
+    if (EventProfileContextPolicy.canIncludeProfileContext(
+        eventLog.context, allowLearnerStudyIds = enableLoggingLearnerStudyIds.value
+      ) &&
       eventLog.hasProfileContext() && eventLog.profileContext.hasProfileId() &&
       eventLog.profileContext.profileId.internalId >= 0
     ) {

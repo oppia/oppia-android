@@ -40,6 +40,7 @@ import org.oppia.android.util.logging.SyncStatusManager
 import org.oppia.android.util.networking.NetworkConnectionUtil
 import org.oppia.android.util.networking.NetworkConnectionUtil.ProdConnectionStatus.NONE
 import org.oppia.android.util.platformparameter.EnableLearnerStudyAnalytics
+import org.oppia.android.util.platformparameter.EnableLoggingLearnerStudyIds
 import org.oppia.android.util.platformparameter.EnableOnboardingFlowV2
 import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.oppia.android.util.profile.toProfileIdPreservingZero
@@ -74,6 +75,8 @@ class AnalyticsController @Inject constructor(
   private val profileCacheStore: ProfileCacheStore,
   @EnableOnboardingFlowV2
   private val enableOnboardingFlowV2: PlatformParameterValue<Boolean>,
+  @EnableLoggingLearnerStudyIds
+  private val enableLoggingLearnerStudyIds: PlatformParameterValue<Boolean>,
   @EventLogStorageCacheSize private val eventLogStorageCacheSize: Int,
   @BlockingDispatcher private val blockingDispatcher: CoroutineDispatcher,
   @BackgroundDispatcher private val backgroundDispatcher: CoroutineDispatcher,
@@ -167,10 +170,13 @@ class AnalyticsController @Inject constructor(
       this.context = context
       profileId?.let { this.profileId = it }
       if (profileId != null && profileId.internalId >= 0 &&
-        EventProfileContextPolicy.canIncludeProfileContext(context)
+        EventProfileContextPolicy.canIncludeProfileContext(
+          context, allowLearnerStudyIds = enableLoggingLearnerStudyIds.value
+        )
       ) {
         val profileContext = EventLog.ProfileContext.newBuilder().setProfileId(profileId)
         if (enableOnboardingFlowV2.value) {
+          // Profile type is optional metadata. A cache read failure should not drop the event.
           val profileType = try {
             profileCacheStore.store.readDataAsync().await()
               .profilesMap[profileId.internalId]?.profileType
