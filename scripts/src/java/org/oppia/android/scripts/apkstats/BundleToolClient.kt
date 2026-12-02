@@ -10,6 +10,14 @@ import java.util.zip.ZipFile
  * General utility for interfacing with bundletool in the local system at the specified working
  * directory path.
  *
+ * Note that in order for binary dependencies (such as `kt_jvm_binary` targets referencing this
+ * client via `runtime_deps`) to utilize this client, they must add a 'data' dependency on the
+ * standalone bundletool JAR, e.g.:
+ *
+ * ```bazel
+ * data = ["//third_party:android_bundletool"]
+ * ```
+ *
  * @property workingDirectoryPath the path to the working directory in which instances of bundletool
  *     should be executed
  * @param scriptBgDispatcher the [ScriptBackgroundCoroutineDispatcher] to be used for running the
