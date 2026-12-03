@@ -16,6 +16,7 @@ class AutomaticAppDeprecationNoticeDialogFragmentPresenter @Inject constructor(
     activity as DeprecationNoticeActionListener
   }
 
+  /** Handles dialog creation for the automatic app deprecation notice. */
   fun handleOnCreateDialog(): Dialog {
     val dialog = AlertDialog.Builder(activity, R.style.DeprecationAlertDialogTheme)
       .setTitle(R.string.unsupported_app_version_dialog_title)
