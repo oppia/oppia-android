@@ -135,19 +135,38 @@ class HtmlParser private constructor(
       )
     )
 
-    val urlPattern = Patterns.WEB_URL
-    val matcher = urlPattern.matcher(htmlSpannable)
-    while (matcher.find()) {
-      val start = matcher.start()
-      val end = matcher.end()
-      val url = htmlSpannable.subSequence(start, end).toString()
-      val hasExistingClickableSpan = htmlSpannable.getSpans(start, end, ClickableSpan::class.java)
-        .any {
-          htmlSpannable.getSpanStart(it) < end && htmlSpannable.getSpanEnd(it) > start
+    if (supportsLinks) {
+      // Email addresses are linked first so that the whole address opens a mail app. Otherwise
+      // WEB_URL would only match the domain part (e.g. "oppia.org" in "admin@oppia.org").
+      val emailMatcher = Patterns.EMAIL_ADDRESS.matcher(htmlSpannable)
+      while (emailMatcher.find()) {
+        val start = emailMatcher.start()
+        val end = emailMatcher.end()
+        val email = htmlSpannable.subSequence(start, end).toString()
+        val hasExistingClickableSpan =
+          htmlSpannable.getSpans(start, end, ClickableSpan::class.java).any {
+            htmlSpannable.getSpanStart(it) < end && htmlSpannable.getSpanEnd(it) > start
+          }
+        if (!hasExistingClickableSpan) {
+          htmlSpannable.setSpan(
+            URLSpan("mailto:$email"), start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE
+          )
         }
-      if (!hasExistingClickableSpan) {
-        val urlSpan = URLSpan(url)
-        htmlSpannable.setSpan(urlSpan, start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE)
+      }
+
+      val urlMatcher = Patterns.WEB_URL.matcher(htmlSpannable)
+      while (urlMatcher.find()) {
+        val start = urlMatcher.start()
+        val end = urlMatcher.end()
+        val url = htmlSpannable.subSequence(start, end).toString()
+        val hasExistingClickableSpan =
+          htmlSpannable.getSpans(start, end, ClickableSpan::class.java).any {
+            htmlSpannable.getSpanStart(it) < end && htmlSpannable.getSpanEnd(it) > start
+          }
+        if (!hasExistingClickableSpan) {
+          val urlSpan = URLSpan(url)
+          htmlSpannable.setSpan(urlSpan, start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE)
+        }
       }
     }
     htmlContentTextView.contentDescription = CustomHtmlContentHandler.getContentDescription(
