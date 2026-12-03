@@ -23,10 +23,11 @@ jobs:
 
       - name: Compute PR matrix
         id: compute-pull-request-matrix
+        # Pass --limit 256 (GitHub Actions' matrix job cap) because gh pr list defaults to 30 PRs.
         # Remove spaces to ensure the matrix output is on one line. Reference:
         # https://stackoverflow.com/a/3232433.
         run: |
-          CURRENT_OPEN_PR_INFO="$(gh pr list --json number,baseRefName,headRefName,headRepository,headRepositoryOwner | tr -d '[:space:]')"
+          CURRENT_OPEN_PR_INFO="$(gh pr list --limit 256 --json number,baseRefName,headRefName,headRepository,headRepositoryOwner | tr -d '[:space:]')"
           echo "matrix={\"prInfo\": $CURRENT_OPEN_PR_INFO}" >> "$GITHUB_OUTPUT"
 
   build_stats:
