@@ -188,18 +188,18 @@ class HtmlParser private constructor(
         // Clear the parser's flat description now so later binding can set a richer one if needed.
         htmlContentTextView.contentDescription = null
       }
-      ViewCompat.setAccessibilityDelegate(
-        htmlContentTextView,
-        AccessibleClickableSpansHelper(
-          htmlContentTextView,
-          parsedText,
-          linkRoleDescription
-        )
-      )
+      val accessibilityHelper =
+        AccessibleClickableSpansHelper(htmlContentTextView, linkRoleDescription)
+      ViewCompat.setAccessibilityDelegate(htmlContentTextView, accessibilityHelper)
+      // Forward hover events so that touch exploration can focus individual links.
+      htmlContentTextView.setOnHoverListener { _, event ->
+        accessibilityHelper.dispatchHoverEvent(event)
+      }
     } else if (
       ViewCompat.getAccessibilityDelegate(htmlContentTextView) is AccessibleClickableSpansHelper
     ) {
       ViewCompat.setAccessibilityDelegate(htmlContentTextView, /* delegate= */ null)
+      htmlContentTextView.setOnHoverListener(/* l= */ null)
     }
     return parsedText
   }

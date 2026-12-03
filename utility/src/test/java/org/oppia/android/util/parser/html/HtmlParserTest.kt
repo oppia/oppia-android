@@ -1552,8 +1552,8 @@ class HtmlParserTest {
           (layout.getLineLeft(secondLinkLine) + textBeforeLinkWidth + secondLinkWidth / 2).toInt() +
             textView.compoundPaddingLeft - textView.scrollX
         val touchY =
-          (layout.getLineTop(secondLinkLine) + layout.getLineBottom(secondLinkLine)) / 2
-        + textView.compoundPaddingTop - textView.scrollY
+          (layout.getLineTop(secondLinkLine) + layout.getLineBottom(secondLinkLine)) / 2 +
+            textView.compoundPaddingTop - textView.scrollY
 
         val helper = checkNotNull(ViewCompat.getAccessibilityDelegate(textView))
           as AccessibleClickableSpansHelper

@@ -4,7 +4,7 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Bundle
-import android.text.Spannable
+import android.text.Spanned
 import android.text.style.ClickableSpan
 import android.view.accessibility.AccessibilityEvent
 import android.widget.TextView
@@ -12,19 +12,24 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.customview.widget.ExploreByTouchHelper
 
-/** Exposes links in a long parsed TextView as separate accessibility nodes. */
+/** Exposes links in a parsed TextView as separate accessibility nodes. */
 class AccessibleClickableSpansHelper(
   private val textView: TextView,
-  private val text: Spannable,
   private val linkRoleDescription: String?
 ) : ExploreByTouchHelper(textView) {
+  // The TextView's current text is read on each query so that span offsets always match its layout.
+  private val text: Spanned?
+    get() = textView.text as? Spanned
+
   private val clickableSpans: List<ClickableSpan>
-    get() = text.getSpans(0, text.length, ClickableSpan::class.java)
-      .filter { text.getSpanStart(it) >= 0 && text.getSpanEnd(it) > text.getSpanStart(it) }
-      .sortedBy { text.getSpanStart(it) }
+    get() {
+      val text = text ?: return emptyList()
+      return text.getSpans(0, text.length, ClickableSpan::class.java)
+        .filter { text.getSpanStart(it) >= 0 && text.getSpanEnd(it) > text.getSpanStart(it) }
+        .sortedBy { text.getSpanStart(it) }
+    }
 
   override fun getVirtualViewAt(x: Float, y: Float): Int {
-    if (!hasMultipleLines()) return INVALID_ID
     val spanLineBounds = clickableSpans.map(::getSpanLineBounds)
     return findClickableSpanIndexAt(spanLineBounds, x.toInt(), y.toInt()) ?: INVALID_ID
   }
@@ -34,7 +39,6 @@ class AccessibleClickableSpansHelper(
   fun getVirtualViewIdAt(x: Float, y: Float): Int = getVirtualViewAt(x, y)
 
   override fun getVisibleVirtualViews(virtualViewIds: MutableList<Int>) {
-    if (!hasMultipleLines()) return
     clickableSpans.indices.forEach(virtualViewIds::add)
   }
 
@@ -42,7 +46,15 @@ class AccessibleClickableSpansHelper(
     virtualViewId: Int,
     node: AccessibilityNodeInfoCompat
   ) {
-    val span = clickableSpans[virtualViewId]
+    val text = text
+    val span = clickableSpans.getOrNull(virtualViewId)
+    if (text == null || span == null) {
+      // Accessibility services may request an ID from a previous text after the view is reused.
+      // ExploreByTouchHelper requires a description and bounds, so provide empty placeholders.
+      node.contentDescription = ""
+      setBoundsInParent(node, Rect())
+      return
+    }
     val spanStart = text.getSpanStart(span)
     val spanEnd = text.getSpanEnd(span)
     node.text = text.subSequence(spanStart, spanEnd).toString()
@@ -64,8 +76,6 @@ class AccessibleClickableSpansHelper(
     return true
   }
 
-  private fun hasMultipleLines(): Boolean = textView.layout?.lineCount?.let { it > 1 } == true
-
   @Suppress("DEPRECATION")
   private fun setBoundsInParent(node: AccessibilityNodeInfoCompat, bounds: Rect) {
     node.setBoundsInParent(bounds)
@@ -80,6 +90,7 @@ class AccessibleClickableSpansHelper(
   }
 
   private fun getSpanLineBounds(span: ClickableSpan): List<Rect> {
+    val text = text ?: return emptyList()
     val layout = textView.layout ?: return emptyList()
     val spanStart = text.getSpanStart(span)
     val spanEnd = text.getSpanEnd(span)
@@ -120,10 +131,11 @@ class AccessibleClickableSpansHelper(
       } else {
         pathBounds.roundOut(bounds)
       }
+      // Layout coordinates start after the total padding, as in LinkMovementMethod.
       bounds.apply {
         offset(
-          textView.compoundPaddingLeft - textView.scrollX,
-          textView.compoundPaddingTop - textView.scrollY
+          textView.totalPaddingLeft - textView.scrollX,
+          textView.totalPaddingTop - textView.scrollY
         )
       }
     }

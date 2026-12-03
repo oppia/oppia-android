@@ -12,6 +12,7 @@ oppia_android_test(
     test_manifest = "//utility:test_manifest",
     deps = [
         "//third_party:androidx_core_core-ktx",
+        "//third_party:androidx_customview_customview",
         "//third_party:androidx_test_core",
         "//third_party:androidx_test_ext_junit",
         "//third_party:com_google_truth_truth",
