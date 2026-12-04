@@ -96,7 +96,8 @@ This wiki page explains how to install Oppia Android on your local machine. If y
 3. Run `bazel --version`. The expected output is `bazel 6.6.0`.
 
 ### Bazel Set up for Mac
-Use the standalone Bazel 6.6.0 executable on macOS. On macOS 26 (Tahoe), Bazel 6.5.0 could pass the version check and then fail during compilation with `dyld: missing LC_UUID` in `wrapped_clang`. Bazel 6.6.0 fixes this for both Intel and Apple Silicon Macs. [Bazel 6.6.0 release notes](https://github.com/bazelbuild/bazel/releases/tag/6.6.0).
+Use the standalone Bazel 6.6.0 executable on macOS.
+(On macOS 26 (Tahoe), Bazel 6.5.0 could pass the version check and then fail during compilation with `dyld: missing LC_UUID` in `wrapped_clang`. Bazel 6.6.0 fixes this for both Intel and Apple Silicon Macs. [Bazel 6.6.0 release notes](https://github.com/bazelbuild/bazel/releases/tag/6.6.0).)
 
 **Step 1: Install Xcode command line tools**
 
