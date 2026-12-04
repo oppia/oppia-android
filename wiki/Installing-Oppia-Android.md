@@ -93,10 +93,10 @@ This wiki page explains how to install Oppia Android on your local machine. If y
 **The steps to setting up Bazel are:**
 1. Install Bazel
 2. Set Bazel and ANDROID_HOME paths permanently in your terminal
-3. Check the installed Bazel version.
+3. Run `bazel --version`. The expected output is `bazel 6.6.0`.
 
 ### Bazel Set up for Mac
-Use the standalone Bazel 6.6.0 executable on macOS. This release fixes a `wrapped_clang` startup failure (`dyld: missing LC_UUID`) that can occur during compilation with 6.5.0. [Bazel 6.6.0 release notes](https://github.com/bazelbuild/bazel/releases/tag/6.6.0).
+Use the standalone Bazel 6.6.0 executable on macOS. On macOS 26 (Tahoe), Bazel 6.5.0 could pass the version check and then fail during compilation with `dyld: missing LC_UUID` in `wrapped_clang`. Bazel 6.6.0 fixes this for both Intel and Apple Silicon Macs. [Bazel 6.6.0 release notes](https://github.com/bazelbuild/bazel/releases/tag/6.6.0).
 
 **Step 1: Install Xcode command line tools**
 
@@ -118,19 +118,23 @@ sudo xcodebuild -license accept
 
 **Step 2: Download Bazel for your Mac**
 
-In Terminal, download the official executable. In a native terminal, `uname -m` selects `arm64` on Apple Silicon and `x86_64` on Intel.
+In Terminal, download the official executable and verify its SHA-256 checksum. In a native terminal, `uname -m` selects `arm64` on Apple Silicon and `x86_64` on Intel.
 
 ```shell
-curl -fLO "https://github.com/bazelbuild/bazel/releases/download/6.6.0/bazel-6.6.0-darwin-$(uname -m)"
+bazel_file="bazel-6.6.0-darwin-$(uname -m)"
+release_url="https://github.com/bazelbuild/bazel/releases/download/6.6.0"
+curl -fLO "$release_url/$bazel_file"
+curl -fLO "$release_url/$bazel_file.sha256"
+shasum -a 256 -c "$bazel_file.sha256"
 ```
 
 **Step 3: Install the executable**
 
-From the same directory, create your user bin directory and copy the download into it as an executable named `bazel` using this command:
+Once the checksum reports `OK`, install the verified executable from the same terminal and directory.
 
 ```shell
 mkdir -p "$HOME/bin"
-install -m 755 "bazel-6.6.0-darwin-$(uname -m)" "$HOME/bin/bazel"
+install -m 755 "$bazel_file" "$HOME/bin/bazel"
 ```
 
 **Step 4: Set up your environment**
@@ -166,7 +170,7 @@ This is a one-time setup step.
 
 ```
 sudo apt install apt-transport-https curl gnupg -y
-curl -fsSL https://bazel.build/bazel-release.pub.gpg | gpg --dearmor >bazel-archive-keyring.gpg
+curl -fsSL https://releases.bazel.build/bazel-release.pub.gpg | gpg --dearmor >bazel-archive-keyring.gpg
 sudo mv bazel-archive-keyring.gpg /usr/share/keyrings
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/bazel-archive-keyring.gpg] https://storage.googleapis.com/bazel-apt stable jdk1.8" | sudo tee /etc/apt/sources.list.d/bazel.list
 ```
@@ -175,8 +179,16 @@ echo "deb [arch=amd64 signed-by=/usr/share/keyrings/bazel-archive-keyring.gpg] h
 
 Run:
 ```shell
-sudo apt-get update && sudo apt-get install bazel-6.5.0
+sudo apt-get update && sudo apt-get install bazel-6.6.0
 ```
+
+The package installs a versioned executable. On a fresh installation, create a link so the terminal and Android Studio can find it as `bazel`.
+
+```shell
+sudo ln -s /usr/bin/bazel-6.6.0 /usr/local/bin/bazel
+```
+
+If `/usr/local/bin/bazel` is already a symbolic link to the previous version, update that link with `sudo ln -sfn /usr/bin/bazel-6.6.0 /usr/local/bin/bazel`.
 
 **Step 3: Set up your environment**
 
@@ -186,7 +198,7 @@ Ensure that your `ANDROID_HOME` environment variable is set to the location of y
 export ANDROID_HOME=$HOME/Android/Sdk/
 ```
 
-**Step 4: Verify that the build is working**
+**Step 4: Verify the Bazel version**
 
 Run the following command in your terminal:
 
@@ -214,7 +226,7 @@ At a high-level, the steps to make Bazel work on Windows are:
 1. Install the Ubuntu subsystem
 2. Install Bazel
 3. Set up your environment
-4. Verify that the build is working
+4. Verify the Bazel version
 
 **Step 1: Install Ubuntu subsystem**
 
@@ -230,7 +242,7 @@ sudo apt update && sudo apt upgrade
 
 **Step 2: Install Bazel**
 
-Use the steps outlined for Ubuntu Linux [above](#bazel-set-up-for-linux).
+In Ubuntu on WSL, follow the [Linux installation steps](#bazel-set-up-for-linux), including the symbolic link for Bazel 6.6.0.
 
 For Fedora 25+
 - Install Bazelisk instead of Bazel using the command below in Fedora:
@@ -240,6 +252,8 @@ chmod +x bazelisk-linux-amd64
 sudo mv bazelisk-linux-amd64 /usr/local/bin/bazel
 ```
 
+If you use Bazelisk, run the version check from the root of your clone so it reads the project's `.bazelversion`.
+
 **Step 3: Set up your environment**
 
 Ensure that your `ANDROID_HOME` environment variable is set to the location of your Android SDK. Assuming the SDK is installed to default locations, you can use the following commands to set the `ANDROID_HOME` variable:
@@ -248,12 +262,7 @@ Ensure that your `ANDROID_HOME` environment variable is set to the location of y
 export ANDROID_HOME=$HOME/Android/Sdk/
 ```
 
-Create a symbolic link to bazel-6.5.0:
-```
-sudo ln -s /usr/bin/bazel-6.5.0 /usr/local/bin/bazel
-```
-
-**Step 4: Verify that the build is working**
+**Step 4: Verify the Bazel version**
 
 Run the following command in your terminal:
 
@@ -296,13 +305,15 @@ Please follow these steps to set up Oppia Android on your local machine.
        5. Download the [google_checks.xml](https://github.com/checkstyle/checkstyle/blob/14005e371803bd52dff429904b354dc3e72638c0/src/main/resources/google_checks.xml) file. To do this, you can simply right-click on the download button at the top-right of the file.
        6. Copy this file to the directory where Git is installed (usually C:/Program Files/Git/).
 
-3. **On macOS, verify the build.** From the root of your clone, build the development APK. The host compiler flag enables C++17 for tools that run on your Mac during the build. Without it, Abseil can fail with `C++ versions less than C++14 are not supported`.
+### Verify the build on all platforms
 
-   ```shell
-   bazel build --host_cxxopt=-std=c++17 //:oppia_dev_binary
-   ```
+From the root of your clone, build the development APK. On Windows, run this command in your WSL terminal.
 
-   A successful build produces `bazel-bin/oppia_dev_binary.apk`. You can run this check before connecting a device or starting an emulator.
+```shell
+bazel build //:oppia_dev_binary
+```
+
+A successful build produces `bazel-bin/oppia_dev_binary.apk`. You can run this check before connecting a device or starting an emulator.
 
 ## Opening the project in Android Studio
 
@@ -342,13 +353,6 @@ In the `.aswb` directory, you will find the generated `.bazelproject` file. It s
 
 ```shell
 import oppia-android.bazelproject
-```
-
-On macOS, add the following to that local file so IDE builds use the same host C++ setting as the terminal build. If the file already has a `build_flags:` section, add the flag under it, then sync the project.
-
-```text
-build_flags:
-  --host_cxxopt=-std=c++17
 ```
 
 8. Once sync has finished, you can now build and install the app on either a virtual or physical device. Bazel supports deploying to only one device at a time, so you can connect one device, or launch one emulator at a time.
