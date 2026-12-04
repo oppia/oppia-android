@@ -1,6 +1,6 @@
 # Contains common operations to set up a hermetic Android + Bazel build environment for Oppia
 # Android CI workflows. Action prerequisites:
-# - Bazel must be installed, in the path, and be version 6.5.0
+# - Bazel must be installed, in the path, and be version 6.6.0
 
 # TODO(#1861): Revert SDK pinning for improved CI performance once Bazel is sufficiently stable that
 # we can rely on the automatic SDK provided by GitHub's CI environment.
@@ -12,10 +12,10 @@ runs:
   steps:
     - name: Verify Bazel version
       run: |
-        bazel --version | grep -q 6.5.0
+        bazel --version | grep -q 6.6.0
         HAS_CORRECT_BAZEL_VERSION=$(echo $?)
         if [[ "$HAS_CORRECT_BAZEL_VERSION" == 1 ]] ; then
-          echo "Expected Bazel 6.5.0 to be installed"
+          echo "Expected Bazel 6.6.0 to be installed"
           exit 1
         fi
       shell: bash
