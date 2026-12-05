@@ -132,6 +132,9 @@ class CoverageReporter(
           val filePath = details.filePath
           val totalLinesFound = details.linesFound
           val totalLinesHit = details.linesHit
+          val partialLinesCount = details.coveredLineList.count {
+            it.coverage == Coverage.PARTIAL
+          }
           val coveragePercentage = calculateCoveragePercentage(
             totalLinesHit, totalLinesFound
           )
@@ -260,6 +263,7 @@ class CoverageReporter(
                     <div class="summary-right">
                       <div><strong>Coverage percentage:</strong> $formattedCoveragePercentage%</div>
                       <div><strong>Line coverage:</strong> $totalLinesHit / $totalLinesFound covered</div>
+                      <div><strong>Partially covered:</strong> $partialLinesCount</div>
                     </div>
                   </div>
                   <table>

@@ -663,6 +663,7 @@ class CoverageReporterTest {
         <div class="summary-right">
           <div><strong>Coverage percentage:</strong> 80.00%</div>
           <div><strong>Line coverage:</strong> 8 / 10 covered</div>
+          <div><strong>Partially covered:</strong> 0</div>
         </div>
       </div>
       <table>
@@ -728,7 +729,7 @@ class CoverageReporterTest {
         CoverageDetails.newBuilder()
           .setFilePath(filename)
           .setLinesFound(1)
-          .setLinesHit(0)
+          .setLinesHit(1)
           .addCoveredLine(
             CoveredLine.newBuilder()
               .setLineNumber(1)
@@ -755,6 +756,7 @@ class CoverageReporterTest {
 
     assertThat(outputReportText).contains("""<td class="partially-covered-line">""")
     assertThat(outputReportText).contains("""<div class="legend-item partially-covered"></div>""")
+    assertThat(outputReportText).contains("""<div><strong>Partially covered:</strong> 1</div>""")
   }
 
   @Test

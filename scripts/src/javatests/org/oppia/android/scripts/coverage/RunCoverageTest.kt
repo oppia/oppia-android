@@ -2297,6 +2297,7 @@ class RunCoverageTest {
         <div class="summary-right">
           <div><strong>Coverage percentage:</strong> 75.00%</div>
           <div><strong>Line coverage:</strong> 3 / 4 covered</div>
+          <div><strong>Partially covered:</strong> 0</div>
         </div>
       </div>
       <table>
@@ -2323,7 +2324,7 @@ class RunCoverageTest {
       <td class="uncovered-line">    fun sumNumbers(a: Int, b: Int): Any {</td>
     </tr><tr>
       <td class="line-number-row">   6</td>
-      <td class="partially-covered-line">      return if (a == 0 && b == 0) {</td>
+      <td class="covered-line">      return if (a == 0 && b == 0) {</td>
     </tr><tr>
       <td class="line-number-row">   7</td>
       <td class="covered-line">          "Both numbers are zero"</td>
@@ -2417,14 +2418,71 @@ class RunCoverageTest {
     ).execute()
 
     val coverageReport = loadCoverageReportProto(protoOutputPath)
-    val coveredLines = coverageReport.details.coveredLineList
+    val line6 = coverageReport.details.coveredLineList.find { it.lineNumber == 6 }
 
-    val partialCoveredLine = CoveredLine.newBuilder()
-      .setLineNumber(6)
-      .setCoverage(Coverage.PARTIAL)
-      .build()
+    assertThat(line6?.coverage).isEqualTo(Coverage.PARTIAL)
+  }
 
-    assertThat(coveredLines).contains(partialCoveredLine)
+  @Test
+  fun testRunCoverage_sharedAndLocalTestsWithUncoveredBranch_remainsPartialInProtoReport() {
+    val filePathList = listOf("app/main/java/com/example/AddNums.kt")
+    val protoOutputPath = "${tempFolder.root}/coverage_reports/" +
+      "${filePathList.get(0).substringBeforeLast(".")}/coverage_report.pb"
+
+    testBazelWorkspace.initEmptyWorkspace()
+
+    val addTestContentShared =
+      """
+      package com.example
+      
+      import org.junit.Assert.assertEquals
+      import org.junit.Test
+      
+      class AddNumsTest {
+      
+          @Test
+          fun testSumNumbers() {
+              assertEquals(AddNums.sumNumbers(0, 0), "Both numbers are zero")
+          }
+      }
+      """.trimIndent()
+
+    val addTestContentLocal =
+      """
+      package com.example
+      
+      import org.junit.Assert.assertEquals
+      import org.junit.Test
+      
+      class AddNumsLocalTest {
+      
+          @Test
+          fun testSumNumbers() {
+              assertEquals(AddNums.sumNumbers(3, 4), 7)
+          }
+      }
+      """.trimIndent()
+
+    testBazelWorkspace.addMultiLevelSourceAndTestFileWithContent(
+      filename = "AddNums",
+      sourceContent = getAddNumsSourceContent(),
+      testContentShared = addTestContentShared,
+      testContentLocal = addTestContentLocal,
+      subpackage = "app"
+    )
+
+    RunCoverage(
+      "${tempFolder.root}",
+      filePathList,
+      ReportFormat.PROTO,
+      longCommandExecutor,
+      scriptBgDispatcher
+    ).execute()
+
+    val coverageReport = loadCoverageReportProto(protoOutputPath)
+    val line6 = coverageReport.details.coveredLineList.find { it.lineNumber == 6 }
+
+    assertThat(line6?.coverage).isEqualTo(Coverage.PARTIAL)
   }
 
   private fun getExpectedMarkdownText(filePath: String): String {
@@ -2574,6 +2632,7 @@ class RunCoverageTest {
         <div class="summary-right">
           <div><strong>Coverage percentage:</strong> 75.00%</div>
           <div><strong>Line coverage:</strong> 3 / 4 covered</div>
+          <div><strong>Partially covered:</strong> 0</div>
         </div>
       </div>
       <table>

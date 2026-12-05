@@ -9,6 +9,7 @@ import org.junit.rules.TemporaryFolder
 import org.oppia.android.scripts.common.CommandExecutorImpl
 import org.oppia.android.scripts.common.ScriptBackgroundCoroutineDispatcher
 import org.oppia.android.scripts.proto.BazelTestTarget
+import org.oppia.android.scripts.proto.BranchCoverage
 import org.oppia.android.scripts.proto.Coverage
 import org.oppia.android.scripts.proto.CoverageDetails
 import org.oppia.android.scripts.proto.CoverageFailure
@@ -233,6 +234,10 @@ class CoverageRunnerTest {
             CoveredLine.newBuilder()
               .setLineNumber(7)
               .setCoverage(Coverage.FULL)
+              .addBranchCoverage(createBranchCoverage("0", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("1", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("2", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("3", isTaken = true))
               .build()
           )
           .addCoveredLine(
@@ -307,6 +312,10 @@ class CoverageRunnerTest {
             CoveredLine.newBuilder()
               .setLineNumber(7)
               .setCoverage(Coverage.PARTIAL)
+              .addBranchCoverage(createBranchCoverage("0", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("1", isTaken = false))
+              .addBranchCoverage(createBranchCoverage("2", isTaken = false))
+              .addBranchCoverage(createBranchCoverage("3", isTaken = false))
               .build()
           )
           .addCoveredLine(
@@ -328,6 +337,14 @@ class CoverageRunnerTest {
 
     assertThat(results).hasSize(1)
     assertThat(results[0]).isEqualTo(expectedResult)
+  }
+
+  private fun createBranchCoverage(branchId: String, isTaken: Boolean): BranchCoverage {
+    return BranchCoverage.newBuilder()
+      .setBlockId("0")
+      .setBranchId(branchId)
+      .setIsTaken(isTaken)
+      .build()
   }
 
   private fun initializeCommandExecutorWithLongProcessWaitTime(): CommandExecutorImpl {

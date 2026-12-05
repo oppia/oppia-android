@@ -4,6 +4,7 @@ import org.oppia.android.scripts.common.BazelClient
 import org.oppia.android.scripts.common.CommandExecutor
 import org.oppia.android.scripts.common.ScriptBackgroundCoroutineDispatcher
 import org.oppia.android.scripts.proto.BazelTestTarget
+import org.oppia.android.scripts.proto.BranchCoverage
 import org.oppia.android.scripts.proto.Coverage
 import org.oppia.android.scripts.proto.CoverageDetails
 import org.oppia.android.scripts.proto.CoverageFailure
@@ -97,16 +98,22 @@ class CoverageRunner(
     val coveredLines = coverageDataProps["DA"]?.map { (lineNumStr, hitCountStr) ->
       val lineNum = lineNumStr.toInt()
       val hitCount = hitCountStr.toInt()
+      val branchCoverages = branchDataByLine[lineNum].orEmpty().mapNotNull { branchRecord ->
+        val blockId = branchRecord.getOrNull(1) ?: return@mapNotNull null
+        val branchId = branchRecord.getOrNull(2) ?: return@mapNotNull null
+        val taken = branchRecord.getOrNull(3)
+        val isTaken = taken != null && taken != "-" && (taken.toIntOrNull() ?: 0) > 0
+        BranchCoverage.newBuilder()
+          .setBlockId(blockId)
+          .setBranchId(branchId)
+          .setIsTaken(isTaken)
+          .build()
+      }
       val lineCoverage = if (hitCount > 0) {
-        val branches = branchDataByLine[lineNum]
-        if (branches.isNullOrEmpty()) {
+        if (branchCoverages.isEmpty() || branchCoverages.all { it.isTaken }) {
           Coverage.FULL
         } else {
-          val allBranchesTaken = branches.all { branchRecord ->
-            val taken = branchRecord.getOrNull(3)
-            taken != null && taken != "-" && (taken.toIntOrNull() ?: 0) > 0
-          }
-          if (allBranchesTaken) Coverage.FULL else Coverage.PARTIAL
+          Coverage.PARTIAL
         }
       } else {
         Coverage.NONE
@@ -114,6 +121,7 @@ class CoverageRunner(
       CoveredLine.newBuilder().apply {
         this.lineNumber = lineNum
         this.coverage = lineCoverage
+        addAllBranchCoverage(branchCoverages)
       }.build()
     }.orEmpty()
 

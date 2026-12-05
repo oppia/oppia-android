@@ -11,6 +11,7 @@ import org.oppia.android.scripts.coverage.reporter.GREEN
 import org.oppia.android.scripts.coverage.reporter.RED
 import org.oppia.android.scripts.coverage.reporter.RESET
 import org.oppia.android.scripts.coverage.reporter.ReportFormat
+import org.oppia.android.scripts.proto.BranchCoverage
 import org.oppia.android.scripts.proto.Coverage
 import org.oppia.android.scripts.proto.CoverageDetails
 import org.oppia.android.scripts.proto.CoverageExemption
@@ -280,9 +281,32 @@ class RunCoverage(
     val allCoveredLines = reports.flatMap { it.details.coveredLineList }
     val groupedCoveredLines = allCoveredLines.groupBy { it.lineNumber }
     val aggregatedCoveredLines = groupedCoveredLines.map { (lineNumber, coveredLines) ->
+      val allBranches = coveredLines.flatMap { it.branchCoverageList }
+      val aggregatedBranches = allBranches
+        .groupBy { Pair(it.blockId, it.branchId) }
+        .map { (branchKey, outcomes) ->
+          BranchCoverage.newBuilder()
+            .setBlockId(branchKey.first)
+            .setBranchId(branchKey.second)
+            .setIsTaken(outcomes.any { it.isTaken })
+            .build()
+        }
+      val anyExecuted = coveredLines.any {
+        it.coverage == Coverage.FULL || it.coverage == Coverage.PARTIAL
+      }
+      val aggregatedCoverage = if (aggregatedBranches.isNotEmpty()) {
+        when {
+          !anyExecuted -> Coverage.NONE
+          aggregatedBranches.all { it.isTaken } -> Coverage.FULL
+          else -> Coverage.PARTIAL
+        }
+      } else {
+        aggregateCoverage(coveredLines.map { it.coverage })
+      }
       CoveredLine.newBuilder()
         .setLineNumber(lineNumber)
-        .setCoverage(aggregateCoverage(coveredLines.map { it.coverage }))
+        .setCoverage(aggregatedCoverage)
+        .addAllBranchCoverage(aggregatedBranches)
         .build()
     }
 
