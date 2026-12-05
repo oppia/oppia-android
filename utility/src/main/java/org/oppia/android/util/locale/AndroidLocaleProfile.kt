@@ -217,6 +217,20 @@ sealed class AndroidLocaleProfile {
     }
 
     /**
+     * Returns a new [AndroidLocaleProfile] using the provided [languageTag] string (such as `"en"`,
+     * `"pt-br"`, or a macaronic ID like `"hi-en"`), or null if the tag is empty or malformed.
+     */
+    fun createFromLanguageTag(languageTag: String): AndroidLocaleProfile? {
+      if (languageTag.isEmpty()) return null
+      return if ("-" in languageTag) {
+        val (languageCode, regionCode) = languageTag.divide("-") ?: return null
+        maybeConstructProfile(languageCode, regionCode)
+      } else {
+        LanguageOnlyProfile(languageTag.asLowerCase())
+      }
+    }
+
+    /**
      * Returns a new [AndroidLocaleProfile] using the provided [languageId]'s
      * [LanguageId.getAndroidResourcesLanguageId] as the basis of the profile, or null if none can
      * be created.
