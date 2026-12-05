@@ -342,6 +342,50 @@ class AndroidLocaleProfileTest {
     assertThat(languageAndRegionProfile?.regionCode).isEqualTo("en")
   }
 
+  /* Tests for createFromLanguageTag */
+
+  @Test
+  fun testCreateFromLanguageTag_emptyTag_returnsNull() {
+    val profile = androidLocaleProfileFactory.createFromLanguageTag("")
+
+    assertThat(profile).isNull()
+  }
+
+  @Test
+  fun testCreateFromLanguageTag_singleLanguage_returnsLanguageOnlyProfile() {
+    val profile = androidLocaleProfileFactory.createFromLanguageTag("en")
+
+    val languageOnlyProfile = profile as? LanguageOnlyProfile
+    assertThat(profile).isInstanceOf(LanguageOnlyProfile::class.java)
+    assertThat(languageOnlyProfile?.languageCode).isEqualTo("en")
+  }
+
+  @Test
+  fun testCreateFromLanguageTag_combinedTag_returnsLanguageAndRegionProfile() {
+    val profile = androidLocaleProfileFactory.createFromLanguageTag("pt-br")
+
+    val languageAndRegionProfile = profile as? LanguageAndRegionProfile
+    assertThat(profile).isInstanceOf(LanguageAndRegionProfile::class.java)
+    assertThat(languageAndRegionProfile?.languageCode).isEqualTo("pt")
+    assertThat(languageAndRegionProfile?.regionCode).isEqualTo("br")
+  }
+
+  @Test
+  fun testCreateFromLanguageTag_macaronicTag_returnsLanguageAndRegionProfile() {
+    val profile = androidLocaleProfileFactory.createFromLanguageTag("hi-en")
+
+    val languageAndRegionProfile = profile as? LanguageAndRegionProfile
+    assertThat(profile).isInstanceOf(LanguageAndRegionProfile::class.java)
+    assertThat(languageAndRegionProfile?.languageCode).isEqualTo("hi")
+    assertThat(languageAndRegionProfile?.regionCode).isEqualTo("en")
+  }
+
+  @Test
+  fun testCreateFromLanguageTag_malformedTags_returnsNull() {
+    assertThat(androidLocaleProfileFactory.createFromLanguageTag("hi-")).isNull()
+    assertThat(androidLocaleProfileFactory.createFromLanguageTag("mal-form-ed")).isNull()
+  }
+
   /* Tests for createFromAndroidResourcesLanguageId(). */
 
   @Test

@@ -7,7 +7,9 @@ import androidx.appcompat.app.AppCompatActivity
 import org.oppia.android.app.R
 import org.oppia.android.app.model.AudioLanguage
 import org.oppia.android.app.model.OppiaLanguage
+import org.oppia.android.util.locale.AndroidLocaleProfile
 import org.oppia.android.util.locale.OppiaLocale
+import java.util.IllformedLocaleException
 import java.util.Locale
 import javax.inject.Inject
 
@@ -29,7 +31,8 @@ import javax.inject.Inject
  */
 class AppLanguageResourceHandler @Inject constructor(
   private val activity: AppCompatActivity,
-  private val appLanguageLocaleHandler: AppLanguageLocaleHandler
+  private val appLanguageLocaleHandler: AppLanguageLocaleHandler,
+  private val androidLocaleProfileFactory: AndroidLocaleProfile.Factory
 ) {
   private val resources by lazy { activity.resources }
 
@@ -183,6 +186,26 @@ class AppLanguageResourceHandler @Inject constructor(
       OppiaLanguage.HINGLISH -> resources.getString(R.string.hinglish_localized_language_name)
       OppiaLanguage.NIGERIAN_PIDGIN ->
         resources.getString(R.string.nigerian_pidgin_localized_language_name)
+    }
+  }
+
+  /**
+   * Returns a human-readable, localized representation of the specified raw [languageCode] (such
+   * as `"en"`, `"pt-br"`, or macaronic codes like `"hi-en"` and `"pcm-ng"`), falling back to
+   * [languageCode] if a localized display name cannot be determined.
+   */
+  fun computeLocalizedDisplayName(languageCode: String): String {
+    return when (languageCode) {
+      "hi-en" -> getStringInLocale(R.string.hinglish_localized_language_name)
+      "pcm-ng" -> getStringInLocale(R.string.nigerian_pidgin_localized_language_name)
+      else -> {
+        val locale = try {
+          androidLocaleProfileFactory.createFromLanguageTag(languageCode)?.computeAndroidLocale()
+        } catch (_: IllformedLocaleException) {
+          null
+        }
+        locale?.getDisplayLanguage(locale)?.ifEmpty { languageCode } ?: languageCode
+      }
     }
   }
 
