@@ -11,11 +11,15 @@
   <!--
     The manifest merger implicitly adds these permissions for any library manifest without a
     targetSdkVersion (such as the one generated for //app:crashlytics). The app does not use them,
-    so they are removed here.
+    so they are removed here. ScopedStorage is ignored because lint flags the permission even
+    though it is being removed, not requested.
   -->
   <uses-permission android:name="android.permission.READ_PHONE_STATE" tools:node="remove" />
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
-  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" tools:node="remove" />
+  <uses-permission
+    android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+    tools:ignore="ScopedStorage"
+    tools:node="remove" />
 
   <application
     android:name=".app.application.dev.DeveloperOppiaApplication"
