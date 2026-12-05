@@ -751,7 +751,7 @@ class LintProjectDescriptionTest {
     assertThat(exception).hasMessageThat()
       .contains(File(tempFolder.root, "bazel-out/external/missing/missing-1.0.jar").absolutePath)
     assertThat(exception).hasMessageThat().contains("needed by layer(s): app)")
-    assertThat(exception).hasMessageThat().contains("Fetch/build the Bazel dependencies")
+    assertThat(exception).hasMessageThat().contains("bazel clean --expunge")
   }
 
   @Test
@@ -1042,33 +1042,92 @@ class LintProjectDescriptionTest {
 
   @Test
   fun testGenerateProjectDescriptionXml_allDeclaredDependenciesPresent_includesEachOnClasspath() {
-    val generatedProtoJar =
-      "bazel-out/k8-fastbuild/bin/model/src/main/proto/libgenerated_proto-lite.jar"
-    val declaredJars = listOf(
-      "external/lib_a/lib-a-1.0.jar",
-      "external/lib_b/lib-b-2.0.jar",
-      generatedProtoJar
-    )
-    createExternalJar("external/lib_a/lib-a-1.0.jar")
-    createExternalJar("external/lib_b/lib-b-2.0.jar")
-    // Generated outputs resolve against the repository root via the bazel-out symlink.
-    createJarAtRepoRelativePath(generatedProtoJar)
+    val declaredJars = listOf("external/lib_a/lib-a-1.0.jar", "external/lib_b/lib-b-2.0.jar")
+    declaredJars.forEach { createExternalJar(it) }
     registerCqueryResults(appDeclaredPaths = declaredJars)
 
     val xmlContent =
       lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
 
     // Compare the actual resolved entries, not just their count.
-    val classpathJars = Regex("""classpath jar="([^"]+)"""").findAll(xmlContent)
-      .map { it.groupValues[1] }.toList()
-    assertThat(classpathJars).containsExactly(
+    assertThat(extractClasspathJars(xmlContent)).containsExactly(
       File(tempFolder.root, "bazel-out/external/lib_a/lib-a-1.0.jar").absolutePath,
-      File(tempFolder.root, "bazel-out/external/lib_b/lib-b-2.0.jar").absolutePath,
-      File(
-        tempFolder.root,
-        "bazel-out/k8-fastbuild/bin/model/src/main/proto/libgenerated_proto-lite.jar"
-      ).absolutePath
+      File(tempFolder.root, "bazel-out/external/lib_b/lib-b-2.0.jar").absolutePath
     )
+  }
+
+  @Test
+  fun testGenerateProjectDescriptionXml_builtOutputsPresentOnDisk_areNotOnClasspath() {
+    // Built 'bazel-out/...' outputs only exist once their producing target is built, so they must
+    // never be used, even when they happen to exist (otherwise the classpath would depend on what
+    // was previously built).
+    val builtOutputs = listOf(
+      "bazel-out/k8-fastbuild/bin/model/src/main/proto/libgenerated_proto-lite.jar",
+      "bazel-out/k8-fastbuild/bin/domain/libdomain.jar",
+      "bazel-out/k8-fastbuild/bin/external/maven/com/lib/lib/1.0/processed_lib-1.0.jar",
+      "bazel-out/k8-fastbuild/bin/external/maven/com/lib/lib/1.0/lib-1.0.jar"
+    )
+    builtOutputs.forEach { createJarAtRepoRelativePath(it) }
+    createExternalJar("external/maven/com/lib/lib/1.0/lib-1.0.jar")
+    registerCqueryResults(
+      appDeclaredPaths = builtOutputs + "external/maven/com/lib/lib/1.0/lib-1.0.jar"
+    )
+
+    val xmlContent =
+      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
+
+    // Only the fetched external artifact (which the built copies duplicate) is retained.
+    assertThat(extractClasspathJars(xmlContent)).containsExactly(
+      File(tempFolder.root, "bazel-out/external/maven/com/lib/lib/1.0/lib-1.0.jar").absolutePath
+    )
+  }
+
+  @Test
+  fun testGenerateProjectDescriptionXml_builtOutputsPresentOnDisk_aarsAreNotUsed() {
+    val builtAar = "bazel-out/k8-fastbuild/bin/external/maven/com/lib/lib/1.0/lib-1.0.aar"
+    createJarAtRepoRelativePath(builtAar)
+    registerCqueryResults(appDeclaredPaths = listOf(builtAar))
+
+    val xmlContent =
+      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
+
+    assertThat(xmlContent).doesNotContain("lib-1.0.aar")
+  }
+
+  @Test
+  fun testGenerateProjectDescriptionXml_cleanAndWarmWorkspaces_resolveIdenticalClasspaths() {
+    val externalJar = "external/lib/lib-1.0.jar"
+    val builtOutputs = listOf(
+      "bazel-out/k8-fastbuild/bin/model/src/main/proto/libgenerated_proto-lite.jar",
+      "bazel-out/k8-fastbuild/bin/app/libapp.jar",
+      "bazel-out/k8-fastbuild/bin/external/maven/com/lib/lib/1.0/processed_lib-1.0.jar"
+    )
+    createExternalJar(externalJar)
+    registerCqueryResults(appDeclaredPaths = listOf(externalJar) + builtOutputs)
+
+    // Full and fast (changed-file) modes must both behave identically across workspace states.
+    val changedFileModes = listOf<Set<String>?>(null, setOf("app/src/main/java/Foo.kt"))
+    changedFileModes.forEachIndexed { index, changedFiles ->
+      fun resolveClasspath(label: String): List<String> {
+        val description = LintProjectDescription(
+          repoRoot = tempFolder.root,
+          workingDirectory = tempFolder.newFolder("$label-working-directory-$index"),
+          commandExecutor = fakeCommandExecutor,
+          changedFiles = changedFiles
+        )
+        return extractClasspathJars(description.generateProjectDescriptionXml().readText())
+      }
+
+      val cleanClasspath = resolveClasspath("clean")
+      // Simulate a previously built workspace: the declared build outputs now exist.
+      builtOutputs.forEach { createJarAtRepoRelativePath(it) }
+      val warmClasspath = resolveClasspath("warm")
+
+      assertThat(warmClasspath).containsExactlyElementsIn(cleanClasspath)
+      assertThat(cleanClasspath).containsExactly(
+        File(tempFolder.root, "bazel-out/$externalJar").absolutePath
+      )
+    }
   }
 
   @Test
@@ -1123,6 +1182,9 @@ class LintProjectDescriptionTest {
       }
     }
   }
+
+  private fun extractClasspathJars(xmlContent: String): List<String> =
+    Regex("""classpath jar="([^"]+)"""").findAll(xmlContent).map { it.groupValues[1] }.toList()
 
   /**
    * Creates an empty-but-valid JAR at [declaredPath] resolved against the faked Bazel output base
@@ -1331,8 +1393,10 @@ class LintProjectDescriptionTest {
   }
 
   private fun setupFakeCommandExecutor() {
-    val aarPath = createTestAarFile("test-library", "1.0.0").absolutePath
-    val jarPath = createTestJarFile("test-library", "1.0.0").absolutePath
+    // Only fetched external repository files are used on the lint classpath, so place the test
+    // library where Bazel would fetch it ('external/...' resolves against the faked output base).
+    val aarPath = placeInFetchedExternalRepo(createTestAarFile("test-library", "1.0.0"))
+    val jarPath = placeInFetchedExternalRepo(createTestJarFile("test-library", "1.0.0"))
     // Declared dependencies must physically exist, otherwise lint fails fast (see
     // LintProjectDescription), so ensure the external JARs reported below are present.
     createExternalJar("external/junit/junit-4.12.jar")
@@ -1341,10 +1405,8 @@ class LintProjectDescriptionTest {
     fakeCommandExecutor.registerHandler("bazel") { _, args, outputStream, _ ->
       when {
         args.contains("cquery") && args.contains("deps(//app:*)") -> {
-          val relativeAarPath = File(aarPath).relativeTo(tempFolder.root).path
-          outputStream.println(relativeAarPath)
-          val relativeJarPath = File(jarPath).relativeTo(tempFolder.root).path
-          outputStream.println(relativeJarPath)
+          outputStream.println(aarPath)
+          outputStream.println(jarPath)
           0
         }
         args.contains("cquery") && args.any { it.startsWith("deps(//") } -> {
@@ -1362,6 +1424,18 @@ class LintProjectDescriptionTest {
         else -> 0
       }
     }
+  }
+
+  /**
+   * Copies [builtFile] into the faked fetched external repository and returns its declared
+   * 'external/...' path, as reported by `bazel cquery`.
+   */
+  private fun placeInFetchedExternalRepo(builtFile: File): String {
+    val declaredPath = "external/test_library/${builtFile.name}"
+    val fetchedFile = File(File(tempFolder.root, "bazel-out"), declaredPath)
+    fetchedFile.parentFile?.mkdirs()
+    builtFile.copyTo(fetchedFile, overwrite = true)
+    return declaredPath
   }
 
   private fun createTestAarFile(libraryName: String, version: String): File {

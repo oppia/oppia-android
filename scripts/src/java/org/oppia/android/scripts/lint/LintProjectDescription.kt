@@ -694,6 +694,10 @@ private class DependencyResolver(
    * deps(//layer:*)` declares such outputs for every test in the layer. Requiring those would mean
    * building the entire test suite before Lint, so they can't be a precondition for running Lint.
    *
+   * This is also what defines the Lint classpath (see [isLintClasspathArtifact]): only files that
+   * are guaranteed to exist are ever used, so that the classpath is identical for clean and
+   * previously built workspaces.
+   *
    * Note that 'external/androidsdk/dummy.jar' is excluded: it's a placeholder output declared by the
    * Android SDK repository rule that is intentionally never created.
    */
@@ -704,7 +708,22 @@ private class DependencyResolver(
    * Returns true when [declaredPath] is a genuine JAR or AAR artifact that belongs on the Lint
    * classpath or AAR dependency list and therefore must exist on disk before Lint can run.
    *
-   * Artifacts that are excluded:
+   * This is the single predicate used both to validate declared dependencies and to resolve the
+   * classpath, so the two can never disagree: an artifact is either required and validated, or it
+   * is never used (even if it happens to exist on disk).
+   *
+   * Only fetched external repository files (see [isFetchedExternalRepoFile]) are ever on the
+   * classpath. Everything under 'bazel-out/...' is excluded because it only exists once its
+   * producing target is built, which would make the classpath differ between clean and previously
+   * built workspaces. Concretely, comparing the two showed that 'bazel-out/...' outputs are:
+   * - Copies of external Maven artifacts (e.g. 'processed_*.jar'), each of which has a fetched
+   *   'external/maven/...' counterpart that is retained.
+   * - The JARs and resource JARs of the lint layers themselves, which Lint already receives as
+   *   sources through the project description's module model.
+   * - Generated proto JARs and third-party libraries built from source, which can't be a
+   *   precondition for running Lint without building (most of) the app first.
+   *
+   * Other artifacts that are excluded:
    * - Internal module AARs (see [isInternalModuleAar]).
    * - Intermediate AAR extracted JARs (see [isIntermediateAarJar]).
    * - External AAR resource JARs (see [isExternalAarResourcesJar]).
@@ -717,6 +736,10 @@ private class DependencyResolver(
    *   `-exec-`), which are build-time tools rather than runtime classpath entries.
    */
   private fun isLintClasspathArtifact(declaredPath: String): Boolean {
+    // Only artifacts that always exist (fetched external files) can be part of a deterministic
+    // classpath; built outputs are excluded regardless of whether they currently exist.
+    if (!isFetchedExternalRepoFile(declaredPath)) return false
+
     // Internal module AARs are not external AAR dependencies.
     if (isInternalModuleAar(declaredPath)) return false
 
@@ -754,9 +777,9 @@ private class DependencyResolver(
    * `bazel cquery --output=files` reports the *declared* outputs of each target, including many
    * build-system intermediate artifacts (compile-avoidance JARs, build-tool JARs, exec-config
    * outputs) that are never part of the Lint classpath. Only the artifacts identified as
-   * Lint-classpath entries by [isLintClasspathArtifact] that are also fetched external repository
-   * files (see [isFetchedExternalRepoFile]) are checked; all others are ignored here (and, if they
-   * are missing, are skipped with a logged error when the classpath is resolved).
+   * Lint-classpath entries by [isLintClasspathArtifact] are checked. Since that is the same
+   * predicate used to resolve the classpath, every entry that can end up on the classpath is
+   * validated here, and nothing else is ever used.
    *
    * Without this check, missing artifacts would be silently dropped from the lint classpath,
    * making lint results depend on whatever happened to be built beforehand (e.g. clean vs.
@@ -775,7 +798,7 @@ private class DependencyResolver(
       getDependenciesWithCache(layer.layerName)
         .filter { declaredPath ->
           artifactExtensions.any { declaredPath.endsWith(it) } &&
-            isFetchedExternalRepoFile(declaredPath) && isLintClasspathArtifact(declaredPath)
+            isLintClasspathArtifact(declaredPath)
         }
         .forEach { declaredPath ->
           val resolvedPath = pathResolver.computeAbsolutePath(declaredPath)
@@ -799,14 +822,17 @@ private class DependencyResolver(
     throw IllegalStateException(
       "Android Lint cannot run: ${missingArtifacts.size} AAR/JAR artifact(s) declared by Bazel " +
         "for the lint classpath do not exist on disk.\n" +
-        "Bazel only declares these outputs; they are created once the targets that produce them " +
-        "have been built, so they are missing in a clean or partially built workspace. Running " +
-        "lint without them would silently produce an incomplete classpath and inconsistent " +
-        "results.\n" +
+        "These are files of fetched external repositories (e.g. Maven artifacts), which should " +
+        "always exist once Bazel has fetched them, so the Bazel external repository cache is " +
+        "incomplete or corrupted. Running lint without them would silently produce an " +
+        "incomplete classpath and inconsistent results.\n" +
         "Missing artifacts:\n$listedArtifacts$omittedNote\n" +
-        "Fetch/build the Bazel dependencies that produce these artifacts (e.g. 'bazel build " +
-        "//scripts:android_lint_check'; affected layers: $affectedLayers) and re-run lint. See " +
-        "https://github.com/oppia/oppia-android/wiki/Android-Lint-Check for details."
+        "'bazel fetch' will not restore individual deleted files, so remove the affected " +
+        "repository directories listed above from the Bazel output base (or run 'bazel clean " +
+        "--expunge'), then re-run lint (affected layers: $affectedLayers). See " +
+        "https://github.com/oppia/oppia-android/wiki/Android-Lint-Check for details.\n" +
+        "Note that built outputs (e.g. generated proto JARs) are intentionally never used, so " +
+        "building targets beforehand does not change the lint classpath."
     )
   }
 
