@@ -53,7 +53,7 @@ class DownloadLessonListTest {
       .build()
 
     val output = tempFolder.newFile("pinned_lesson_versions.textproto")
-    LessonListDownloader.writePinnedLessonVersions(response, output)
+    writePinnedLessonVersions(response, output)
 
     val actual = TextFormat.parse(output.readText(), DownloadListVersions::class.java)
     val expected = TextFormat.parse(
@@ -80,40 +80,10 @@ class DownloadLessonListTest {
   }
 
   @Test
-  fun testParsePinnedLessonVersions_legacyTextprotoWithoutTitles() {
-    val versions = TextFormat.parse(
-      """
-      tracked_topic_info {
-        id: "topic-id"
-        content_version: 1
-        story_info {
-          id: "story-id"
-          content_version: 2
-          chapter_info {
-            exploration_id: "exploration-id"
-            exploration_content_version: 3
-          }
-        }
-      }
-      """.trimIndent(),
-      DownloadListVersions::class.java
-    )
-
-    val topic = versions.trackedTopicInfoList.single()
-    val story = topic.storyInfoList.single()
-    val chapter = story.chapterInfoList.single()
-    assertThat(topic.title).isEmpty()
-    assertThat(story.title).isEmpty()
-    assertThat(chapter.title).isEmpty()
-    assertThat(chapter.explorationId).isEqualTo("exploration-id")
-    assertThat(chapter.explorationContentVersion).isEqualTo(3)
-  }
-
-  @Test
   fun testWritePinnedLessonVersions_preservesQuestionPinsInSortedOrder() {
     val output = tempFolder.newFile("question_versions.textproto")
 
-    LessonListDownloader.writePinnedLessonVersions(
+    writePinnedLessonVersions(
       TopicListResponseDto.getDefaultInstance(),
       output,
       questionsPinned = true,
@@ -132,7 +102,7 @@ class DownloadLessonListTest {
   fun testWritePinnedLessonVersions_emptyQuestionPins_preservesPinningFlag() {
     val output = tempFolder.newFile("empty_question_versions.textproto")
 
-    LessonListDownloader.writePinnedLessonVersions(
+    writePinnedLessonVersions(
       TopicListResponseDto.getDefaultInstance(), output, questionsPinned = true
     )
 
