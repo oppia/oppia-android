@@ -2599,8 +2599,6 @@ class StateFragmentTest {
     )
   }
 
-  // TODO(#503): Add versions of the following multi-language & localization tests for questions.
-
   /* Multi-language & localization tests. */
 
   @Test
