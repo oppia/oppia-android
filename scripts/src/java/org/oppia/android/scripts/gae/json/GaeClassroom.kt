@@ -17,5 +17,6 @@ data class GaeClassroom(
   @Json(name = "thumbnail_data") val thumbnailData: Any,
   @Json(name = "banner_data") val bannerData: Any,
   @Json(name = "diagnostic_test_is_enabled") val diagnosticTestIsEnabled: Boolean,
-  @Json(name = "index") val index: Int
+  @Json(name = "index") val index: Int,
+  @Json(name = "feedback_recipient_email") val feedbackRecipientEmail: String? = null
 )
