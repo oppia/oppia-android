@@ -792,25 +792,6 @@ class FractionExtensionsTest {
   }
 
   @Test
-  fun testMinus_differentLargeDenominators_returnsExactDifference() {
-    val lhsFraction = Fraction.newBuilder().apply {
-      numerator = 1
-      denominator = 60_000
-    }.build()
-    val rhsFraction = Fraction.newBuilder().apply {
-      numerator = 1
-      denominator = 70_000
-    }.build()
-
-    val result = lhsFraction - rhsFraction
-
-    assertThat(result).hasNegativePropertyThat().isFalse()
-    assertThat(result).hasNumeratorThat().isEqualTo(1)
-    assertThat(result).hasDenominatorThat().isEqualTo(420_000)
-    assertThat(result).hasWholeNumberThat().isEqualTo(0)
-  }
-
-  @Test
   fun testPlus_twentyFiveThirtiethsAndFiveSevenths_returnsOneAndTwentyThreeFortyTwos() {
     val lhsFraction = Fraction.newBuilder().apply {
       numerator = 25
@@ -995,6 +976,25 @@ class FractionExtensionsTest {
     assertThat(result).hasNegativePropertyThat().isTrue()
     assertThat(result).hasNumeratorThat().isEqualTo(2)
     assertThat(result).hasDenominatorThat().isEqualTo(3)
+    assertThat(result).hasWholeNumberThat().isEqualTo(0)
+  }
+
+  @Test
+  fun testMinus_differentLargeDenominators_returnsExactDifference() {
+    val lhsFraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 60_000
+    }.build()
+    val rhsFraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 70_000
+    }.build()
+
+    val result = lhsFraction - rhsFraction
+
+    assertThat(result).hasNegativePropertyThat().isFalse()
+    assertThat(result).hasNumeratorThat().isEqualTo(1)
+    assertThat(result).hasDenominatorThat().isEqualTo(420_000)
     assertThat(result).hasWholeNumberThat().isEqualTo(0)
   }
 
