@@ -114,7 +114,7 @@ tracked_topic_info {
     }
     chapter_info {
       exploration_id: "1904tpP0CYwY"
-      exploration_content_version: 1503
+      exploration_content_version: 1504
     }
     chapter_info {
       exploration_id: "cQDibOXQbpi7"
@@ -122,7 +122,7 @@ tracked_topic_info {
     }
     chapter_info {
       exploration_id: "MRJeVrKafW6G"
-      exploration_content_version: 947
+      exploration_content_version: 948
     }
     chapter_info {
       exploration_id: "hNOP3TwRJhsz"
@@ -166,7 +166,7 @@ tracked_topic_info {
     }
     chapter_info {
       exploration_id: "WulCxGAmGE61"
-      exploration_content_version: 820
+      exploration_content_version: 821
     }
     chapter_info {
       exploration_id: "lOU0XPC2BnE9"
@@ -250,15 +250,15 @@ tracked_topic_info {
     }
     chapter_info {
       exploration_id: "9Y8ElcYGvvDO"
-      exploration_content_version: 38
+      exploration_content_version: 39
     }
     chapter_info {
       exploration_id: "p95j2UZqlD2Q"
-      exploration_content_version: 29
+      exploration_content_version: 31
     }
     chapter_info {
       exploration_id: "GhSatoiom5Ab"
-      exploration_content_version: 20
+      exploration_content_version: 22
     }
     chapter_info {
       exploration_id: "uOgakaq1atad"
