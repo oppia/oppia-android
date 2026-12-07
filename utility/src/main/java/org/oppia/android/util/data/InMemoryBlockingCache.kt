@@ -3,6 +3,7 @@ package org.oppia.android.util.data
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import org.oppia.android.util.threading.BlockingDispatcher
 import javax.inject.Inject
@@ -20,7 +21,12 @@ class InMemoryBlockingCache<T : Any> private constructor(
   blockingDispatcher: CoroutineDispatcher,
   initialValue: T?
 ) {
-  private val blockingScope = CoroutineScope(blockingDispatcher)
+  /**
+   * The scope in which all cache operations run. It uses a [SupervisorJob] so that an operation
+   * that fails (such as reading the cache before it's created, or a change observer that throws)
+   * only fails its own [Deferred], rather than cancelling the scope and every later operation.
+   */
+  private val blockingScope = CoroutineScope(blockingDispatcher + SupervisorJob())
 
   /**
    * The value of the cache. Note that this does not require a lock since it's only ever accessed via the blocking
