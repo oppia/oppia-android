@@ -33,6 +33,7 @@ import javax.inject.Singleton
 @RunWith(AndroidJUnit4::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 @Config(manifest = Config.NONE)
+@SuppressLint("MissingPermission")
 class NetworkConnectionTestUtilTest {
 
   private val NO_CONNECTION = -1
@@ -138,6 +139,8 @@ class NetworkConnectionTestUtilTest {
     )
     networkConnectionTestUtil.setNoActiveNetwork()
     assertThat(connectivityManager.activeNetwork).isNull()
+    @Suppress("DEPRECATION")
+    assertThat(connectivityManager.activeNetworkInfo).isNull()
   }
 
   private fun ConnectivityManager.getActiveCapabilities() =
