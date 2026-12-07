@@ -132,6 +132,17 @@ class NetworkConnectionTestUtilTest {
   }
 
   @Test
+  @Config(sdk = [Build.VERSION_CODES.P])
+  @Suppress("DEPRECATION")
+  fun testSetNetworkCapabilities_ethernet_setsEthernetNetworkInfoType() {
+    networkConnectionTestUtil.setNetworkCapabilities(
+      transportType = NetworkCapabilities.TRANSPORT_ETHERNET
+    )
+    assertThat(connectivityManager.activeNetworkInfo?.type)
+      .isEqualTo(ConnectivityManager.TYPE_ETHERNET)
+  }
+
+  @Test
   @Config(sdk = [Build.VERSION_CODES.Q])
   fun testSetNoActiveNetwork_afterSettingCapabilities_hasNoActiveNetwork() {
     networkConnectionTestUtil.setNetworkCapabilities(

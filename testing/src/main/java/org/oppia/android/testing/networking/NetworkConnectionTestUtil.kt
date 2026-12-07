@@ -4,6 +4,7 @@ package org.oppia.android.testing.networking
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.NetworkInfo
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowNetwork
@@ -42,10 +43,11 @@ class NetworkConnectionTestUtil @Inject constructor(private val context: Context
    * @param transportType the transport type backing the active network
    */
   fun setNetworkCapabilities(transportType: Int) {
-    val network = ShadowNetwork.newInstance(/* netId= */ transportType)
+    val networkType = mapTransportTypeToNetworkType(transportType)
+    val network = ShadowNetwork.newInstance(/* netId= */ networkType)
     val networkInfo = ShadowNetworkInfo.newInstance(
       /* detailedState= */ null,
-      /* type= */ transportType,
+      /* type= */ networkType,
       /* subType= */ 0,
       /* isAvailable= */ true,
       /* state= */ NetworkInfo.State.CONNECTED
@@ -65,6 +67,18 @@ class NetworkConnectionTestUtil @Inject constructor(private val context: Context
     shadowOf(connectivityManager).apply {
       setDefaultNetworkActive(false)
       setActiveNetworkInfo(null)
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun mapTransportTypeToNetworkType(transportType: Int): Int {
+    return when (transportType) {
+      NetworkCapabilities.TRANSPORT_WIFI -> ConnectivityManager.TYPE_WIFI
+      NetworkCapabilities.TRANSPORT_CELLULAR -> ConnectivityManager.TYPE_MOBILE
+      NetworkCapabilities.TRANSPORT_ETHERNET -> ConnectivityManager.TYPE_ETHERNET
+      NetworkCapabilities.TRANSPORT_BLUETOOTH -> ConnectivityManager.TYPE_BLUETOOTH
+      NetworkCapabilities.TRANSPORT_VPN -> ConnectivityManager.TYPE_VPN
+      else -> -1
     }
   }
 }
