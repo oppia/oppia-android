@@ -2,6 +2,7 @@
 
 package org.oppia.android.testing.networking
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
