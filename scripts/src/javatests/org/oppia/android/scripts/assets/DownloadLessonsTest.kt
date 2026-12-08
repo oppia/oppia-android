@@ -338,6 +338,10 @@ class DownloadLessonsTest {
   fun testDownloadLessonList_thenPinnedDownload_preservesExactQuestionVersions() = runBlocking {
     val cache = temporaryFolder.newFolder()
     val pins = capturePins(cache)
+    assertThat(pins.trackedTopicInfoList.single().title).isEqualTo("Test topic")
+    val story = pins.trackedTopicInfoList.single().storyInfoList.single()
+    assertThat(story.title).isEqualTo("Test story")
+    assertThat(story.chapterInfoList.single().title).isEqualTo("Chapter")
     assertThat(pins.trackedQuestionInfoList.associate { it.id to it.contentVersion })
       .containsExactlyEntriesIn(
         questions.associate { it["id"] to (it["version"] as Double).toInt() }
