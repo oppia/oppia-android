@@ -24,12 +24,17 @@ jobs:
       # Waits for the newest code coverage run for the PR's head commit. Older runs for the same
       # commit (such as one from before the PR was closed and reopened) are ignored, since their
       # reports may be stale (e.g. missing a later [RunAllTests] in the PR title).
+      # Keep the script in sync with the equivalent step in code_coverage.yml.
       - name: Wait for code coverage to complete
         id: wait-for-coverage
         uses: actions/github-script@v8
+        env:
+          WORKFLOW: code_coverage.yml
+          EVENT: pull_request
+          ALLOWED_CONCLUSIONS: success failure action_required
         with:
           script: |
-            const allowedConclusions = ['success', 'failure', 'action_required'];
+            const allowedConclusions = process.env.ALLOWED_CONCLUSIONS.split(' ');
             const pollIntervalMs = 30 * 1000;
             const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -39,9 +44,9 @@ jobs:
                 const runsResponse = await github.rest.actions.listWorkflowRuns({
                   owner: context.repo.owner,
                   repo: context.repo.repo,
-                  workflow_id: 'code_coverage.yml',
-                  event: 'pull_request',
-                  head_sha: context.payload.pull_request.head.sha,
+                  workflow_id: process.env.WORKFLOW,
+                  event: process.env.EVENT,
+                  head_sha: context.payload.pull_request?.head?.sha || context.sha,
                 });
 
                 const runs = runsResponse.data.workflow_runs;

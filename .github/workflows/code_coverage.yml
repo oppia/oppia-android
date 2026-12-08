@@ -23,11 +23,63 @@ jobs:
     name: Check unit test completed
     runs-on: ubuntu-24.04
     steps:
+      # Waits for the newest unit test run for this commit. Older runs for the same commit (such as
+      # one from before the PR was closed and reopened) are ignored, so that an outdated result
+      # can't decide whether coverage runs.
+      # Keep the script in sync with the equivalent step in comment_coverage_report.yml.
       - name: Wait for unit tests to checks
-        uses: ArcticLampyrid/action-wait-for-workflow@v1.3.0
+        uses: actions/github-script@v8
+        env:
+          WORKFLOW: unit_tests.yml
+          EVENT: ${{ github.event_name }}
+          ALLOWED_CONCLUSIONS: success
         with:
-          workflow: unit_tests.yml
-          sha: auto
+          script: |
+            const allowedConclusions = process.env.ALLOWED_CONCLUSIONS.split(' ');
+            const pollIntervalMs = 30 * 1000;
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+            for (;;) {
+              let waitMs = pollIntervalMs;
+              try {
+                const runsResponse = await github.rest.actions.listWorkflowRuns({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  workflow_id: process.env.WORKFLOW,
+                  event: process.env.EVENT,
+                  head_sha: context.payload.pull_request?.head?.sha || context.sha,
+                });
+
+                const runs = runsResponse.data.workflow_runs;
+                runs.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+                // For re-run workflows, the status is that of the latest attempt.
+                const run = runs[0];
+                if (run && run.status === 'completed') {
+                  core.setOutput('run-id', run.id);
+                  core.setOutput('run-conclusion', run.conclusion);
+                  if (!allowedConclusions.includes(run.conclusion)) {
+                    core.setFailed(`Run ${run.html_url} completed with disallowed conclusion: ${run.conclusion}`);
+                  } else {
+                    core.info(`Run ${run.html_url} completed with conclusion: ${run.conclusion}`);
+                  }
+                  return;
+                }
+                core.info(run ? `Run ${run.html_url} is ${run.status}; waiting.` : 'No run found yet; waiting.');
+              } catch (error) {
+                // Wait for the rate limit to reset rather than failing (since this job may poll for hours).
+                const headers = error.response?.headers ?? {};
+                const isRateLimited =
+                  [403, 429].includes(error.status) && headers['x-ratelimit-remaining'] === '0';
+                if (!isRateLimited) throw error;
+                const resetEpochSeconds = Number(headers['x-ratelimit-reset']);
+                if (Number.isFinite(resetEpochSeconds)) {
+                  waitMs = Math.max(resetEpochSeconds * 1000 - Date.now(), pollIntervalMs);
+                }
+                core.info(`API rate limit reached; retrying in ${Math.ceil(waitMs / 1000)}s.`);
+              }
+              await sleep(waitMs);
+            }
 
   compute_changed_files:
     name: Compute changed files
