@@ -42,7 +42,8 @@ import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.oppia.android.util.profile.toProfileIdPreservingZero
 import javax.inject.Inject
 
-private val COLORS_LIST = listOf(
+/** List of predefined avatar background color resource IDs. */
+val PROFILE_AVATAR_COLORS_LIST = listOf(
   R.color.component_color_avatar_background_1_color,
   R.color.component_color_avatar_background_2_color,
   R.color.component_color_avatar_background_3_color,
@@ -97,7 +98,7 @@ class ProfileChooserFragmentPresenter @Inject constructor(
     adminProfileId: LegacyProfileId,
     parentScreen: ParentScreen
   ): View? {
-    if (parentScreen == ParentScreen.ADMIN_INTRO_SCREEN) {
+    if (parentScreen == ParentScreen.CREATE_ADMIN_PIN_SCREEN) {
       // The admin onboarding ends here in order to prevent the admin from seeing the onboarding
       // flow again if they exit the app at this point.
       profileManagementController.markProfileOnboardingEnded(
@@ -247,7 +248,7 @@ class ProfileChooserFragmentPresenter @Inject constructor(
 
   /** Randomly selects a color for the new profile that is not already in use. */
   private fun selectUniqueRandomColor(): Int {
-    return COLORS_LIST.map {
+    return PROFILE_AVATAR_COLORS_LIST.map {
       ContextCompat.getColor(context, it)
     }.minus(chooserViewModel.usedColors).random()
   }
