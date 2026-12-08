@@ -128,12 +128,17 @@ class LessonListDownloader(
       println("Writing captured lesson structure versions to:")
       println(lessonListOutputFile.path)
       withContext(Dispatchers.IO) {
-        writePinnedLessonVersions(
-          listResponse,
-          lessonListOutputFile,
-          downloadQuestions,
-          androidEndpoint.getQuestionVersions()
-        )
+        lessonListOutputFile.outputStream().bufferedWriter().use {
+          val versions = listResponse.captureVersions().toBuilder().apply {
+            questionsPinned = downloadQuestions
+            addAllTrackedQuestionInfo(
+              androidEndpoint.getQuestionVersions().toSortedMap().map { (id, version) ->
+                QuestionInfo.newBuilder().setId(id).setContentVersion(version).build()
+              }
+            )
+          }.build()
+          TextFormat.printer().print(versions, it)
+        }
       }
     }
   }
@@ -180,90 +185,73 @@ class LessonListDownloader(
       appVersionCode = 0
     }.build()
     private const val CONSOLE_COLUMN_COUNT = 80
-  }
-}
 
-/** Writes the pinned versions and default-language titles for the downloadable lessons. */
-internal fun writePinnedLessonVersions(
-  topicList: TopicListResponseDto,
-  outputFile: File,
-  questionsPinned: Boolean = false,
-  questionVersions: Map<String, Int> = emptyMap()
-) {
-  val versions = topicList.captureVersions().toBuilder().apply {
-    this.questionsPinned = questionsPinned
-    addAllTrackedQuestionInfo(
-      questionVersions.toSortedMap().map { (id, version) ->
-        QuestionInfo.newBuilder().setId(id).setContentVersion(version).build()
+    private fun TopicListResponseDto.captureVersions(): DownloadListVersions {
+      val downloadableTopics = availableTopicsList.filter { availableTopic ->
+        availableTopic.availabilityTypeCase == DOWNLOADABLE_TOPIC
+      }.map { it.downloadableTopic.topicSummary }
+      val topicInfos = downloadableTopics.map { it.captureVersions() }
+
+      // Ensure that duplicate skill structures are actually the same for a given ID.
+      val allReferencedSkills =
+        downloadableTopics.flatMap { it.referencedSkillsList }.groupBy { it.id }
+      val uniqueReferencedSkills = allReferencedSkills.mapValues { (skillId, dupedSkills) ->
+        val distinctSkills = dupedSkills.distinct()
+        check(distinctSkills.size == 1) {
+          "Expected all references to skill $skillId to be the same skill structure."
+        }
+        return@mapValues distinctSkills.single()
       }
-    )
-  }.build()
-  outputFile.bufferedWriter().use { TextFormat.printer().print(versions, it) }
-}
 
-private fun TopicListResponseDto.captureVersions(): DownloadListVersions {
-  val downloadableTopics = availableTopicsList.filter { availableTopic ->
-    availableTopic.availabilityTypeCase == DOWNLOADABLE_TOPIC
-  }.map { it.downloadableTopic.topicSummary }
-  val topicInfos = downloadableTopics.map { it.captureVersions() }
-
-  // Ensure that duplicate skill structures are actually the same for a given ID.
-  val allReferencedSkills =
-    downloadableTopics.flatMap { it.referencedSkillsList }.groupBy { it.id }
-  val uniqueReferencedSkills = allReferencedSkills.mapValues { (skillId, dupedSkills) ->
-    val distinctSkills = dupedSkills.distinct()
-    check(distinctSkills.size == 1) {
-      "Expected all references to skill $skillId to be the same skill structure."
+      val skillInfos = uniqueReferencedSkills.map { (skillId, skillSummary) ->
+        SkillInfo.newBuilder().apply {
+          this.id = skillId
+          this.contentVersion = skillSummary.contentVersion
+        }.build()
+      }
+      return DownloadListVersions.newBuilder().apply {
+        addAllTrackedTopicInfo(topicInfos)
+        addAllTrackedSkillInfo(skillInfos)
+      }.build()
     }
-    return@mapValues distinctSkills.single()
+
+    private fun DownloadableTopicSummaryDto.captureVersions(): TopicInfo {
+      return TopicInfo.newBuilder().apply {
+        this.id = this@captureVersions.id
+        this.contentVersion = this@captureVersions.contentVersion
+        this.title = this@captureVersions.localizations.resolveTitle(this@captureVersions.name)
+        addAllStoryInfo(this@captureVersions.storySummariesList.map { it.captureVersions() })
+        addAllSubtopicInfo(this@captureVersions.subtopicSummariesList.map { it.captureVersion() })
+      }.build()
+    }
+
+    private fun StorySummaryDto.captureVersions(): StoryInfo {
+      return StoryInfo.newBuilder().apply {
+        this.id = this@captureVersions.id
+        this.contentVersion = this@captureVersions.contentVersion
+        this.title = this@captureVersions.localizations.resolveTitle(this@captureVersions.title)
+        addAllChapterInfo(this@captureVersions.chaptersList.map { it.captureVersion() })
+      }.build()
+    }
+
+    private fun ChapterSummaryDto.captureVersion(): ChapterInfo {
+      return ChapterInfo.newBuilder().apply {
+        this.explorationId = this@captureVersion.explorationId
+        this.explorationContentVersion = this@captureVersion.contentVersion
+        this.title = this@captureVersion.localizations.resolveTitle(this@captureVersion.title)
+      }.build()
+    }
+
+    private fun ContentLocalizationsDto.resolveTitle(title: SubtitledTextDto): String =
+      defaultMapping.localizableTextContentMappingMap.getValue(title.contentId)
+        .singleLocalizableText.text
+
+    private fun SubtopicSummaryDto.captureVersion(): SubtopicInfo {
+      return SubtopicInfo.newBuilder().apply {
+        this.index = this@captureVersion.index
+        this.contentVersion = this@captureVersion.contentVersion
+      }.build()
+    }
+
   }
-
-  val skillInfos = uniqueReferencedSkills.map { (skillId, skillSummary) ->
-    SkillInfo.newBuilder().apply {
-      this.id = skillId
-      this.contentVersion = skillSummary.contentVersion
-    }.build()
-  }
-  return DownloadListVersions.newBuilder().apply {
-    addAllTrackedTopicInfo(topicInfos)
-    addAllTrackedSkillInfo(skillInfos)
-  }.build()
-}
-
-private fun DownloadableTopicSummaryDto.captureVersions(): TopicInfo {
-  return TopicInfo.newBuilder().apply {
-    this.id = this@captureVersions.id
-    this.contentVersion = this@captureVersions.contentVersion
-    this.title = this@captureVersions.localizations.resolveTitle(this@captureVersions.name)
-    addAllStoryInfo(this@captureVersions.storySummariesList.map { it.captureVersions() })
-    addAllSubtopicInfo(this@captureVersions.subtopicSummariesList.map { it.captureVersion() })
-  }.build()
-}
-
-private fun StorySummaryDto.captureVersions(): StoryInfo {
-  return StoryInfo.newBuilder().apply {
-    this.id = this@captureVersions.id
-    this.contentVersion = this@captureVersions.contentVersion
-    this.title = this@captureVersions.localizations.resolveTitle(this@captureVersions.title)
-    addAllChapterInfo(this@captureVersions.chaptersList.map { it.captureVersion() })
-  }.build()
-}
-
-private fun ChapterSummaryDto.captureVersion(): ChapterInfo {
-  return ChapterInfo.newBuilder().apply {
-    this.explorationId = this@captureVersion.explorationId
-    this.explorationContentVersion = this@captureVersion.contentVersion
-    this.title = this@captureVersion.localizations.resolveTitle(this@captureVersion.title)
-  }.build()
-}
-
-private fun ContentLocalizationsDto.resolveTitle(title: SubtitledTextDto): String =
-  defaultMapping.localizableTextContentMappingMap.getValue(title.contentId)
-    .singleLocalizableText.text
-
-private fun SubtopicSummaryDto.captureVersion(): SubtopicInfo {
-  return SubtopicInfo.newBuilder().apply {
-    this.index = this@captureVersion.index
-    this.contentVersion = this@captureVersion.contentVersion
-  }.build()
 }
