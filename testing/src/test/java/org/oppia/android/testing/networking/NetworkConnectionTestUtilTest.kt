@@ -34,7 +34,7 @@ import javax.inject.Singleton
 @RunWith(AndroidJUnit4::class)
 @LooperMode(LooperMode.Mode.PAUSED)
 @Config(manifest = Config.NONE)
-@SuppressLint("MissingPermission")
+@SuppressLint("MissingPermission") // This is a warning produced by Android Studio's local checks.
 class NetworkConnectionTestUtilTest {
 
   private val NO_CONNECTION = -1
@@ -134,7 +134,6 @@ class NetworkConnectionTestUtilTest {
 
   @Test
   @Config(sdk = [Build.VERSION_CODES.P])
-  @Suppress("DEPRECATION")
   fun testSetNetworkCapabilities_ethernet_setsEthernetNetworkInfoType() {
     networkConnectionTestUtil.setNetworkCapabilities(
       transportType = NetworkCapabilities.TRANSPORT_ETHERNET
@@ -151,7 +150,6 @@ class NetworkConnectionTestUtilTest {
     )
     networkConnectionTestUtil.setNoActiveNetwork()
     assertThat(connectivityManager.activeNetwork).isNull()
-    @Suppress("DEPRECATION")
     assertThat(connectivityManager.activeNetworkInfo).isNull()
   }
 

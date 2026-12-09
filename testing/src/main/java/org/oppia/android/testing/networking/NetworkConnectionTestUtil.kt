@@ -70,7 +70,6 @@ class NetworkConnectionTestUtil @Inject constructor(private val context: Context
     }
   }
 
-  @Suppress("DEPRECATION")
   private fun mapTransportTypeToNetworkType(transportType: Int): Int {
     return when (transportType) {
       NetworkCapabilities.TRANSPORT_WIFI -> ConnectivityManager.TYPE_WIFI
