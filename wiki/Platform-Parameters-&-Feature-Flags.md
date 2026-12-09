@@ -5,9 +5,7 @@
 - [How to create a Feature Flag](#how-to-create-a-feature-flag)
 - [How to consume a Platform Parameter or Feature Flag](#how-to-consume-a-platform-parameter-or-feature-flag)
 - [Ensuring your Feature Flags are logged on each app session](#ensuring-your-feature-flags-are-logged-on-each-app-session)
-- [How to write tests related Platform Parameter](#how-to-write-tests-related-platform-parameter)
-  - [1. We actually don't test for platform parameter(s)](#1-we-actually-dont-test-for-platform-parameters)
-  - [2. We test for different values of platform parameter(s)](#2-we-test-for-different-values-of-platform-parameters) 
+- [How to write tests related to Platform Parameters](#how-to-write-tests-related-to-platform-parameters)
 
 ## Introduction
 With a large scale system like Oppia, we sometimes have features that contain several points of integration in the codebase, and/or require additional data priming or migrations ahead of the feature being released. These features often span multiple releases and thus require feature flags to gate integration points to ensure that the feature is not partially released ahead of schedule. Moreover, these features often require migrations which need to be run in specific releases due to new versions being made in irreversible data structures (e.g. explorations).
@@ -240,62 +238,36 @@ fun convertToInteger(flagName: String): Int {
 Ensure you also add a test for the latest addition to the `FeatureFlagNameToIntegerNameConverter` in the `FeatureFlagNameToIntegerNameConverterTest` file. Simply open the `utility/src/test/java/org/oppia/android/util/logging/FeatureFlagNameToIntegerNameConverterTest.kt` and add a new `@Iteration` to the `testConvertToIntegerName_returnsCorrectIntegerForEach` test. It is a parameterized test that runs by running through the list of testable iterations annotated to it.
 
 ## How to write tests related to Platform Parameters
-Before writing a test we must understand the purpose of the platform parameter in our class/classes (that needs to be tested). After verifying this we can divide testing procedures into following groups - 
+Add `TestPlatformParameterModule::class` to the `@Component(modules = [...])` list for your
+`TestApplicationComponent`. The module supplies platform parameter and feature flag bindings, so
+you do not need to write a separate Dagger provider for each value. If your test only needs the
+bindings, leave the defaults unchanged.
 
-### 1. We actually don't test for platform parameter(s)
-We just need specific platform parameter(s) in the dagger graph because our class needs it, but our test cases are not actually verifying the behaviour of class based on different values of the platform parameter. These are the simplest cases to write tests for. We will only need to create a `TestModule` inside the Test class and then include this into the @Component for the `TestApplicationComponent`. For eg - 
+If your test needs a specific value, call the corresponding `force...` method **before** injecting
+dependencies or otherwise loading the parameters and flags. For example,
+`forceSyncUpWorkerTimePeriodInHours(2)` overrides an integer parameter, while
+`forceEnableSpotlightUi(false)` disables a feature flag. Set each override only once per test
+and call `TestPlatformParameterModule.reset()` in your `@After` method to clear overrides
+between tests.
+
+For example, [`PlatformParameterSyncUpWorkerSchedulerTest`](https://github.com/oppia/oppia-android/blob/develop/domain/src/test/java/org/oppia/android/domain/platformparameter/syncup/PlatformParameterSyncUpWorkerSchedulerTest.kt)
+overrides the sync-up interval and verifies that the scheduler uses it:
 
 ```kotlin
-@Module
-class TestModule {
-  @Provides
-  @SyncUpWorkerTimePeriodInHours
-  fun provideSyncUpWorkerTimePeriod(): PlatformParameterValue<Int> {
-    return PlatformParameterValue.createDefaultParameter(
-      SYNC_UP_WORKER_TIME_PERIOD_IN_HOURS_DEFAULT_VALUE
-    )
-  }
+@After
+fun tearDown() {
+  TestPlatformParameterModule.reset()
 }
 
-@Singleton
-@Component(modules = [TestModule::class, ... ])
-interface TestApplicationComponent {
-  @Component.Builder
-  interface Builder {
-    @BindsInstance
-    fun setApplication(application: Application): Builder
-    fun build(): TestApplicationComponent
-  }
-  fun inject(platformParameterSyncUpWorkManagerInitializerTest: PlatformParameterSyncUpWorkManagerInitializerTest)
-}
-```
-
-### 2. We test for different values of platform parameter(s)
-We need to test the behaviour of the target class/classes based on different values of the platform parameter. Same platform parameter can have different values because of the difference between its compile-time/default and runtime/server value. To test for this case we can set up a fake singleton class and provide the seed values that we want to be injected into target classes. For eg - 
-```
 @Test
-fun testSyncUpWorker_checkIfServerValueOfSyncUpTimePeriodIsUsed(){
-  val seedValues = mapOf<String,PlatformParameter>(
-    SYNC_UP_WORKER_TIME_PERIOD_IN_HOURS to SYNC_UP_WORKER_TIME_PERIOD_IN_HOURS_SERVER_VALUE
-  )
-  setUpTestApplicationComponent(seedValues)
-  // Continue your normal testing
-}
+fun testScheduleWork_schedulesPlatformParameterSyncUpWorkerForRefreshPlatformParameters() {
+  TestPlatformParameterModule.forceSyncUpWorkerTimePeriodInHours(2)
+  setUpTestApplicationComponent()
+  initializeDependencies()
 
-private fun setUpTestApplicationComponent(seedValues: Map<String, PlatformParameter>) {
-  MockPlatformParameterSingleton.seedPlatformParameterMap.putAll(seedValues)
-  ApplicationProvider.getApplicationContext<TestApplication>().inject(this)
-}
+  scheduler.scheduleWork(workManagerScheduler)
 
-@Module
-class TestModule {
-  @Provides
-    fun provideMockPlatformParameterSingleton(
-      platformParameterSingletonImpl: PlatformParameterSingletonImpl
-    ) : PlatformParameterSingleton {
-      return MockPlatformParameterSingleton(platformParameterSingletonImpl)
-  }
+  val monitor = testDriver.lookUpPeriodicMonitor(WORKER_NAME, REFRESH_PLATFORM_PARAMETERS)
+  assertThat(monitor.intervalDurationMs).isEqualTo(TimeUnit.HOURS.toMillis(2))
 }
 ```
-
-Note : To understand the underlying mechanism of this test, you will need to understand how these platform parameters reach the dagger graph. You can refer to this [document](https://docs.google.com/document/d/1o8MtAO8e8bX7UtWFYx-T9G4vCGRfvY9oIwDutDn4pVM/edit#heading=h.m1q1hwhhqigf) for detailed explanation about the flow for the platform parameter architecture.
