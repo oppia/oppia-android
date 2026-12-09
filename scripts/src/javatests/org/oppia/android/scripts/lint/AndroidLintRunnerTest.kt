@@ -17,6 +17,7 @@ import java.io.FileOutputStream
 import java.io.PrintStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import javax.tools.ToolProvider
 
 /** Tests for [LintOrchestrator] and [AndroidLintAnalyzer]. */
 // Function name: test names are conventionally named with underscores.
@@ -474,6 +475,305 @@ class AndroidLintRunnerTest {
     val output = outputStream.toString()
     assertThat(output).doesNotContain("NewApi")
     assertThat(output).contains("${GREEN}ANDROID LINT CHECK ${BOLD}PASSED$RESET")
+  }
+
+  @Test
+  fun testAndroidLintAnalyzer_externalAarWithExcludedIntermediateJar_resolvesAarClassSymbols() {
+    setupProjectStructure()
+    val aarClassesJar = compileJavaSourcesToJar(
+      mapOf(
+        "androidx/annotation/CheckResult.java" to
+          """
+          package androidx.annotation;
+          import java.lang.annotation.Retention;
+          import java.lang.annotation.RetentionPolicy;
+          @Retention(RetentionPolicy.CLASS)
+          public @interface CheckResult {}
+          """.trimIndent(),
+        "com/example/extaar/AarHelper.java" to
+          """
+          package com.example.extaar;
+          import androidx.annotation.CheckResult;
+          public final class AarHelper {
+            @CheckResult
+            public static String compute() {
+              return "ok";
+            }
+          }
+          """.trimIndent()
+      )
+    )
+    val externalAarPath = "external/ext_aar/ext-aar-1.0.aar"
+    createExternalAarWithClassesJar(externalAarPath, "com.example.extaar", aarClassesJar)
+    val excludedIntermediateJar =
+      "bazel-out/k8-fastbuild/bin/external/maven/com/example/extaar/1.0/" +
+        "_aar/extaar/classes_and_libs_merged.jar"
+    registerCustomCqueryDependencies(
+      appDeclaredPaths = listOf(externalAarPath, excludedIntermediateJar)
+    )
+    createFileWithContent(
+      "app/src/main/java/org/oppia/android/app/AarUsage.kt",
+      """
+      package org.oppia.android.app
+
+      import com.example.extaar.AarHelper
+
+      class AarUsage {
+        fun trigger() {
+          AarHelper.compute()
+        }
+      }
+      """
+    )
+
+    val analyzer = AndroidLintAnalyzer(
+      commandExecutor = fakeCommandExecutor,
+      workingDirectory = workingDirectory,
+      exemptionProtoPath = "${tempFolder.root}/$pathToProtoBinary",
+      repoRoot = tempFolder.root,
+      reportUnusedEnum = false,
+      checks = listOf("CheckResult")
+    )
+
+    val exception = assertThrows<IllegalStateException> {
+      analyzer.runAnalysis()
+    }
+
+    val output = outputStream.toString()
+    assertThat(output).contains("CHECK_RESULT")
+    assertThat(output).contains("AarUsage.kt")
+    assertThat(exception.message).contains("${RED}ANDROID LINT CHECK ${BOLD}FAILED$RESET")
+  }
+
+  @Test
+  fun testAndroidLintAnalyzer_cleanVsWarmWorkspace_fullMode_producesIdenticalLintFindings() {
+    verifyCleanAndWarmLintEquivalence(changedFiles = null)
+  }
+
+  @Test
+  fun testAndroidLintAnalyzer_cleanVsWarmWorkspace_fastMode_producesIdenticalLintFindings() {
+    verifyCleanAndWarmLintEquivalence(
+      changedFiles = setOf("app/src/main/java/org/oppia/android/app/DependencyUsage.kt")
+    )
+  }
+
+  private fun verifyCleanAndWarmLintEquivalence(changedFiles: Set<String>?) {
+    setupProjectStructure()
+    val externalJarBytes = compileJavaSourcesToJar(
+      mapOf(
+        "androidx/annotation/CheckResult.java" to
+          """
+          package androidx.annotation;
+          import java.lang.annotation.Retention;
+          import java.lang.annotation.RetentionPolicy;
+          @Retention(RetentionPolicy.CLASS)
+          public @interface CheckResult {}
+          """.trimIndent(),
+        "com/example/extlib/ExternalApi.java" to
+          """
+          package com.example.extlib;
+          import androidx.annotation.CheckResult;
+          public final class ExternalApi {
+            @CheckResult
+            public static String fetch() {
+              return "ok";
+            }
+          }
+          """.trimIndent()
+      )
+    )
+    val generatedProtoJarBytes = compileJavaSourcesToJar(
+      mapOf(
+        "androidx/annotation/CheckResult.java" to
+          """
+          package androidx.annotation;
+          import java.lang.annotation.Retention;
+          import java.lang.annotation.RetentionPolicy;
+          @Retention(RetentionPolicy.CLASS)
+          public @interface CheckResult {}
+          """.trimIndent(),
+        "com/example/generated/GeneratedProto.java" to
+          """
+          package com.example.generated;
+          import androidx.annotation.CheckResult;
+          public final class GeneratedProto {
+            @CheckResult
+            public static int getCode() {
+              return 1;
+            }
+          }
+          """.trimIndent()
+      )
+    )
+    val externalJarPath = "external/ext_lib/ext-lib-1.0.jar"
+    val externalJarFile = File(File(tempFolder.root, "bazel-out"), externalJarPath)
+    externalJarFile.parentFile?.mkdirs()
+    externalJarFile.writeBytes(externalJarBytes)
+
+    val builtProtoPath =
+      "bazel-out/k8-fastbuild/bin/model/src/main/proto/libgenerated_proto-lite.jar"
+    val builtMavenCopyPath =
+      "bazel-out/k8-fastbuild/bin/external/maven/com/example/extlib/1.0/processed_ext-lib-1.0.jar"
+    val builtInternalPath = "bazel-out/k8-fastbuild/bin/app/libapp.jar"
+    registerCustomCqueryDependencies(
+      appDeclaredPaths = listOf(
+        externalJarPath,
+        builtProtoPath,
+        builtMavenCopyPath,
+        builtInternalPath
+      )
+    )
+    createFileWithContent(
+      "app/src/main/java/org/oppia/android/app/DependencyUsage.kt",
+      """
+      package org.oppia.android.app
+
+      import com.example.extlib.ExternalApi
+      import com.example.generated.GeneratedProto
+
+      class DependencyUsage {
+        fun trigger() {
+          ExternalApi.fetch()
+          GeneratedProto.getCode()
+        }
+      }
+      """
+    )
+
+    val disabledChecks = if (changedFiles == null) {
+      LintCheckCatalog.computeChecksToDisableInFullRun()
+    } else {
+      LintCheckCatalog.computeChecksToDisableInIncrementalRun()
+    }
+
+    // 1. Clean run: only external/ exists; bazel-out/ built outputs do not exist on disk.
+    val cleanWorkDir = tempFolder.newFolder("clean-lint-workdir")
+    val cleanAnalyzer = AndroidLintAnalyzer(
+      commandExecutor = fakeCommandExecutor,
+      workingDirectory = cleanWorkDir,
+      exemptionProtoPath = "${tempFolder.root}/$pathToProtoBinary",
+      repoRoot = tempFolder.root,
+      reportUnusedEnum = false,
+      checks = listOf("CheckResult"),
+      changedFiles = changedFiles,
+      additionalDisabledChecks = disabledChecks
+    )
+    assertThrows<IllegalStateException> { cleanAnalyzer.runAnalysis() }
+    val cleanReport = File(cleanWorkDir, "lint-report.xml").readText()
+    val cleanClasspath = Regex("""classpath jar="([^"]+)"""").findAll(
+      File(cleanWorkDir, "lint-project-description.xml").readText()
+    ).map { it.groupValues[1] }.toList()
+
+    // 2. Warm run: materialize all bazel-out/ built outputs on disk (including real bytecode).
+    File(tempFolder.root, builtProtoPath).apply {
+      parentFile?.mkdirs()
+      writeBytes(generatedProtoJarBytes)
+    }
+    File(tempFolder.root, builtMavenCopyPath).apply {
+      parentFile?.mkdirs()
+      writeBytes(externalJarBytes)
+    }
+    File(tempFolder.root, builtInternalPath).apply {
+      parentFile?.mkdirs()
+      writeBytes(externalJarBytes)
+    }
+
+    val warmWorkDir = tempFolder.newFolder("warm-lint-workdir")
+    val warmAnalyzer = AndroidLintAnalyzer(
+      commandExecutor = fakeCommandExecutor,
+      workingDirectory = warmWorkDir,
+      exemptionProtoPath = "${tempFolder.root}/$pathToProtoBinary",
+      repoRoot = tempFolder.root,
+      reportUnusedEnum = false,
+      checks = listOf("CheckResult"),
+      changedFiles = changedFiles,
+      additionalDisabledChecks = disabledChecks
+    )
+    assertThrows<IllegalStateException> { warmAnalyzer.runAnalysis() }
+    val warmReport = File(warmWorkDir, "lint-report.xml").readText()
+    val warmClasspath = Regex("""classpath jar="([^"]+)"""").findAll(
+      File(warmWorkDir, "lint-project-description.xml").readText()
+    ).map { it.groupValues[1] }.toList()
+
+    // External symbol resolution must fire CheckResult in both clean and warm workspaces.
+    assertThat(cleanReport).contains("id=\"CheckResult\"")
+    assertThat(cleanReport).contains("ExternalApi.fetch")
+    // Clean and warm classpaths and lint findings must be identical.
+    assertThat(warmClasspath).containsExactlyElementsIn(cleanClasspath)
+    assertThat(warmReport).isEqualTo(cleanReport)
+  }
+
+  private fun registerCustomCqueryDependencies(appDeclaredPaths: List<String>) {
+    fakeCommandExecutor.registerHandler("bazel") { _, args, outputStream, _ ->
+      when {
+        args.contains("cquery") && args.contains("deps(//app:*)") -> {
+          appDeclaredPaths.forEach { outputStream.println(it) }
+          0
+        }
+        args.contains("cquery") && args.any { it.startsWith("deps(//") } -> 0
+        args.contains("info") -> {
+          outputStream.println("output_base: ${tempFolder.root.absolutePath}/bazel-out")
+          outputStream.println("java-home: $jdkHome")
+          outputStream.println("java-runtime: OpenJDK Runtime Environment (build 11.0.16+8-post)")
+          0
+        }
+        else -> 0
+      }
+    }
+  }
+
+  private fun compileJavaSourcesToJar(sourcesByRelativePath: Map<String, String>): ByteArray {
+    val srcDir = tempFolder.newFolder()
+    val classesDir = tempFolder.newFolder()
+    val sourceFiles = sourcesByRelativePath.map { (relativePath, content) ->
+      File(srcDir, relativePath).apply {
+        parentFile?.mkdirs()
+        writeText(content)
+      }
+    }
+    val compiler = checkNotNull(ToolProvider.getSystemJavaCompiler()) {
+      "System Java compiler is required to compile test fixture classes."
+    }
+    val compileArgs = listOf("-d", classesDir.absolutePath) + sourceFiles.map { it.absolutePath }
+    val exitCode = compiler.run(null, null, null, *compileArgs.toTypedArray())
+    check(exitCode == 0) { "Failed to compile Java test fixture sources (exit=$exitCode)." }
+
+    val byteStream = ByteArrayOutputStream()
+    ZipOutputStream(byteStream).use { zipOut ->
+      zipOut.putNextEntry(ZipEntry("META-INF/MANIFEST.MF"))
+      zipOut.write("Manifest-Version: 1.0\n".toByteArray())
+      zipOut.closeEntry()
+      classesDir.walkTopDown().filter { it.isFile && it.extension == "class" }.forEach { cls ->
+        val entryName = cls.relativeTo(classesDir).path.replace(File.separatorChar, '/')
+        zipOut.putNextEntry(ZipEntry(entryName))
+        zipOut.write(cls.readBytes())
+        zipOut.closeEntry()
+      }
+    }
+    return byteStream.toByteArray()
+  }
+
+  private fun createExternalAarWithClassesJar(
+    declaredPath: String,
+    packageName: String,
+    classesJarBytes: ByteArray
+  ): File {
+    val aarFile = File(File(tempFolder.root, "bazel-out"), declaredPath)
+    aarFile.parentFile?.mkdirs()
+    ZipOutputStream(FileOutputStream(aarFile)).use { zipOut ->
+      zipOut.putNextEntry(ZipEntry("AndroidManifest.xml"))
+      zipOut.write(
+        """
+        <?xml version="1.0" encoding="utf-8"?>
+        <manifest package="$packageName" />
+        """.trimIndent().toByteArray()
+      )
+      zipOut.closeEntry()
+      zipOut.putNextEntry(ZipEntry("classes.jar"))
+      zipOut.write(classesJarBytes)
+      zipOut.closeEntry()
+    }
+    return aarFile
   }
 
   // -----------------------------------------------------------------------
@@ -1662,16 +1962,21 @@ class AndroidLintRunnerTest {
   }
 
   private fun setupFakeCommandExecutor() {
-    val aarPath = createTestAarFile("test-library", "1.0.0").absolutePath
-    val jarPath = createTestJarFile("test-library", "1.0.0").absolutePath
+    // Only fetched external repository files are used on the lint classpath, so place the test
+    // library where Bazel would fetch it ('external/...' resolves against the faked output base).
+    val aarPath = placeInFetchedExternalRepo(createTestAarFile("test-library", "1.0.0"))
+    val jarPath = placeInFetchedExternalRepo(createTestJarFile("test-library", "1.0.0"))
+    // Declared dependencies must physically exist, otherwise lint fails fast (see
+    // LintProjectDescription), so ensure the external JARs reported below are present. 'external/'
+    // paths are resolved against the faked Bazel output base reported below.
+    createExternalJar("external/junit/junit-4.12.jar")
+    createExternalJar("external/hamcrest/hamcrest-core-1.3.jar")
 
     fakeCommandExecutor.registerHandler("bazel") { _, args, outputStream, _ ->
       when {
         args.contains("cquery") && args.contains("deps(//app:*)") -> {
-          val relativeAarPath = File(aarPath).relativeTo(tempFolder.root).path
-          outputStream.println(relativeAarPath)
-          val relativeJarPath = File(jarPath).relativeTo(tempFolder.root).path
-          outputStream.println(relativeJarPath)
+          outputStream.println(aarPath)
+          outputStream.println(jarPath)
           0
         }
         args.contains("cquery") && args.any { it.startsWith("deps(//") } -> {
@@ -1689,6 +1994,18 @@ class AndroidLintRunnerTest {
         else -> 0
       }
     }
+  }
+
+  /**
+   * Copies [builtFile] into the faked fetched external repository and returns its declared
+   * 'external/...' path, as reported by `bazel cquery`.
+   */
+  private fun placeInFetchedExternalRepo(builtFile: File): String {
+    val declaredPath = "external/test_library/${builtFile.name}"
+    val fetchedFile = File(File(tempFolder.root, "bazel-out"), declaredPath)
+    fetchedFile.parentFile?.mkdirs()
+    builtFile.copyTo(fetchedFile, overwrite = true)
+    return declaredPath
   }
 
   private fun createTestAarFile(libraryName: String, version: String): File {
@@ -1731,6 +2048,17 @@ class AndroidLintRunnerTest {
     }
 
     return aarFile
+  }
+
+  private fun createExternalJar(declaredPath: String): File {
+    val jarFile = File(File(tempFolder.root, "bazel-out"), declaredPath)
+    jarFile.parentFile?.mkdirs()
+    ZipOutputStream(FileOutputStream(jarFile)).use { zipOut ->
+      zipOut.putNextEntry(ZipEntry("META-INF/MANIFEST.MF"))
+      zipOut.write("Manifest-Version: 1.0\n".toByteArray())
+      zipOut.closeEntry()
+    }
+    return jarFile
   }
 
   private fun createTestJarFile(libraryName: String, version: String): File {
