@@ -1,19 +1,24 @@
 package org.oppia.android.app.recyclerview
 
 import android.content.res.Resources
+import android.graphics.Rect
 import android.view.View
 import androidx.annotation.StringRes
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.NoMatchingViewException
+import androidx.test.espresso.UiController
+import androidx.test.espresso.ViewAction
 import androidx.test.espresso.ViewAssertion
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.contrib.RecyclerViewActions.scrollToPosition
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.assertThat
+import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import org.hamcrest.CoreMatchers.equalTo
@@ -65,6 +70,57 @@ class RecyclerViewMatcher {
             view === childView
           } else {
             view === childView?.findViewById<View>(targetViewId)
+          }
+        }
+      }
+    }
+
+    /** Matches a view in a RecyclerView item, using a matcher to scope the list to its container. */
+    fun atPositionOnView(
+      recyclerViewMatcher: Matcher<View>,
+      position: Int,
+      targetViewId: Int
+    ): Matcher<View> {
+      return object : TypeSafeMatcher<View>() {
+        override fun describeTo(description: Description) {
+          description.appendText("view with ID $targetViewId in item $position of ")
+            .appendDescriptionOf(recyclerViewMatcher)
+        }
+
+        override fun matchesSafely(view: View): Boolean {
+          if (view.id != targetViewId) return false
+          val recyclerView = generateSequence(view.parent as? View) { it.parent as? View }
+            .filterIsInstance<RecyclerView>()
+            .firstOrNull { recyclerViewMatcher.matches(it) } ?: return false
+          val itemView = recyclerView.findViewHolderForAdapterPosition(position)?.itemView
+          return view === itemView?.findViewById<View>(targetViewId)
+        }
+      }
+    }
+
+    /** Brings a nested RecyclerView item into the viewport so Espresso can act on it. */
+    fun scrollToNestedPosition(position: Int, targetViewId: Int): ViewAction {
+      return object : ViewAction {
+        override fun getConstraints(): Matcher<View> = isAssignableFrom(RecyclerView::class.java)
+
+        override fun getDescription(): String = "reveal view $targetViewId at position $position"
+
+        override fun perform(uiController: UiController, view: View) {
+          val recyclerView = view as RecyclerView
+          if (recyclerView.findViewHolderForAdapterPosition(position) == null) {
+            recyclerView.scrollToPosition(position)
+            uiController.loopMainThreadUntilIdle()
+          }
+          val target = checkNotNull(
+            recyclerView.findViewHolderForAdapterPosition(position)
+              ?.itemView?.findViewById<View>(targetViewId)
+          ) { "No view with ID $targetViewId at position $position in the nested RecyclerView." }
+          if (!isDisplayingAtLeast(90).matches(target)) {
+            val bounds = Rect()
+            target.getDrawingRect(bounds)
+            // A wrap-content inner list can already have the item laid out below the parent's viewport.
+            target.requestRectangleOnScreen(bounds, /* immediate= */ true)
+            uiController.loopMainThreadUntilIdle()
           }
         }
       }

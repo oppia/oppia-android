@@ -36,7 +36,9 @@ import androidx.test.espresso.matcher.ViewMatchers.hasChildCount
 import androidx.test.espresso.matcher.ViewMatchers.hasFocus
 import androidx.test.espresso.matcher.ViewMatchers.isChecked
 import androidx.test.espresso.matcher.ViewMatchers.isClickable
+import androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayingAtLeast
 import androidx.test.espresso.matcher.ViewMatchers.isEnabled
 import androidx.test.espresso.matcher.ViewMatchers.isFocusable
 import androidx.test.espresso.matcher.ViewMatchers.isNotChecked
@@ -113,6 +115,7 @@ import org.oppia.android.app.player.state.itemviewmodel.StateItemViewModel.ViewT
 import org.oppia.android.app.player.state.itemviewmodel.StateItemViewModel.ViewType.TEXT_INPUT_INTERACTION
 import org.oppia.android.app.player.state.testing.StateFragmentTestActivity
 import org.oppia.android.app.recyclerview.RecyclerViewMatcher.Companion.atPositionOnView
+import org.oppia.android.app.recyclerview.RecyclerViewMatcher.Companion.scrollToNestedPosition
 import org.oppia.android.app.shim.ViewBindingShimModule
 import org.oppia.android.app.test.R
 import org.oppia.android.app.translation.testing.ActivityRecreatorTestModule
@@ -2411,6 +2414,42 @@ class StateFragmentTest {
       // Verify that the user is now on the sixth state.
       verifyViewTypeIsPresent(NUMERIC_INPUT_INTERACTION)
       verifyContentContains("What is 11 times 11?")
+    }
+  }
+
+  @Test
+  fun testStateFragment_interactions_checkboxItemSelection_selectsOffscreenAnswer() {
+    setUpTestWithLanguageSwitchingFeatureOff()
+    launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use { scenario ->
+      startPlayingExploration()
+      playThroughPrototypeState1()
+      playThroughPrototypeState2()
+      playThroughPrototypeState3()
+      playThroughPrototypeState4()
+
+      // Constrain the lesson viewport after reaching the checkbox question.
+      scenario.onActivity { activity ->
+        val lessonList = activity.findViewById<RecyclerView>(R.id.state_recycler_view)
+        lessonList.layoutParams = lessonList.layoutParams.apply {
+          height = (120 * lessonList.resources.displayMetrics.density).toInt()
+        }
+      }
+      scrollToViewType(SELECTION_INTERACTION)
+      val checkbox = atPositionOnView(
+        recyclerViewMatcher = selectionAnswerList(),
+        position = 5,
+        targetViewId = R.id.item_selection_checkbox
+      )
+      onView(checkbox).check { view, _ ->
+        assertThat(view != null && isDisplayingAtLeast(90).matches(view)).isFalse()
+      }
+
+      selectItemSelectionCheckbox(optionPosition = 5, expectedOptionText = "Purple")
+
+      // Selecting an answer can relayout the lesson and move the checkbox outside the viewport.
+      scrollToViewType(SELECTION_INTERACTION)
+      onView(selectionAnswerList()).perform(scrollToNestedPosition(5, R.id.item_selection_checkbox))
+      onView(checkbox).check(matches(isChecked()))
     }
   }
 
@@ -7238,10 +7277,12 @@ class StateFragmentTest {
     targetTextViewId: Int
   ) {
     scrollToViewType(SELECTION_INTERACTION)
+    val answerList = selectionAnswerList()
+    onView(answerList).perform(scrollToNestedPosition(optionPosition, targetClickViewId))
     // First, check that the option matches what's expected by the test.
     onView(
       atPositionOnView(
-        recyclerViewId = R.id.selection_interaction_recyclerview,
+        recyclerViewMatcher = answerList,
         position = optionPosition,
         targetViewId = targetTextViewId
       )
@@ -7249,12 +7290,27 @@ class StateFragmentTest {
     // Then, click on it.
     onView(
       atPositionOnView(
-        recyclerViewId = R.id.selection_interaction_recyclerview,
+        recyclerViewMatcher = answerList,
         position = optionPosition,
         targetViewId = targetClickViewId
       )
     ).perform(click())
     testCoroutineDispatchers.runCurrent()
+  }
+
+  private fun selectionAnswerList(): Matcher<View> {
+    val questionRow = object : TypeSafeMatcher<View>() {
+      override fun describeTo(description: Description) {
+        description.appendText("selection question in the state RecyclerView")
+      }
+
+      override fun matchesSafely(view: View): Boolean {
+        val parent = view.parent as? RecyclerView ?: return false
+        return parent.id == R.id.state_recycler_view &&
+          parent.getChildViewHolder(view).itemViewType == SELECTION_INTERACTION.ordinal
+      }
+    }
+    return allOf(withId(R.id.selection_interaction_recyclerview), isDescendantOfA(questionRow))
   }
 
   private fun clickDragAndDropOption(position: Int, targetViewId: Int) {
