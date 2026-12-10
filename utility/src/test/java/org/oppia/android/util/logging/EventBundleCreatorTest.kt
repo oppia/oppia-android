@@ -226,7 +226,8 @@ class EventBundleCreatorTest {
     val bundle = Bundle()
     val event = EventLog.newBuilder()
       .setContext(
-        EventLog.Context.newBuilder().setSubmitAnswerContext(SubmitAnswerContext.getDefaultInstance())
+        EventLog.Context.newBuilder()
+          .setSubmitAnswerContext(SubmitAnswerContext.getDefaultInstance())
       ).setProfileContext(
         EventLog.ProfileContext.newBuilder()
           .setProfileId(LegacyProfileId.newBuilder().setInternalId(1))

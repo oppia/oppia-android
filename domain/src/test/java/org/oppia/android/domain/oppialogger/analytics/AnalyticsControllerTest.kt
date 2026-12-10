@@ -1599,11 +1599,12 @@ class AnalyticsControllerTest {
     )
     monitorFactory.ensureDataProviderExecutes(addProfileProvider)
 
-    return LegacyProfileId.newBuilder().setInternalId(internalId).build().also { expectedProfileId ->
-      val logInProvider =
-        profileManagementController.loginToProfile(expectedProfileId.toProfileIdPreservingZero())
-      monitorFactory.waitForNextSuccessfulResult(logInProvider) // Ensure that the login succeeds.
-    }
+    return LegacyProfileId.newBuilder().setInternalId(internalId).build()
+      .also { expectedProfileId ->
+        val logInProvider =
+          profileManagementController.loginToProfile(expectedProfileId.toProfileIdPreservingZero())
+        monitorFactory.waitForNextSuccessfulResult(logInProvider) // Ensure that the login succeeds.
+      }
   }
 
   private fun ensureAppLanguageIsUpdatedTo(profileId: LegacyProfileId, language: OppiaLanguage) {
