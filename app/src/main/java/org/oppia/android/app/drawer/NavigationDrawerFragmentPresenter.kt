@@ -8,9 +8,14 @@ import android.widget.LinearLayout
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.app.ActivityOptionsCompat
+import androidx.core.view.GravityCompat
 import androidx.core.view.forEach
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.Transformations
 import com.google.android.material.navigation.NavigationView
@@ -70,6 +75,12 @@ class NavigationDrawerFragmentPresenter @Inject constructor(
   private var previousMenuItemId: Int? = null
   private var internalProfileId: Int = -1
 
+  /**
+   * Whether this drawer is being kept open while a screen picked from it opens on top. Further
+   * selections are ignored while this is true, since they could otherwise start a second screen.
+   */
+  private var isDrawerKeptOpenForNavigation = false
+
   fun handleCreateView(inflater: LayoutInflater, container: ViewGroup?): View? {
     binding = DrawerFragmentBinding.inflate(inflater, container, /* attachToRoot= */ false)
     binding.fragmentDrawerNavView.setNavigationItemSelectedListener(this)
@@ -115,6 +126,7 @@ class NavigationDrawerFragmentPresenter @Inject constructor(
     developerOptionsStarter.asSet().forEach { starter ->
       footerViewModel.isDebugMode.set(true)
       binding.developerOptionsLinearLayout.setOnClickListener {
+        if (isDrawerKeptOpenForNavigation) return@setOnClickListener
         if (footerViewModel.isDeveloperOptionsSelected.get() == true) {
           drawerLayout.closeDrawers()
           return@setOnClickListener
@@ -146,6 +158,7 @@ class NavigationDrawerFragmentPresenter @Inject constructor(
       headerViewModel.profile.set(it)
       footerViewModel.isAdmin.set(it.isAdmin)
       binding.administratorControlsLinearLayout.setOnClickListener {
+        if (isDrawerKeptOpenForNavigation) return@setOnClickListener
         if (footerViewModel.isAdministratorControlsSelected.get() == true) {
           drawerLayout.closeDrawers()
           return@setOnClickListener
@@ -254,15 +267,22 @@ class NavigationDrawerFragmentPresenter @Inject constructor(
           drawerLayout.closeDrawers()
         }
         NavigationDrawerItem.OPTIONS -> {
+          // OptionsActivity opens with its own drawer shown and then slides that drawer closed, so
+          // it's started without a window animation, and this drawer stays open beneath it rather
+          // than closing at the same time.
           val intent = OptionsActivity.createOptionsActivity(
             activity, profileId,
-            /* isFromNavigationDrawer= */ true
+            /* isFromNavigationDrawer= */ true,
+            /* openDrawerOnStart= */ true
           )
-          fragment.requireActivity().startActivity(intent)
+          val withoutAnimation = ActivityOptionsCompat.makeCustomAnimation(
+            activity, /* enterResId= */ 0, /* exitResId= */ 0
+          )
+          fragment.requireActivity().startActivity(intent, withoutAnimation.toBundle())
           if (checkIfPreviousActivityShouldGetFinished(menuItemId)) {
             fragment.requireActivity().finish()
           }
-          drawerLayout.closeDrawers()
+          keepDrawerOpenDuringNavigation()
         }
         NavigationDrawerItem.HELP -> {
           val intent = HelpActivity.createHelpActivityIntent(
@@ -324,6 +344,8 @@ class NavigationDrawerFragmentPresenter @Inject constructor(
   }
 
   fun openProfileProgress(profileId: Int) {
+    // A screen picked from this drawer is already opening, and this tap would open a second one.
+    if (isDrawerKeptOpenForNavigation) return
     activity.startActivity(
       ProfileProgressActivity.createProfileProgressActivityIntent(
         activity,
@@ -507,7 +529,46 @@ class NavigationDrawerFragmentPresenter @Inject constructor(
     return false
   }
 
+  /**
+   * Keeps this drawer open while the screen picked from it opens on top. Once that screen covers
+   * this one, or if the user comes back before it does (such as with a quick Back press), the
+   * drawer is closed without animation, so that it's closed whenever this screen is shown again.
+   */
+  private fun keepDrawerOpenDuringNavigation() {
+    isDrawerKeptOpenForNavigation = true
+    // The activity's lifecycle is observed instead of using the fragment's onStop() because on API
+    // levels below 28, the activity saves its view state (including whether the drawer is open)
+    // before onStop() is called. The activity's lifecycle reports ON_STOP before that state is
+    // saved on all API levels.
+    activity.lifecycle.addObserver(
+      object : LifecycleEventObserver {
+        // Adding the observer replays the events up to the activity's current state, including
+        // ON_RESUME, so ON_RESUME only means that the user came back after ON_PAUSE has been seen.
+        private var hasPaused = false
+
+        override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+          when (event) {
+            Lifecycle.Event.ON_PAUSE -> hasPaused = true
+            Lifecycle.Event.ON_RESUME -> if (hasPaused) stopKeepingDrawerOpen(source)
+            Lifecycle.Event.ON_STOP -> stopKeepingDrawerOpen(source)
+            else -> {}
+          }
+        }
+
+        private fun stopKeepingDrawerOpen(source: LifecycleOwner) {
+          source.lifecycle.removeObserver(this)
+          isDrawerKeptOpenForNavigation = false
+          drawerLayout.closeDrawer(GravityCompat.START, /* animate= */ false)
+        }
+      }
+    )
+  }
+
   override fun onNavigationItemSelected(menuItem: MenuItem): Boolean {
+    if (isDrawerKeptOpenForNavigation) {
+      // Leave the selected item unchanged, since the selection is ignored.
+      return false
+    }
     openActivityByMenuItemId(menuItem.itemId)
     return true
   }

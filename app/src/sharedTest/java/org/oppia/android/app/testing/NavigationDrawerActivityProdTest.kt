@@ -9,6 +9,7 @@ import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.NestedScrollView
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ActivityScenario.launch
 import androidx.test.core.app.ApplicationProvider
@@ -25,6 +26,7 @@ import androidx.test.espresso.contrib.DrawerMatchers.isClosed
 import androidx.test.espresso.contrib.DrawerMatchers.isOpen
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.VerificationModes.times
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.hasTextColor
@@ -65,7 +67,9 @@ import org.oppia.android.app.devoptions.DeveloperOptionsModule
 import org.oppia.android.app.drawer.NavigationDrawerItem
 import org.oppia.android.app.help.HelpActivity
 import org.oppia.android.app.model.LegacyProfileId
+import org.oppia.android.app.model.OptionsActivityParams
 import org.oppia.android.app.mydownloads.MyDownloadsActivity
+import org.oppia.android.app.options.OptionsActivity
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
 import org.oppia.android.app.profile.ProfileChooserActivity
 import org.oppia.android.app.profileprogress.ProfileProgressActivity
@@ -929,6 +933,187 @@ class NavigationDrawerActivityProdTest {
       it.openNavigationDrawer()
       onView(withText(R.string.menu_help)).perform(click())
       intended(hasComponent(HelpActivity::class.java.name))
+    }
+  }
+
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_opensOptionsWithItsNavDrawerOpenOnStart() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+
+      val expectedParams = OptionsActivityParams.newBuilder().apply {
+        isFromNavigationDrawer = true
+        openDrawerOnStart = true
+      }.build()
+      intended(hasComponent(OptionsActivity::class.java.name))
+      intended(hasProtoExtra(OptionsActivity.OPTIONS_ACTIVITY_PARAMS_KEY, expectedParams))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_navDrawerStaysOpenUntilActivityStops() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+      onView(withId(R.id.home_activity_drawer_layout)).check(matches(isOpen()))
+
+      // Options covers this activity once it has opened, which stops this activity.
+      it.moveToState(Lifecycle.State.CREATED)
+      it.moveToState(Lifecycle.State.RESUMED)
+      testCoroutineDispatchers.runCurrent()
+
+      onView(withId(R.id.home_activity_drawer_layout)).check(matches(isClosed()))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_thenSelectHelp_doesNotOpenHelpActivity() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      onView(withText(R.string.menu_help)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      intended(hasComponent(HelpActivity::class.java.name), times(0))
+      onView(withId(R.id.fragment_drawer_nav_view))
+        .check(matches(checkNavigationViewItemStatus(NavigationDrawerItem.OPTIONS)))
+      onView(withId(R.id.fragment_drawer_nav_view))
+        .check(matches(not(checkNavigationViewItemStatus(NavigationDrawerItem.HELP))))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_recreate_navDrawerIsClosed() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      it.recreate()
+      testCoroutineDispatchers.runCurrent()
+
+      onView(withId(R.id.home_activity_drawer_layout)).check(matches(isClosed()))
+    }
+  }
+
+  // Below API 28, the activity saves its view state before onStop(), so check that the drawer is
+  // closed before that state is saved.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Config(sdk = [27])
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_recreate_api27_navDrawerIsClosed() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      it.recreate()
+      testCoroutineDispatchers.runCurrent()
+
+      onView(withId(R.id.home_activity_drawer_layout)).check(matches(isClosed()))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_thenClickHeader_doesNotOpenProfileProgress() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      testCoroutineDispatchers.runCurrent()
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      onView(withId(R.id.nav_header_profile_name)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      intended(hasComponent(ProfileProgressActivity::class.java.name), times(0))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_resumeBeforeStopping_navDrawerIsClosed() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      // The user comes back (such as with a quick Back press) before Options covers this activity,
+      // so this activity is paused and resumed without being stopped.
+      it.moveToState(Lifecycle.State.STARTED)
+      it.moveToState(Lifecycle.State.RESUMED)
+      testCoroutineDispatchers.runCurrent()
+
+      onView(withId(R.id.home_activity_drawer_layout)).check(matches(isClosed()))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_resumeBeforeStopping_selectHelp_opensHelp() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+      it.moveToState(Lifecycle.State.STARTED)
+      it.moveToState(Lifecycle.State.RESUMED)
+      testCoroutineDispatchers.runCurrent()
+
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_help)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      intended(hasComponent(HelpActivity::class.java.name))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_withAdminProfile_selectOptions_thenSelectAdminControls_doesNotOpenIt() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      onView(withId(R.id.administrator_controls_linear_layout)).perform(nestedScrollTo())
+        .perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      intended(hasComponent(AdministratorControlsActivity::class.java.name), times(0))
+      onView(
+        allOf(
+          withText(R.string.administrator_controls),
+          isDescendantOfA(withId(R.id.administrator_controls_linear_layout))
+        )
+      ).check(
+        matches(not(hasTextColor(R.color.component_color_drawer_fragment_selected_text_color)))
+      )
     }
   }
 

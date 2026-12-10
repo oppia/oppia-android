@@ -5,6 +5,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
+import androidx.core.view.GravityCompat
+import androidx.core.view.doOnPreDraw
 import androidx.drawerlayout.widget.DrawerLayout
 import org.oppia.android.app.activity.ActivityScope
 import org.oppia.android.app.drawer.NavigationDrawerFragment
@@ -32,6 +34,7 @@ class OptionsActivityPresenter @Inject constructor(
   /** Initializes and creates the views for [OptionsActivity]. */
   fun handleOnCreate(
     isFromNavigationDrawer: Boolean,
+    openDrawerOnStart: Boolean,
     extraOptionsTitle: String?,
     isFirstOpen: Boolean,
     selectedFragment: String,
@@ -43,7 +46,7 @@ class OptionsActivityPresenter @Inject constructor(
     if (isFromNavigationDrawer) {
       activity.setContentView(R.layout.option_activity)
       setUpToolbar()
-      setUpNavigationDrawer()
+      setUpNavigationDrawer(openDrawerOnStart)
     } else {
       activity.setContentView(R.layout.options_without_drawer_activity)
       setUpToolbar()
@@ -81,17 +84,25 @@ class OptionsActivityPresenter @Inject constructor(
     activity.setSupportActionBar(toolbar)
   }
 
-  private fun setUpNavigationDrawer() {
+  private fun setUpNavigationDrawer(openDrawerOnStart: Boolean) {
     activity.supportActionBar!!.setDisplayShowHomeEnabled(true)
     navigationDrawerFragment = activity
       .supportFragmentManager
       .findFragmentById(
         R.id.options_activity_fragment_navigation_drawer
       ) as NavigationDrawerFragment
-    navigationDrawerFragment!!.setUpDrawer(
-      activity.findViewById<View>(R.id.options_activity_drawer_layout) as DrawerLayout,
-      toolbar, R.id.nav_options
-    )
+    val drawerLayout = activity.findViewById<DrawerLayout>(R.id.options_activity_drawer_layout)
+    checkNotNull(navigationDrawerFragment).setUpDrawer(drawerLayout, toolbar, R.id.nav_options)
+    if (openDrawerOnStart) {
+      // The user picked Options from another screen's open drawer. Show this screen's drawer open
+      // from the first frame, so that this screen appears beneath it, and start sliding the drawer
+      // closed on the frame after that. The slide is timed from the frame it starts in, so
+      // starting it while the first frame is drawn would let a slow first frame use up its start.
+      drawerLayout.openDrawer(GravityCompat.START, /* animate= */ false)
+      drawerLayout.doOnPreDraw {
+        drawerLayout.postOnAnimation { drawerLayout.closeDrawer(GravityCompat.START) }
+      }
+    }
   }
 
   private fun getOptionFragment(): OptionsFragment? {
