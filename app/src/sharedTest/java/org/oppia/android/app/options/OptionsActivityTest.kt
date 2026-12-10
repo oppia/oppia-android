@@ -189,6 +189,7 @@ class OptionsActivityTest {
     }
   }
 
+  @RunOn(TestPlatform.ROBOLECTRIC) // The drawer's animation can only be driven on Robolectric.
   @Test
   fun testOptionsActivity_fromNavDrawer_openDrawerOnStart_recreate_navDrawerStaysClosed() {
     launchOptionsActivityFromNavDrawer(openDrawerOnStart = true).use { scenario ->

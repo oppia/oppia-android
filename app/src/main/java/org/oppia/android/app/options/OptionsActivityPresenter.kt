@@ -92,7 +92,7 @@ class OptionsActivityPresenter @Inject constructor(
         R.id.options_activity_fragment_navigation_drawer
       ) as NavigationDrawerFragment
     val drawerLayout = activity.findViewById<DrawerLayout>(R.id.options_activity_drawer_layout)
-    navigationDrawerFragment!!.setUpDrawer(drawerLayout, toolbar, R.id.nav_options)
+    checkNotNull(navigationDrawerFragment).setUpDrawer(drawerLayout, toolbar, R.id.nav_options)
     if (openDrawerOnStart) {
       // The user picked Options from another screen's open drawer. Show this screen's drawer open
       // from the first frame, so that this screen appears beneath it, and start sliding the drawer

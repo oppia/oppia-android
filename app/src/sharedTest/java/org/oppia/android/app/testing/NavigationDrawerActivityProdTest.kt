@@ -987,6 +987,48 @@ class NavigationDrawerActivityProdTest {
       testCoroutineDispatchers.runCurrent()
 
       intended(hasComponent(HelpActivity::class.java.name), times(0))
+      onView(withId(R.id.fragment_drawer_nav_view))
+        .check(matches(checkNavigationViewItemStatus(NavigationDrawerItem.OPTIONS)))
+      onView(withId(R.id.fragment_drawer_nav_view))
+        .check(matches(not(checkNavigationViewItemStatus(NavigationDrawerItem.HELP))))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_recreate_navDrawerIsClosed() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      it.recreate()
+      testCoroutineDispatchers.runCurrent()
+
+      onView(withId(R.id.home_activity_drawer_layout)).check(matches(isClosed()))
+    }
+  }
+
+  // Below API 28, the activity saves its view state before onStop(), so check that the drawer is
+  // closed before that state is saved.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Config(sdk = [27])
+  @Test
+  fun testNavDrawer_openNavDrawer_selectOptions_recreate_api27_navDrawerIsClosed() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      it.recreate()
+      testCoroutineDispatchers.runCurrent()
+
+      onView(withId(R.id.home_activity_drawer_layout)).check(matches(isClosed()))
     }
   }
 
@@ -1047,6 +1089,31 @@ class NavigationDrawerActivityProdTest {
       testCoroutineDispatchers.runCurrent()
 
       intended(hasComponent(HelpActivity::class.java.name))
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_withAdminProfile_selectOptions_thenSelectAdminControls_doesNotOpenIt() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      onView(withId(R.id.administrator_controls_linear_layout)).perform(nestedScrollTo())
+        .perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      intended(hasComponent(AdministratorControlsActivity::class.java.name), times(0))
+      onView(
+        allOf(
+          withText(R.string.administrator_controls),
+          isDescendantOfA(withId(R.id.administrator_controls_linear_layout))
+        )
+      ).check(
+        matches(not(hasTextColor(R.color.component_color_drawer_fragment_selected_text_color)))
+      )
     }
   }
 

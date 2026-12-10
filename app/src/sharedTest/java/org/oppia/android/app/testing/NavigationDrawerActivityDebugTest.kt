@@ -23,6 +23,7 @@ import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.contrib.DrawerMatchers.isOpen
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.VerificationModes.times
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
 import androidx.test.espresso.matcher.RootMatchers.isDialog
 import androidx.test.espresso.matcher.ViewMatchers.hasTextColor
@@ -367,6 +368,23 @@ class NavigationDrawerActivityDebugTest {
       intended(
         hasProtoExtra(PROFILE_ID_INTENT_DECORATOR, profileId)
       )
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testNavDrawer_selectOptions_thenSelectDevOptions_doesNotOpenDevOptions() {
+    launch<NavigationDrawerTestActivity>(
+      createNavigationDrawerActivityIntent(internalProfileId)
+    ).use {
+      it.openNavigationDrawer()
+      onView(withText(R.string.menu_options)).perform(click())
+      onView(withId(R.id.developer_options_linear_layout)).perform(nestedScrollTo())
+        .perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      intended(hasComponent(DeveloperOptionsActivity::class.java.name), times(0))
     }
   }
 
