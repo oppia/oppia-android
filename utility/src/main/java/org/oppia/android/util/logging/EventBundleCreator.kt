@@ -909,6 +909,7 @@ class EventBundleCreator @Inject constructor(
       ScreenName.ADMIN_INTRO_ACTIVITY -> "admin_intro_activity"
       ScreenName.STUDY_GUIDE_ACTIVITY -> "study_guide_activity"
       ScreenName.CREATE_ADMIN_PIN_ACTIVITY -> "create_admin_pin_activity"
+      ScreenName.IMAGE_RENDERING_ACTIVITY -> "image_rendering_activity"
     }
 
     private fun AppLanguageSelection.toAnalyticsText(): String {
