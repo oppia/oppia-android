@@ -89,7 +89,10 @@ class PoliciesFragmentPresenter @Inject constructor(
       policyDescription,
       binding.policyDescriptionTextView,
       supportsLinks = true,
-      supportsConceptCards = false
+      supportsConceptCards = false,
+      linkRoleDescription = resourceHandler.getStringInLocale(
+        R.string.accessibility_link_role_description
+      )
     )
 
     binding.policyWebLinkTextView.text = htmlParserFactory.create(
@@ -103,7 +106,10 @@ class PoliciesFragmentPresenter @Inject constructor(
       policyWebLink,
       binding.policyWebLinkTextView,
       supportsLinks = true,
-      supportsConceptCards = false
+      supportsConceptCards = false,
+      linkRoleDescription = resourceHandler.getStringInLocale(
+        R.string.accessibility_link_role_description
+      )
     )
   }
 

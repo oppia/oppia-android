@@ -6,6 +6,7 @@ import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
 import android.text.style.URLSpan
 import android.text.util.Linkify
 import android.util.Patterns
@@ -73,6 +74,8 @@ class HtmlParser private constructor(
    *     support clicking (default false)
    * @param workedExampleLabels the localized labels to display with worked examples, or null if
    *     worked examples shouldn't be displayed (default null)
+   * @param linkRoleDescription localized description of the link role for accessibility nodes,
+   *     or null to use the platform's default role semantics (default null)
    * @return a [Spannable] representing the styled text.
    */
   fun parseOppiaHtml(
@@ -80,7 +83,8 @@ class HtmlParser private constructor(
     htmlContentTextView: TextView,
     supportsLinks: Boolean = false,
     supportsConceptCards: Boolean = false,
-    workedExampleLabels: WorkedExampleLabels? = null
+    workedExampleLabels: WorkedExampleLabels? = null,
+    linkRoleDescription: String? = null
   ): Spannable {
     var htmlContent = rawString
 
@@ -134,28 +138,35 @@ class HtmlParser private constructor(
     if (supportsLinks) {
       // Email addresses are linked first so that the whole address opens a mail app. Otherwise
       // WEB_URL would only match the domain part (e.g. "oppia.org" in "admin@oppia.org").
-      val emailRanges = mutableListOf<IntRange>()
       val emailMatcher = Patterns.EMAIL_ADDRESS.matcher(htmlSpannable)
       while (emailMatcher.find()) {
         val start = emailMatcher.start()
         val end = emailMatcher.end()
         val email = htmlSpannable.subSequence(start, end).toString()
-        htmlSpannable.setSpan(
-          URLSpan("mailto:$email"), start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE
-        )
-        emailRanges += start until end
+        val hasExistingClickableSpan =
+          htmlSpannable.getSpans(start, end, ClickableSpan::class.java).any {
+            htmlSpannable.getSpanStart(it) < end && htmlSpannable.getSpanEnd(it) > start
+          }
+        if (!hasExistingClickableSpan) {
+          htmlSpannable.setSpan(
+            URLSpan("mailto:$email"), start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE
+          )
+        }
       }
 
-      val urlPattern = Patterns.WEB_URL
-      val matcher = urlPattern.matcher(htmlSpannable)
-      while (matcher.find()) {
-        val start = matcher.start()
-        val end = matcher.end()
-        // Skip URLs that overlap an email address, since the address already has a mailto: link.
-        if (emailRanges.any { start <= it.last && end > it.first }) continue
+      val urlMatcher = Patterns.WEB_URL.matcher(htmlSpannable)
+      while (urlMatcher.find()) {
+        val start = urlMatcher.start()
+        val end = urlMatcher.end()
         val url = htmlSpannable.subSequence(start, end).toString()
-        val urlSpan = URLSpan(url)
-        htmlSpannable.setSpan(urlSpan, start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE)
+        val hasExistingClickableSpan =
+          htmlSpannable.getSpans(start, end, ClickableSpan::class.java).any {
+            htmlSpannable.getSpanStart(it) < end && htmlSpannable.getSpanEnd(it) > start
+          }
+        if (!hasExistingClickableSpan) {
+          val urlSpan = URLSpan(url)
+          htmlSpannable.setSpan(urlSpan, start, end, Spanned.SPAN_EXCLUSIVE_INCLUSIVE)
+        }
       }
     }
     htmlContentTextView.contentDescription = CustomHtmlContentHandler.getContentDescription(
@@ -164,7 +175,33 @@ class HtmlParser private constructor(
         supportsConceptCards, htmlContentTextView, workedExampleLabels, imageRetriever = null
       )
     )
-    return ensureNonEmpty(trimSpannable(htmlSpannable as SpannableStringBuilder))
+    val parsedText = ensureNonEmpty(trimSpannable(htmlSpannable as SpannableStringBuilder))
+    val hasClickableSpans =
+      parsedText.getSpans(0, parsedText.length, ClickableSpan::class.java).isNotEmpty()
+    if (supportsLinks && hasClickableSpans) {
+      val hasContentDescriptionTags =
+        htmlContent.contains(CUSTOM_MATH_TAG) ||
+          htmlContent.contains(CUSTOM_IMG_TAG) ||
+          htmlContent.contains(CUSTOM_CONCEPT_CARD_TAG) ||
+          htmlContent.contains(CUSTOM_WORKED_EXAMPLE_TAG)
+      if (!hasContentDescriptionTags) {
+        // Clear the parser's flat description now so later binding can set a richer one if needed.
+        htmlContentTextView.contentDescription = null
+      }
+      val accessibilityHelper =
+        AccessibleClickableSpansHelper(htmlContentTextView, linkRoleDescription)
+      ViewCompat.setAccessibilityDelegate(htmlContentTextView, accessibilityHelper)
+      // Forward hover events so that touch exploration can focus individual links.
+      htmlContentTextView.setOnHoverListener { _, event ->
+        accessibilityHelper.dispatchHoverEvent(event)
+      }
+    } else if (
+      ViewCompat.getAccessibilityDelegate(htmlContentTextView) is AccessibleClickableSpansHelper
+    ) {
+      ViewCompat.setAccessibilityDelegate(htmlContentTextView, /* delegate= */ null)
+      htmlContentTextView.setOnHoverListener(/* l= */ null)
+    }
+    return parsedText
   }
 
   private fun computeCustomTagHandlers(

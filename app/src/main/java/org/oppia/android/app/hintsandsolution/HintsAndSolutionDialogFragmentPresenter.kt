@@ -216,7 +216,10 @@ class HintsAndSolutionDialogFragmentPresenter @Inject constructor(
         hintViewModel.hintSummary,
         binding.hintsAndSolutionSummary,
         supportsLinks = true,
-        supportsConceptCards = true
+        supportsConceptCards = true,
+        linkRoleDescription = resourceHandler.getStringInLocale(
+          R.string.accessibility_link_role_description
+        )
       )
 
     binding.revealHintButton.setOnClickListener {
@@ -303,7 +306,10 @@ class HintsAndSolutionDialogFragmentPresenter @Inject constructor(
         coreViewModel.solutionSummary,
         binding.solutionSummary,
         supportsLinks = true,
-        supportsConceptCards = true
+        supportsConceptCards = true,
+        linkRoleDescription = resourceHandler.getStringInLocale(
+          R.string.accessibility_link_role_description
+        )
       )
 
     binding.showSolutionButton.setOnClickListener {

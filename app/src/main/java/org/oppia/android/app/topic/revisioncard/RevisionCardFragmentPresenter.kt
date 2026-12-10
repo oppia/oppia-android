@@ -13,6 +13,7 @@ import org.oppia.android.app.model.RevisionCardFragmentArguments
 import org.oppia.android.app.topic.conceptcard.ConceptCardFragment
 import org.oppia.android.app.topic.revisioncard.RevisionCardFragment.Companion.REVISION_CARD_FRAGMENT_ARGUMENTS_KEY
 import org.oppia.android.app.translation.AppLanguageResourceHandler
+import org.oppia.android.app.ui.R
 import org.oppia.android.app.utility.FontScaleConfigurationUtil
 import org.oppia.android.domain.oppialogger.OppiaLogger
 import org.oppia.android.domain.oppialogger.analytics.AnalyticsController
@@ -94,7 +95,13 @@ class RevisionCardFragmentPresenter @Inject constructor(
         customOppiaTagActionListener = this,
         displayLocale = appLanguageResourceHandler.getDisplayLocale()
       ).parseOppiaHtml(
-        pageContentsHtml, view, supportsLinks = true, supportsConceptCards = true
+        pageContentsHtml,
+        view,
+        supportsLinks = true,
+        supportsConceptCards = true,
+        linkRoleDescription = appLanguageResourceHandler.getStringInLocale(
+          R.string.accessibility_link_role_description
+        )
       )
     }
 
