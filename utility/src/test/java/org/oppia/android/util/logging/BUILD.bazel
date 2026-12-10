@@ -15,6 +15,8 @@ oppia_android_test(
         "//model/src/main/proto:event_logger_java_proto_lite",
         "//third_party:com_google_truth_truth",
         "//third_party:junit_junit",
+        "//third_party:org_robolectric_robolectric",
+        "//third_party:robolectric_android-all",
         "//utility/src/main/java/org/oppia/android/util/logging:event_profile_context_policy",
     ],
 )
