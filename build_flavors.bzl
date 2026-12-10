@@ -45,6 +45,7 @@ _FLAVOR_METADATA = {
         "deps": [
             "//app/src/main/java/org/oppia/android/app/application/dev:developer_application",
             "//config/src/java/org/oppia/android/config:all_languages_config",
+            "//domain:dev_image_rendering_test_assets",
         ],
         "application_class": ".app.application.dev.DeveloperOppiaApplication",
     },

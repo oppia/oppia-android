@@ -58,6 +58,7 @@ class UrlImageParser private constructor(
   private val entityType: String,
   private val entityId: String,
   private val imageCenterAlign: Boolean,
+  private val useBundledImages: Boolean,
   private val imageLoader: ImageLoader,
   private val consoleLogger: ConsoleLogger,
   private val machineLocale: OppiaLocale.MachineLocale
@@ -77,10 +78,14 @@ class UrlImageParser private constructor(
   }
 
   override fun loadDrawable(filename: String, type: ImageRetriever.Type): Drawable {
-    val imagePath = machineLocale.run {
-      imageDownloadUrlTemplate.formatForMachines(entityType, entityId, filename)
+    val imageUrl = if (useBundledImages) {
+      "file:///android_asset/images/$filename"
+    } else {
+      val imagePath = machineLocale.run {
+        imageDownloadUrlTemplate.formatForMachines(entityType, entityId, filename)
+      }
+      "$gcsPrefix/$gcsResourceName/$imagePath"
     }
-    val imageUrl = "$gcsPrefix/$gcsResourceName/$imagePath"
     val proxyDrawable = ProxyDrawable()
     // TODO(#1039): Introduce custom type OppiaImage for rendering Bitmap and Svg.
     val isSvg = machineLocale.run {
@@ -496,6 +501,7 @@ class UrlImageParser private constructor(
      * @param entityType the entity type corresponding to loaded images (such as explorations)
      * @param entityId the ID of the entity for retrieving images (such as an exploration ID)
      * @param imageCenterAlign whether to center-align block images within the [TextView]
+     * @param useBundledImages whether to load trusted filenames from the app's `images/` assets
      * @return the new [UrlImageParser] configured with the provided parameters
      */
     fun create(
@@ -503,7 +509,8 @@ class UrlImageParser private constructor(
       gcsResourceName: String,
       entityType: String,
       entityId: String,
-      imageCenterAlign: Boolean
+      imageCenterAlign: Boolean,
+      useBundledImages: Boolean = false
     ): UrlImageParser {
       return UrlImageParser(
         context,
@@ -514,6 +521,7 @@ class UrlImageParser private constructor(
         entityType,
         entityId,
         imageCenterAlign,
+        useBundledImages,
         imageLoader,
         consoleLogger,
         machineLocale

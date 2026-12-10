@@ -109,11 +109,12 @@ def local_assets_library(
         skills_file_names = [],
         exploration_file_names = [],
         json_assets = [],
+        image_assets = [],
         **kwargs):
     """
     Creates an android_library that packages locally defined assets.
 
-    This converts provided textproto assets to binary and also supports including JSON assets.
+    This converts provided textproto assets to binary and also supports JSON and image assets.
 
     Args:
         name: str. The name of for the library being defined.
@@ -126,6 +127,7 @@ def local_assets_library(
         skills_file_names: list of str. The list of skills/concept card list file names.
         exploration_file_names: list of str. The list of exploration file names.
         json_assets: list of label. The list of physical JSON asset files to package.
+        image_assets: list of label. The list of image asset files to package.
         **kwargs: additional parameters to pass to android_library.
     """
     manifest_target = "_%s_manifest" % name
@@ -158,7 +160,7 @@ def local_assets_library(
 
     native.android_library(
         name = name,
-        assets = json_assets + generated_assets,
+        assets = json_assets + image_assets + generated_assets,
         assets_dir = assets_dir + "/",
         manifest = manifest_file,
         **kwargs
