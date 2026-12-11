@@ -31,8 +31,7 @@ fun DataResetConfirmationDialog(
 ) {
   val appName = stringResource(R.string.app_name)
   var confirmationInputWord by remember { mutableStateOf("") }
-  val resetConfirmationWord =
-    stringResource(R.string.admin_confirm_app_wipe_confirmation_word)
+  val resetConfirmationWord = stringResource(R.string.admin_confirm_app_wipe_confirmation_word)
 
   AlertDialog(
     backgroundColor = colorResource(R.color.component_color_profile_login_dialog_background_color),
