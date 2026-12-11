@@ -30,6 +30,15 @@ import org.oppia.android.util.platformparameter.EnableMultipleClassrooms
 import org.oppia.android.util.platformparameter.EnableOnboardingFlowV2
 import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.oppia.android.util.profile.toProfileIdPreservingZero
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.graphics.Typeface
+import android.text.InputType
+import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.Observer
+import android.text.Editable
+import android.text.TextWatcher
 import javax.inject.Inject
 import kotlin.system.exitProcess
 
@@ -244,21 +253,21 @@ class PinPasswordActivityPresenter @Inject constructor(
   private fun showConfirmAppResetDialog() {
     val appName = resourceHandler.getStringInLocale(R.string.app_name)
     val resetConfirmationWord = stringResource(R.string.admin_confirm_app_wipe_confirmation_word)
-    val input = android.widget.EditText(activity).apply {
-      inputType = android.text.InputType.TYPE_CLASS_TEXT
+    val input = EditText(activity).apply {
+      inputType = InputType.TYPE_CLASS_TEXT
       isSingleLine = true
       hint =
         resourceHandler.getStringInLocaleWithoutWrapping(
           R.string.admin_confirm_app_wipe_input_hint,
           resetConfirmationWord
         )
-      setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.NORMAL)
+      setTypeface(Typeface.DEFAULT, Typeface.NORMAL)
     }
 
-    val container = android.widget.FrameLayout(activity)
-    val params = android.widget.FrameLayout.LayoutParams(
-      android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-      android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+    val container = FrameLayout(activity)
+    val params = FrameLayout.LayoutParams(
+      ViewGroup.LayoutParams.MATCH_PARENT,
+      ViewGroup.LayoutParams.WRAP_CONTENT
     ).apply {
       val margin = activity.resources.getDimensionPixelSize(R.dimen.activity_horizontal_margin)
       val topMargin = activity.resources.getDimensionPixelSize(R.dimen.activity_vertical_margin)
@@ -268,7 +277,7 @@ class PinPasswordActivityPresenter @Inject constructor(
     container.addView(input)
 
     val alertDialogBuilder =
-      androidx.appcompat.app.AlertDialog.Builder(activity, R.style.OppiaAlertDialogTheme)
+      AlertDialog.Builder(activity, R.style.OppiaAlertDialogTheme)
         .setTitle(
           resourceHandler.getStringInLocaleWithWrapping(R.string.admin_confirm_app_wipe_title, appName)
         )
@@ -283,7 +292,7 @@ class PinPasswordActivityPresenter @Inject constructor(
         .setPositiveButton(R.string.admin_confirm_app_wipe_positive_button_text) { _, _ ->
           profileManagementController.deleteAllProfiles().toLiveData().observe(
             activity,
-            androidx.lifecycle.Observer {
+            Observer {
               confirmedDeletion = true
               activity.finishAffinity()
             }
@@ -294,14 +303,14 @@ class PinPasswordActivityPresenter @Inject constructor(
     alertDialog.setCanceledOnTouchOutside(false)
 
     alertDialog.setOnShowListener { dialogInterface ->
-      val dialog = dialogInterface as androidx.appcompat.app.AlertDialog
-      val positiveButton = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+      val dialog = dialogInterface as AlertDialog
+      val positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
       positiveButton.isEnabled = false
 
-      input.addTextChangedListener(object : android.text.TextWatcher {
+      input.addTextChangedListener(object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        override fun afterTextChanged(s: android.text.Editable?) {
+        override fun afterTextChanged(s: Editable?) {
           positiveButton.isEnabled = s?.toString() == confirmationWord
         }
       })
