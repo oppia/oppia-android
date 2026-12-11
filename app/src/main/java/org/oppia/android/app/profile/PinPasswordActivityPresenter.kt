@@ -35,8 +35,6 @@ import android.widget.FrameLayout
 import android.graphics.Typeface
 import android.text.InputType
 import android.view.ViewGroup
-import androidx.appcompat.app.AlertDialog
-import androidx.lifecycle.Observer
 import android.text.Editable
 import android.text.TextWatcher
 import javax.inject.Inject
@@ -252,7 +250,8 @@ class PinPasswordActivityPresenter @Inject constructor(
 
   private fun showConfirmAppResetDialog() {
     val appName = resourceHandler.getStringInLocale(R.string.app_name)
-    val resetConfirmationWord = stringResource(R.string.admin_confirm_app_wipe_confirmation_word)
+    val resetConfirmationWord =
+      resourceHandler.getStringInLocale(R.string.admin_confirm_app_wipe_confirmation_word)
     val input = EditText(activity).apply {
       inputType = InputType.TYPE_CLASS_TEXT
       isSingleLine = true
@@ -279,10 +278,16 @@ class PinPasswordActivityPresenter @Inject constructor(
     val alertDialogBuilder =
       AlertDialog.Builder(activity, R.style.OppiaAlertDialogTheme)
         .setTitle(
-          resourceHandler.getStringInLocaleWithWrapping(R.string.admin_confirm_app_wipe_title, appName)
+          resourceHandler.getStringInLocaleWithWrapping(
+            R.string.admin_confirm_app_wipe_title,
+            appName
+          )
         )
         .setMessage(
-          resourceHandler.getStringInLocaleWithWrapping(R.string.admin_confirm_app_wipe_message, appName)
+          resourceHandler.getStringInLocaleWithWrapping(
+            R.string.admin_confirm_app_wipe_message,
+            appName
+          )
         )
         .setView(container)
         .setNegativeButton(R.string.admin_confirm_app_wipe_negative_button_text) { dialog, _ ->
@@ -311,12 +316,13 @@ class PinPasswordActivityPresenter @Inject constructor(
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
         override fun afterTextChanged(s: Editable?) {
-          positiveButton.isEnabled = s?.toString() == confirmationWord
+          positiveButton.isEnabled = s?.toString() == resetconfirmationWord
         }
       })
     }
 
     alertDialog.show()
+  }
 
   fun handleOnDestroy() {
     if (::alertDialog.isInitialized && alertDialog.isShowing) {
