@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.AlertDialog
+import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
@@ -82,15 +83,12 @@ fun DataResetConfirmationDialog(
     confirmButton = {
       TextButton(
         onClick = { deleteAppData() },
-        enabled = confirmationInputWord == resetConfirmationWord
-      ) {
-        Text(
-          text = stringResource(
-            R.string.admin_confirm_app_wipe_positive_button_text,
-            appName
-          ),
-          color = colorResource(R.color.component_color_profile_login_dialog_button_text_color)
+        enabled = confirmationInputWord == resetConfirmationWord,
+        colors = ButtonDefaults.textButtonColors(
+          contentColor = colorResource(R.color.component_color_profile_login_dialog_button_text_color)
         )
+      ) {
+        Text(text = stringResource(R.string.admin_confirm_app_wipe_positive_button_text))
       }
     }
   )
