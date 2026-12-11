@@ -67,7 +67,7 @@ class NumberWithUnitsSubjectTest {
   @Test
   fun testHasFractionValueThat_withFractionExpression_returnsMatchingFraction() {
     val fraction = Fraction.newBuilder()
-      .setIsNegative(false)
+      .setIsNegative(true)
       .setWholeNumber(1)
       .setNumerator(2)
       .setDenominator(3)
@@ -75,7 +75,7 @@ class NumberWithUnitsSubjectTest {
     val expression = createExpressionWithUnits(fractionValue = fraction)
 
     NumberWithUnitsSubject.assertThat(expression).hasFractionValueThat().apply {
-      hasNegativePropertyThat().isFalse()
+      hasNegativePropertyThat().isTrue()
       hasWholeNumberThat().isEqualTo(1)
       hasNumeratorThat().isEqualTo(2)
       hasDenominatorThat().isEqualTo(3)
@@ -151,6 +151,17 @@ class NumberWithUnitsSubjectTest {
   }
 
   @Test
+  fun testHasUnitCountThat_withEmptyPrefixAndSuffixExpression_returnsZero() {
+    val expression = createExpressionWithUnits(
+      realValue = 5.0,
+      prefixUnits = emptyList(),
+      suffixUnits = emptyList()
+    )
+
+    NumberWithUnitsSubject.assertThat(expression).hasUnitCountThat().isEqualTo(0)
+  }
+
+  @Test
   fun testHasUnitCountThat_withUnsetExpressionFormat_returnsZero() {
     val expression = createExpressionWithUnits(realValue = 5.0)
 
@@ -216,6 +227,38 @@ class NumberWithUnitsSubjectTest {
     val expression = createExpressionWithUnits(
       realValue = 10.0,
       prefixUnits = emptyList()
+    )
+
+    val exception = assertThrows(AssertionError::class.java) {
+      NumberWithUnitsSubject.assertThat(expression).hasPrefixThat()
+    }
+    assertThat(exception).hasMessageThat().contains(
+      "Expected to find at least one prefix unit, but found none"
+    )
+  }
+
+  @Test
+  fun testHasPrefixThat_withEmptyPrefixAndNonEmptySuffixExpression_fails() {
+    val expression = createExpressionWithUnits(
+      realValue = 10.0,
+      prefixUnits = emptyList(),
+      suffixUnits = listOf(createUnit(Unit.METER))
+    )
+
+    val exception = assertThrows(AssertionError::class.java) {
+      NumberWithUnitsSubject.assertThat(expression).hasPrefixThat()
+    }
+    assertThat(exception).hasMessageThat().contains(
+      "Expected to find at least one prefix unit, but found none"
+    )
+  }
+
+  @Test
+  fun testHasPrefixThat_withEmptyPrefixAndSuffixExpression_fails() {
+    val expression = createExpressionWithUnits(
+      realValue = 10.0,
+      prefixUnits = emptyList(),
+      suffixUnits = emptyList()
     )
 
     val exception = assertThrows(AssertionError::class.java) {
@@ -300,6 +343,22 @@ class NumberWithUnitsSubjectTest {
   }
 
   @Test
+  fun testHasSuffixWithIndexThat_withEmptyPrefixAndSuffixExpression_fails() {
+    val expression = createExpressionWithUnits(
+      realValue = 10.0,
+      prefixUnits = emptyList(),
+      suffixUnits = emptyList()
+    )
+
+    val exception = assertThrows(AssertionError::class.java) {
+      NumberWithUnitsSubject.assertThat(expression).hasSuffixWithIndexThat(0)
+    }
+    assertThat(exception).hasMessageThat().contains(
+      "Expected to find at least one suffix unit, but found none"
+    )
+  }
+
+  @Test
   fun testHasSuffixWithIndexThat_withUnsetExpressionFormat_fails() {
     val expression = createExpressionWithUnits(realValue = 10.0)
 
@@ -330,6 +389,22 @@ class NumberWithUnitsSubjectTest {
   fun testHasSuffixWithIndexThat_withOutOfBoundsIndex_fails() {
     val expression = createExpressionWithUnits(
       realValue = 10.0,
+      suffixUnits = listOf(createUnit(Unit.METER))
+    )
+
+    val exception = assertThrows(AssertionError::class.java) {
+      NumberWithUnitsSubject.assertThat(expression).hasSuffixWithIndexThat(1)
+    }
+    assertThat(exception).hasMessageThat().contains(
+      "Expected suffix unit index 1 to be valid for suffix unit count 1"
+    )
+  }
+
+  @Test
+  fun testHasSuffixWithIndexThat_withPrefixAndSuffixOutOfBoundsIndex_fails() {
+    val expression = createExpressionWithUnits(
+      realValue = 10.0,
+      prefixUnits = listOf(createUnit(Unit.DOLLAR)),
       suffixUnits = listOf(createUnit(Unit.METER))
     )
 
@@ -420,17 +495,16 @@ class NumberWithUnitsSubjectTest {
   }
 
   @Test
-  fun testInheritedProtoMethods_withValidExpression_pass() {
+  fun testInheritedProtoMethods_withMatchingExpression_passes() {
     val expression = createExpressionWithUnits(realValue = 10.0)
+    val expectedExpression = createExpressionWithUnits(realValue = 10.0)
 
-    NumberWithUnitsSubject.assertThat(expression).isNotNull()
-    NumberWithUnitsSubject.assertThat(expression)
-      .isNotEqualTo(NumberWithUnitsExpression.getDefaultInstance())
+    NumberWithUnitsSubject.assertThat(expression).isEqualTo(expectedExpression)
   }
 
   /** Creates a [NumberUnitExpression] with the given unit, exponent, and optional SI prefix. */
   private fun createUnit(
-    unit: Unit = Unit.UNIT_UNSPECIFIED,
+    unit: Unit,
     exponent: Int = 1,
     siPrefix: SiPrefix = SiPrefix.SI_PREFIX_UNSPECIFIED
   ): NumberUnitExpression {
@@ -448,6 +522,9 @@ class NumberWithUnitsSubjectTest {
     prefixUnits: List<NumberUnitExpression>? = null,
     suffixUnits: List<NumberUnitExpression>? = null
   ): NumberWithUnitsExpression {
+    require(realValue == null || fractionValue == null) {
+      "Cannot specify both realValue and fractionValue."
+    }
     return NumberWithUnitsExpression.newBuilder().apply {
       if (realValue != null) {
         setReal(realValue)

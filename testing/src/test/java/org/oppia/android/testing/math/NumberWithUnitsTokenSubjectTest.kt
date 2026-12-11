@@ -1,5 +1,6 @@
 package org.oppia.android.testing.math
 
+import com.google.common.truth.Truth.assertThat
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -34,9 +35,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isPositiveIntegerWithValueThat_withNonIntegerToken_fails() {
     val token = Token.MinusSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isPositiveIntegerWithValueThat()
     }
+    assertThat(exception).hasMessageThat().contains("PositiveInteger")
   }
 
   @Test
@@ -63,9 +65,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isPositiveRealNumberWithValueThat_withNonRealToken_fails() {
     val token = Token.PositiveInteger(42, 0, 2)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isPositiveRealNumberWithValueThat()
     }
+    assertThat(exception).hasMessageThat().contains("PositiveRealNumber")
   }
 
   @Test
@@ -79,9 +82,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isMinusSymbol_withOtherToken_fails() {
     val token = Token.DivideSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isMinusSymbol()
     }
+    assertThat(exception).hasMessageThat().contains("MinusSymbol")
   }
 
   @Test
@@ -95,9 +99,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isDivideSymbol_withOtherToken_fails() {
     val token = Token.MinusSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isDivideSymbol()
     }
+    assertThat(exception).hasMessageThat().contains("DivideSymbol")
   }
 
   @Test
@@ -111,9 +116,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isExponentiationSymbol_withOtherToken_fails() {
     val token = Token.MinusSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isExponentiationSymbol()
     }
+    assertThat(exception).hasMessageThat().contains("ExponentiationSymbol")
   }
 
   @Test
@@ -127,9 +133,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isMultiplySymbol_withOtherToken_fails() {
     val token = Token.MinusSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isMultiplySymbol()
     }
+    assertThat(exception).hasMessageThat().contains("MultiplySymbol")
   }
 
   @Test
@@ -143,9 +150,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isLeftParenthesisSymbol_withOtherToken_fails() {
     val token = Token.RightParenthesisSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isLeftParenthesisSymbol()
     }
+    assertThat(exception).hasMessageThat().contains("LeftParenthesisSymbol")
   }
 
   @Test
@@ -159,9 +167,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isRightParenthesisSymbol_withOtherToken_fails() {
     val token = Token.LeftParenthesisSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isRightParenthesisSymbol()
     }
+    assertThat(exception).hasMessageThat().contains("RightParenthesisSymbol")
   }
 
   @Test
@@ -175,9 +184,10 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isInvalidToken_withOtherToken_fails() {
     val token = Token.PositiveInteger(42, 0, 2)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isInvalidToken()
     }
+    assertThat(exception).hasMessageThat().contains("InvalidToken")
   }
 
   @Test
@@ -204,8 +214,9 @@ class NumberWithUnitsTokenSubjectTest {
   fun testTokenSubject_isUnitWithRawValueThat_withOtherToken_fails() {
     val token = Token.MinusSymbol(0, 1)
 
-    assertThrows(AssertionError::class.java) {
+    val exception = assertThrows(AssertionError::class.java) {
       NumberWithUnitsTokenSubject.assertThat(token).isUnitWithRawValueThat()
     }
+    assertThat(exception).hasMessageThat().contains("Unit")
   }
 }
