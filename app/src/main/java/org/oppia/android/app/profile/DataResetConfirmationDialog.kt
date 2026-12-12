@@ -1,21 +1,38 @@
+
 package org.oppia.android.app.profile
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.AlertDialog
+import androidx.compose.material.ButtonDefaults
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.oppia.android.app.ui.R
 
-/** Composable that represents the admin's reset app data confirmation dialog. */
+/**
+ * Composable that represents the admin's reset app data confirmation dialog.
+ */
 @Composable
 fun DataResetConfirmationDialog(
   onDismissRequest: () -> Unit,
   deleteAppData: () -> Unit
 ) {
   val appName = stringResource(R.string.app_name)
+  var confirmationInputWord by remember { mutableStateOf("") }
+  val resetConfirmationWord = stringResource(R.string.admin_confirm_app_wipe_confirmation_word)
 
   AlertDialog(
     backgroundColor = colorResource(R.color.component_color_profile_login_dialog_background_color),
@@ -26,10 +43,27 @@ fun DataResetConfirmationDialog(
       )
     },
     text = {
-      Text(
-        text = stringResource(R.string.admin_confirm_app_wipe_message, appName),
-        color = colorResource(R.color.component_color_profile_login_dialog_message_text_color)
-      )
+      Column {
+        Text(
+          text = stringResource(R.string.admin_confirm_app_wipe_message, appName),
+          color = colorResource(R.color.component_color_profile_login_dialog_message_text_color)
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedTextField(
+          value = confirmationInputWord,
+          onValueChange = { confirmationInputWord = it },
+          label = {
+            Text(
+              stringResource(
+                R.string.admin_confirm_app_wipe_input_hint,
+                resetConfirmationWord
+              )
+            )
+          },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth()
+        )
+      }
     },
     properties = DialogProperties(
       dismissOnClickOutside = false,
@@ -48,15 +82,13 @@ fun DataResetConfirmationDialog(
     },
     confirmButton = {
       TextButton(
-        onClick = { deleteAppData() }
-      ) {
-        Text(
-          text = stringResource(
-            R.string.admin_confirm_app_wipe_positive_button_text,
-            appName
-          ),
-          color = colorResource(R.color.component_color_profile_login_dialog_button_text_color)
+        onClick = { deleteAppData() },
+        enabled = confirmationInputWord == resetConfirmationWord,
+        colors = ButtonDefaults.textButtonColors(
+          contentColor = colorResource(R.color.component_color_profile_login_dialog_button_text_color)
         )
+      ) {
+        Text(text = stringResource(R.string.admin_confirm_app_wipe_positive_button_text))
       }
     }
   )
