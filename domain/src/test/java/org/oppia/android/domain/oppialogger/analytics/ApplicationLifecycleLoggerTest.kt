@@ -16,6 +16,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertThrows
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.oppia.android.app.activity.ActivityComponent
@@ -67,6 +68,7 @@ import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModu
 import org.oppia.android.domain.question.QuestionModule
 import org.oppia.android.domain.workmanager.WorkManagerConfigurationModule
 import org.oppia.android.testing.FakeAnalyticsEventLogger
+import org.oppia.android.testing.FakePerformanceMetricAssessor
 import org.oppia.android.testing.FakePerformanceMetricsEventLogger
 import org.oppia.android.testing.TestImageLoaderModule
 import org.oppia.android.testing.TestLogReportingModule
@@ -99,7 +101,9 @@ import org.oppia.android.util.platformparameter.EnableDownloadsSupport
 import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowLog
 import java.net.HttpURLConnection
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -132,6 +136,7 @@ class ApplicationLifecycleLoggerTest {
   @Inject lateinit var monitorFactory: DataProviderTestMonitor.Factory
   @Inject lateinit var fakeAnalyticsEventLogger: FakeAnalyticsEventLogger
   @Inject lateinit var fakePerformanceMetricsEventLogger: FakePerformanceMetricsEventLogger
+  @Inject lateinit var fakePerformanceMetricAssessor: FakePerformanceMetricAssessor
   @Inject lateinit var featureFlagsLogger: FeatureFlagsLogger
   @Inject lateinit var fakeConsoleLogger: ConsoleLogger
   @Inject lateinit var networkLoggingInterceptor: NetworkLoggingInterceptor
@@ -149,8 +154,20 @@ class ApplicationLifecycleLoggerTest {
   @field:[Inject EnableDownloadsSupport]
   lateinit var testFeatureFlag: PlatformParameterValue<Boolean>
 
+  private val uncaughtExceptions = CopyOnWriteArrayList<Throwable>()
+  private var previousUncaughtExceptionHandler: Thread.UncaughtExceptionHandler? = null
+
+  @Before
+  fun setUp() {
+    // Exceptions that escape a background coroutine would crash the app, but they do not fail tests
+    // on their own, so they are collected here to be verified explicitly.
+    previousUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { _, exception -> uncaughtExceptions += exception }
+  }
+
   @After
   fun tearDown() {
+    Thread.setDefaultUncaughtExceptionHandler(previousUncaughtExceptionHandler)
     TestPlatformParameterModule.reset()
   }
 
@@ -166,6 +183,20 @@ class ApplicationLifecycleLoggerTest {
       .isEqualTo(LoggableMetricTypeCase.APK_SIZE_METRIC)
     assertThat(loggedMetrics[1].loggableMetric.loggableMetricTypeCase)
       .isEqualTo(LoggableMetricTypeCase.STORAGE_USAGE_METRIC)
+  }
+
+  @Test
+  fun testRecordAppOpened_apkSizeRetrievalFails_logsErrorWithoutCrashing() {
+    setUpTestApplicationComponent()
+    fakePerformanceMetricAssessor.setApkSizeFailure(IllegalStateException("Failure"))
+
+    applicationLifecycleLogger.recordAppOpened(TEST_APP_START_TIME_MILLIS)
+    testCoroutineDispatchers.runCurrent()
+
+    assertThat(uncaughtExceptions).isEmpty()
+    val errorLogs = ShadowLog.getLogsForTag("ActivityLifecycleObserver").map { it.msg }
+    assertThat(errorLogs.any { it.contains("error while trying to log app's performance metrics") })
+      .isTrue()
   }
 
   @Test

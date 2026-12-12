@@ -2,6 +2,7 @@ package org.oppia.android.domain.oppialogger.analytics
 
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.model.ScreenName
@@ -144,16 +145,17 @@ class ApplicationLifecycleLogger @Inject constructor(
     timestamp: Long
   ) {
     CoroutineScope(backgroundDispatcher).launch {
-      val installationId = loggingIdentifierController.fetchInstallationId()
-      val profileId = profileManagementController.getCurrentProfileId()
-      val learnerId = profileManagementController.fetchCurrentLearnerId()
-      logMethod(installationId, profileId?.toLegacyProfileId(), learnerId, timestamp)
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
+      try {
+        val installationId = loggingIdentifierController.fetchInstallationId()
+        val profileId = profileManagementController.getCurrentProfileId()
+        val learnerId = profileManagementController.fetchCurrentLearnerId()
+        logMethod(installationId, profileId?.toLegacyProfileId(), learnerId, timestamp)
+      } catch (e: Exception) {
+        ensureActive()
         oppiaLogger.e(
           "ApplicationLifecycleLogger",
           "Encountered error while trying to log app lifecycle event.",
-          failure
+          e
         )
       }
     }
@@ -161,14 +163,15 @@ class ApplicationLifecycleLogger @Inject constructor(
 
   private fun logApplicationStartupMetrics(timestamp: Long) {
     CoroutineScope(backgroundDispatcher).launch {
-      performanceMetricsLogger.logApkSize(currentScreen, timestamp)
-      performanceMetricsLogger.logStorageUsage(currentScreen, timestamp)
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
+      try {
+        performanceMetricsLogger.logApkSize(currentScreen, timestamp)
+        performanceMetricsLogger.logStorageUsage(currentScreen, timestamp)
+      } catch (e: Exception) {
+        ensureActive()
         oppiaLogger.e(
           "ActivityLifecycleObserver",
           "Encountered error while trying to log app's performance metrics.",
-          failure
+          e
         )
       }
     }
@@ -176,15 +179,16 @@ class ApplicationLifecycleLogger @Inject constructor(
 
   private fun logAllFeatureFlags(timestamp: Long) {
     CoroutineScope(backgroundDispatcher).launch {
-      // TODO(#5341): Replace appSessionId generation to the modified Twitter snowflake algorithm.
-      val appSessionId = loggingIdentifierController.getAppSessionIdFlow().value
-      featureFlagsLogger.logAllFeatureFlags(appSessionId, timestamp)
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
+      try {
+        // TODO(#5341): Replace appSessionId generation to the modified Twitter snowflake algorithm.
+        val appSessionId = loggingIdentifierController.getAppSessionIdFlow().value
+        featureFlagsLogger.logAllFeatureFlags(appSessionId, timestamp)
+      } catch (e: Exception) {
+        ensureActive()
         oppiaLogger.e(
           "ActivityLifecycleObserver",
           "Encountered error while logging feature flags.",
-          failure
+          e
         )
       }
     }
@@ -192,23 +196,24 @@ class ApplicationLifecycleLogger @Inject constructor(
 
   private fun logAppInForegroundTime(timeSpentInForegroundMs: Long, timestamp: Long) {
     CoroutineScope(backgroundDispatcher).launch {
-      val sessionId = loggingIdentifierController.getSessionIdFlow().value
-      val installationId = loggingIdentifierController.fetchInstallationId()
-      analyticsController.logLowPriorityEvent(
-        oppiaLogger.createAppInForegroundTimeContext(
-          installationId = installationId,
-          appSessionId = sessionId,
-          foregroundTime = timeSpentInForegroundMs
-        ),
-        profileId = null,
-        timestamp
-      )
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
+      try {
+        val sessionId = loggingIdentifierController.getSessionIdFlow().value
+        val installationId = loggingIdentifierController.fetchInstallationId()
+        analyticsController.logLowPriorityEvent(
+          oppiaLogger.createAppInForegroundTimeContext(
+            installationId = installationId,
+            appSessionId = sessionId,
+            foregroundTime = timeSpentInForegroundMs
+          ),
+          profileId = null,
+          timestamp
+        )
+      } catch (e: Exception) {
+        ensureActive()
         oppiaLogger.e(
           "ApplicationLifecycleLogger",
           "Encountered error while trying to log app's time in the foreground.",
-          failure
+          e
         )
       }
     }
