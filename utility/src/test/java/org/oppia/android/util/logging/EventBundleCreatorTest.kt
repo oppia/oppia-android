@@ -2268,6 +2268,11 @@ class EventBundleCreatorTest {
     "expNameStr=math_expression_parser_activity"
   )
   @Iteration(
+    "imageRendering",
+    "name=IMAGE_RENDERING_ACTIVITY",
+    "expNameStr=image_rendering_activity"
+  )
+  @Iteration(
     "markChaptersCompleted",
     "name=MARK_CHAPTERS_COMPLETED_ACTIVITY",
     "expNameStr=mark_chapters_completed_activity"

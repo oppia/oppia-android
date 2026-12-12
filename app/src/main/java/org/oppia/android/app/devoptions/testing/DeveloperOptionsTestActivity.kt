@@ -11,10 +11,12 @@ import org.oppia.android.app.devoptions.DeleteAllNonAdminProfilesButtonClickList
 import org.oppia.android.app.devoptions.DeveloperOptionsActivity
 import org.oppia.android.app.devoptions.DeveloperOptionsFragment
 import org.oppia.android.app.devoptions.ForceCrashButtonClickListener
+import org.oppia.android.app.devoptions.RouteToImageRenderingTestListener
 import org.oppia.android.app.devoptions.RouteToMarkChaptersCompletedListener
 import org.oppia.android.app.devoptions.RouteToMarkStoriesCompletedListener
 import org.oppia.android.app.devoptions.RouteToMarkTopicsCompletedListener
 import org.oppia.android.app.devoptions.RouteToViewEventLogsListener
+import org.oppia.android.app.devoptions.imagerendering.ImageRenderingActivity
 import org.oppia.android.app.devoptions.markchapterscompleted.MarkChaptersCompletedActivity
 import org.oppia.android.app.devoptions.markstoriescompleted.MarkStoriesCompletedActivity
 import org.oppia.android.app.devoptions.marktopicscompleted.MarkTopicsCompletedActivity
@@ -28,6 +30,7 @@ import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.extrac
 class DeveloperOptionsTestActivity :
   InjectableAutoLocalizedAppCompatActivity(),
   ForceCrashButtonClickListener,
+  RouteToImageRenderingTestListener,
   RouteToMarkChaptersCompletedListener,
   RouteToMarkStoriesCompletedListener,
   RouteToMarkTopicsCompletedListener,
@@ -58,6 +61,10 @@ class DeveloperOptionsTestActivity :
     return supportFragmentManager.findFragmentById(
       R.id.developer_options_fragment_placeholder
     ) as DeveloperOptionsFragment?
+  }
+
+  override fun routeToImageRenderingTest() {
+    startActivity(ImageRenderingActivity.createImageRenderingActivityIntent(this))
   }
 
   override fun routeToMarkChaptersCompleted() {

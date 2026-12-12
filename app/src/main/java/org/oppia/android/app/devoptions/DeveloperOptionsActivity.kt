@@ -7,6 +7,7 @@ import org.oppia.android.app.activity.ActivityComponentImpl
 import org.oppia.android.app.activity.InjectableAutoLocalizedAppCompatActivity
 import org.oppia.android.app.devoptions.featureflags.FeatureFlagsActivity
 import org.oppia.android.app.devoptions.forcenetworktype.ForceNetworkTypeActivity
+import org.oppia.android.app.devoptions.imagerendering.ImageRenderingActivity
 import org.oppia.android.app.devoptions.markchapterscompleted.MarkChaptersCompletedActivity
 import org.oppia.android.app.devoptions.markstoriescompleted.MarkStoriesCompletedActivity
 import org.oppia.android.app.devoptions.marktopicscompleted.MarkTopicsCompletedActivity
@@ -35,6 +36,7 @@ class DeveloperOptionsActivity :
   RouteToMathExpressionParserTestListener,
   RouteToFeatureFlagsListener,
   RouteToPlatformParametersListener,
+  RouteToImageRenderingTestListener,
   AppRestartListener,
   AddOneProfileButtonClickListener,
   AddThreeProfilesButtonClickListener,
@@ -100,6 +102,10 @@ class DeveloperOptionsActivity :
 
   override fun routeToMathExpressionParserTest() {
     startActivity(MathExpressionParserActivity.createIntent(this))
+  }
+
+  override fun routeToImageRenderingTest() {
+    startActivity(ImageRenderingActivity.createImageRenderingActivityIntent(this))
   }
 
   companion object {
