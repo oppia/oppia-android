@@ -382,6 +382,8 @@ class AndroidLocaleProfileTest {
 
   @Test
   fun testCreateFromLanguageTag_malformedTags_returnsNull() {
+    assertThat(androidLocaleProfileFactory.createFromLanguageTag("   ")).isNull()
+    assertThat(androidLocaleProfileFactory.createFromLanguageTag("-en")).isNull()
     assertThat(androidLocaleProfileFactory.createFromLanguageTag("hi-")).isNull()
     assertThat(androidLocaleProfileFactory.createFromLanguageTag("mal-form-ed")).isNull()
   }

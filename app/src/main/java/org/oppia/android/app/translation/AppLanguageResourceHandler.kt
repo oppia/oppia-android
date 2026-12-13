@@ -195,7 +195,7 @@ class AppLanguageResourceHandler @Inject constructor(
    * [languageCode] if a localized display name cannot be determined.
    */
   fun computeLocalizedDisplayName(languageCode: String): String {
-    return when (languageCode) {
+    return when (languageCode.lowercase(Locale.ROOT)) {
       "hi-en" -> getStringInLocale(R.string.hinglish_localized_language_name)
       "pcm-ng" -> getStringInLocale(R.string.nigerian_pidgin_localized_language_name)
       else -> {
@@ -204,7 +204,7 @@ class AppLanguageResourceHandler @Inject constructor(
         } catch (_: IllformedLocaleException) {
           null
         }
-        locale?.getDisplayLanguage(locale)?.ifEmpty { languageCode } ?: languageCode
+        locale?.let(::formatLocalizedDisplayName)?.ifEmpty { languageCode } ?: languageCode
       }
     }
   }
@@ -215,6 +215,10 @@ class AppLanguageResourceHandler @Inject constructor(
       .setLanguage(languageCode)
       .setRegion(regionCode)
       .build()
+    return formatLocalizedDisplayName(locale)
+  }
+
+  private fun formatLocalizedDisplayName(locale: Locale): String {
     return locale.getDisplayLanguage(locale).replaceFirstChar {
       if (it.isLowerCase()) it.titlecase(locale) else it.toString()
     }
