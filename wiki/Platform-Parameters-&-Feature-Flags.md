@@ -238,17 +238,27 @@ fun convertToInteger(flagName: String): Int {
 Ensure you also add a test for the latest addition to the `FeatureFlagNameToIntegerNameConverter` in the `FeatureFlagNameToIntegerNameConverterTest` file. Simply open the `utility/src/test/java/org/oppia/android/util/logging/FeatureFlagNameToIntegerNameConverterTest.kt` and add a new `@Iteration` to the `testConvertToIntegerName_returnsCorrectIntegerForEach` test. It is a parameterized test that runs by running through the list of testable iterations annotated to it.
 
 ## How to write tests related to Platform Parameters
-Add `TestPlatformParameterModule::class` to the `@Component(modules = [...])` list for your
-`TestApplicationComponent`. The module supplies platform parameter and feature flag bindings, so
-you do not need to write a separate Dagger provider for each value. If your test only needs the
-bindings, leave the defaults unchanged.
+Use `TestPlatformParameterModule::class` instead of `PlatformParameterModule::class` in your
+`TestApplicationComponent`'s module list. Including both causes duplicate Dagger bindings.
+Most tests also include `PlatformParameterSingletonModule::class` to bind the singleton state.
+If your test only needs the platform parameter and feature flag bindings, leave the defaults
+unchanged.
 
 If your test needs a specific value, call the corresponding `force...` method **before** injecting
 dependencies or otherwise loading the parameters and flags. For example,
 `forceSyncUpWorkerTimePeriodInHours(2)` overrides an integer parameter, while
-`forceEnableSpotlightUi(false)` disables a feature flag. Set each override only once per test
-and call `TestPlatformParameterModule.reset()` in your `@After` method to clear overrides
-between tests.
+`forceEnableSpotlightUi(false)` disables a feature flag. You can override multiple different
+parameters and flags in one test, but you cannot override the same parameter or flag twice.
+Call `TestPlatformParameterModule.reset()` in your `@After` method to clear overrides between
+tests.
+
+Calls made after loading fail with `Cannot override a platform parameter after values are loaded.`
+or `Cannot override a feature flag after values are loaded.`
+
+If a new parameter does not have a `force...` method, add one to the
+`TestPlatformParameterModule` companion object. Follow `forceSyncUpWorkerTimePeriodInHours`:
+accept a value of the parameter's type and pass its `PlatformParameterId` and the value to
+`TestPlatformParameterConfigRetriever.setParameterOverride`.
 
 For example, [`PlatformParameterSyncUpWorkerSchedulerTest`](https://github.com/oppia/oppia-android/blob/develop/domain/src/test/java/org/oppia/android/domain/platformparameter/syncup/PlatformParameterSyncUpWorkerSchedulerTest.kt)
 overrides the sync-up interval and verifies that the scheduler uses it:
@@ -271,3 +281,6 @@ fun testScheduleWork_schedulesPlatformParameterSyncUpWorkerForRefreshPlatformPar
   assertThat(monitor.intervalDurationMs).isEqualTo(TimeUnit.HOURS.toMillis(2))
 }
 ```
+
+See the [platform parameter design doc](https://docs.google.com/document/d/1o8MtAO8e8bX7UtWFYx-T9G4vCGRfvY9oIwDutDn4pVM/edit#heading=h.m1q1hwhhqigf)
+for how parameters reach the Dagger graph.
