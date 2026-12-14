@@ -28,6 +28,9 @@ class TodoClosingIssuesCheckTest {
     private const val CHECK_SKIPPED_OUTPUT_INDICATOR = "TODO CLOSING ISSUES CHECK SKIPPED"
   }
 
+  private val wikiReferenceNote =
+    "Refer to https://github.com/oppia/oppia-android/wiki/Static-Analysis-Checks" +
+      "#todo-closing-issues-check for more details on how to fix this."
   private val outContent = ByteArrayOutputStream()
   private val originalOut = System.out
 
@@ -102,6 +105,7 @@ class TodoClosingIssuesCheckTest {
       - TempFile.kt:2 (#3)
 
       Resolve these TODOs, or use 'Fixes part of #<issue>' for issues that shouldn't be closed yet.
+      $wikiReferenceNote
       """.trimIndent()
     assertThat(outContent.toString().trim()).isEqualTo(failureMessage)
   }

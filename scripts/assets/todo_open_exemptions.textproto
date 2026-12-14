@@ -8,15 +8,15 @@ todo_open_exemption {
 }
 todo_open_exemption {
   exempted_file_path: "scripts/src/javatests/org/oppia/android/scripts/todo/TodoClosingIssuesCheckTest.kt"
-  line_number: 67
-  line_number: 78
-  line_number: 90
-  line_number: 91
-  line_number: 124
-  line_number: 151
-  line_number: 166
-  line_number: 265
-  line_number: 284
+  line_number: 70
+  line_number: 81
+  line_number: 93
+  line_number: 94
+  line_number: 128
+  line_number: 155
+  line_number: 170
+  line_number: 269
+  line_number: 288
 }
 todo_open_exemption {
   exempted_file_path: "scripts/src/javatests/org/oppia/android/scripts/todo/TodoCollectorTest.kt"
@@ -357,16 +357,17 @@ todo_open_exemption {
 }
 todo_open_exemption {
   exempted_file_path: "wiki/Static-Analysis-Checks.md"
-  line_number: 183
-  line_number: 207
-  line_number: 212
-  line_number: 216
-  line_number: 220
-  line_number: 222
-  line_number: 244
+  line_number: 184
+  line_number: 208
+  line_number: 213
+  line_number: 217
+  line_number: 221
+  line_number: 223
+  line_number: 245
   line_number: 254
-  line_number: 257
-  line_number: 260
-  line_number: 263
-  line_number: 266
+  line_number: 276
+  line_number: 279
+  line_number: 282
+  line_number: 285
+  line_number: 288
 }

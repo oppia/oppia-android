@@ -11,6 +11,7 @@
     - [KDoc validity check](#kdoc-validity-check)
     - [TODO open checks](#todo-open-checks)
     - [TODO issue resolved check](#todo-issue-resolved-check)
+    - [TODO closing issues check](#todo-closing-issues-check)
     - [How to run static checks locally](#how-to-run-static-checks-locally)
     - [Developer Video - Understanding CI check failures](#developer-video---understanding-ci-check-failures)
 
@@ -249,6 +250,27 @@ We need this check to avoid scenarios like missing a TODO item not being resolve
 
 ### Fixing failures
 To fix the failures for this check: resolve the TODO items and then close the issue. If the TODO items are not resolved the issue will remain in the open state.
+
+## TODO closing issues check
+This check ensures that a PR doesn't close an issue that still has TODOs in the codebase.
+
+### Purpose
+If an issue is closed while it still has TODOs, the [TODO issue resolved check](#todo-issue-resolved-check) reopens it. That only happens after the PR is merged, so the PR ends up on `develop` saying it fixes the issue even though the issue stays open. This check catches the problem while the PR is still open.
+
+### Running the command
+The check can be run locally as follows:
+```sh
+bazel run //scripts:todo_closing_issues_check -- $(pwd)
+```
+
+It finds the open PR for the current branch using the remote branch that the current branch tracks, so the branch needs to be pushed to your fork first. If there's no open PR, the check is skipped. Like the [TODO open checks](#todo-open-checks), it needs the GitHub CLI to be installed and logged in.
+
+In CI, the check is given the git ref being checked (e.g. ``refs/pull/123/merge``) and the repository owner instead, and in the merge queue it takes the PR number from the merge queue branch name.
+
+### Fixing failures
+The failure lists the TODOs for each issue that the PR will close. To fix this failure, either:
+1. Resolve those TODOs in the PR.
+2. If the PR only fixes part of the issue, use ``Fixes part of #ISSUE_NUMBER`` in the PR description instead of ``Fixes #ISSUE_NUMBER``.
 
 ## Java lint check
 // TODO([#3690](https://github.com/oppia/oppia-android/issues/3690)): Complete static checks Wiki

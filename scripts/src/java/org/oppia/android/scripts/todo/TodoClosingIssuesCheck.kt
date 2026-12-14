@@ -93,7 +93,11 @@ class TodoClosingIssuesCheck(
     if (failingPullRequestCount > 0) {
       println(
         "Resolve these TODOs, or use 'Fixes part of #<issue>' for issues that shouldn't be closed" +
-          " yet.\n"
+          " yet."
+      )
+      println(
+        "Refer to https://github.com/oppia/oppia-android/wiki/Static-Analysis-Checks" +
+          "#todo-closing-issues-check for more details on how to fix this.\n"
       )
       throw Exception("TODO CLOSING ISSUES CHECK FAILED")
     } else println("TODO CLOSING ISSUES CHECK PASSED")
