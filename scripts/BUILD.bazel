@@ -248,6 +248,15 @@ kt_jvm_binary(
 )
 
 kt_jvm_binary(
+    name = "todo_closing_issues_check",
+    testonly = True,
+    main_class = "org.oppia.android.scripts.todo.TodoClosingIssuesCheckKt",
+    runtime_deps = [
+        "//scripts/src/java/org/oppia/android/scripts/todo:todo_closing_issues_check_lib",
+    ],
+)
+
+kt_jvm_binary(
     name = "todo_issue_resolved_check",
     testonly = True,
     main_class = "org.oppia.android.scripts.todo.TodoIssueResolvedCheckKt",

@@ -199,6 +199,7 @@ jobs:
               //scripts:accessibility_label_check \
               //scripts:kdoc_validity_check \
               //scripts:todo_open_check \
+              //scripts:todo_closing_issues_check \
               //scripts:string_resource_validation_check \
               //scripts:binary_file_check
             last_error_code=$?
@@ -280,6 +281,19 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           bazel run //scripts:todo_open_check -- $(pwd) scripts/assets/todo_open_exemptions.pb
+
+      - name: Todo Closing Issues Check
+        # The expression if: ${{ !cancelled() }} runs a job or step regardless of its success or failure while responding to cancellations,
+        # serving as a cancellation-compliant alternative to if: ${{ always() }} in concurrent workflows.
+        if: ${{ !cancelled() }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          # The ref is passed through the environment (rather than directly in the command) since
+          # branch names are user-controlled.
+          GIT_REF: ${{ github.ref }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          bazel run //scripts:todo_closing_issues_check -- $(pwd) "$GIT_REF" "$REPO_OWNER"
 
       - name: String Resource Validation Check
         # The expression if: ${{ !cancelled() }} runs a job or step regardless of its success or failure while responding to cancellations,
