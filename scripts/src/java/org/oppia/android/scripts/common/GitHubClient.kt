@@ -127,7 +127,8 @@ class GitHubClient(
     // Deferred blocking I/O operation to the dedicated I/O dispatcher.
     val response = withContext(Dispatchers.IO) { call.execute() }
     check(response.isSuccessful()) {
-      "Failed to query pull requests: ${response.code()}\n${call.request()}" +
+      // Only the URL is included since the request's headers contain the access token.
+      "Failed to query pull requests: ${response.code()}\n${call.request().url}" +
         "\n${response.errorBody()}."
     }
     val body = checkNotNull(response.body()) { "No response from GitHub for pull request query." }
