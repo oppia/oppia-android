@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.oppia.android.app.ui.R
+import androidx.compose.material.TextFieldDefaults
 
 /**
  * Composable that represents the admin's reset app data confirmation dialog.
@@ -52,6 +53,15 @@ fun DataResetConfirmationDialog(
         OutlinedTextField(
           value = confirmationInputWord,
           onValueChange = { confirmationInputWord = it },
+          colors = TextFieldDefaults.outlinedTextFieldColors(
+            textColor = colorResource(R.color.color_palette_white_text_color),
+            focusedBorderColor = colorResource(
+              R.color.color_palette_profile_login_focused_outline_color
+            ),
+            unfocusedBorderColor = colorResource(
+              R.color.color_palette_profile_login_unfocused_state_color
+            )
+          ),
           label = {
             Text(
               stringResource(
