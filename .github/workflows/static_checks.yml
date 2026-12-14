@@ -288,8 +288,6 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          # The ref is passed through the environment (rather than directly in the command) since
-          # branch names are user-controlled.
           GIT_REF: ${{ github.ref }}
           REPO_OWNER: ${{ github.repository_owner }}
         run: |

@@ -17,7 +17,7 @@ import java.io.File
 import java.io.PrintStream
 import java.util.concurrent.TimeUnit
 
-/** Tests for the todo_closing_issues_check script. */
+/** Tests for [TodoClosingIssuesCheck]. */
 // Function name: test names are conventionally named with underscores.
 @Suppress("FunctionName")
 class TodoClosingIssuesCheckTest {
