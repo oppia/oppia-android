@@ -54,13 +54,15 @@ fun DataResetConfirmationDialog(
           value = confirmationInputWord,
           onValueChange = { confirmationInputWord = it },
           colors = TextFieldDefaults.outlinedTextFieldColors(
-            textColor = colorResource(R.color.color_palette_white_text_color),
+            textColor = colorResource(R.color.component_color_profile_login_dialog_input_text_color),
             focusedBorderColor = colorResource(
-              R.color.color_palette_profile_login_focused_outline_color
+              R.color.component_color_profile_login_dialog_input_box_border_color
             ),
             unfocusedBorderColor = colorResource(
-              R.color.color_palette_profile_login_unfocused_state_color
-            )
+              R.color.component_color_profile_login_dialog_input_box_border_color
+            ),
+            focusedLabelColor = colorResource(R.color.component_color_profile_login_dialog_input_label_color),
+            unfocusedLabelColor = colorResource(R.color.component_color_profile_login_dialog_input_label_color)
           ),
           label = {
             Text(
