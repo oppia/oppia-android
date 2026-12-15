@@ -3,6 +3,7 @@ package org.oppia.android.util.parser.image
 import android.graphics.Bitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.bumptech.glide.load.Options
+import com.bumptech.glide.load.engine.Initializable
 import com.bumptech.glide.load.engine.bitmap_recycle.BitmapPool
 import com.bumptech.glide.load.resource.bitmap.BitmapResource
 import com.google.common.truth.Truth.assertThat
@@ -10,6 +11,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mock
+import org.mockito.Mockito.`when`
 import org.mockito.Mockito.verify
 import org.mockito.junit.MockitoJUnit
 import org.mockito.junit.MockitoRule
@@ -24,6 +26,7 @@ class BitmapToOppiaImageTranscoderTest {
   val mockitoRule: MockitoRule = MockitoJUnit.rule()
 
   @Mock lateinit var mockBitmapPool: BitmapPool
+  @Mock lateinit var mockBitmapResource: BitmapResource
 
   private val transcoder = BitmapToOppiaImageTranscoder()
   private val bitmap =
@@ -67,5 +70,15 @@ class BitmapToOppiaImageTranscoderTest {
     result.recycle()
 
     verify(mockBitmapPool).put(bitmap)
+  }
+
+  @Test
+  fun testTranscode_initialize_initializesBitmapResource() {
+    `when`(mockBitmapResource.get()).thenReturn(bitmap)
+    val result = transcoder.transcode(mockBitmapResource, Options())
+
+    (result as Initializable).initialize()
+
+    verify(mockBitmapResource).initialize()
   }
 }
