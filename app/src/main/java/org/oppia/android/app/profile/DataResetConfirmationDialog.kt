@@ -62,7 +62,8 @@ fun DataResetConfirmationDialog(
               R.color.component_color_profile_login_dialog_input_box_border_color
             ),
             focusedLabelColor = colorResource(R.color.component_color_profile_login_dialog_input_label_color),
-            unfocusedLabelColor = colorResource(R.color.component_color_profile_login_dialog_input_label_color)
+            unfocusedLabelColor = colorResource(R.color.component_color_profile_login_dialog_input_label_color),
+            cursorColor = colorResource(R.color.component_color_shared_pin_cursor_color),
           ),
           label = {
             Text(
