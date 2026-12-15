@@ -10,6 +10,7 @@ import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
+import androidx.compose.material.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +22,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.oppia.android.app.ui.R
-import androidx.compose.material.TextFieldDefaults
 
 /**
  * Composable that represents the admin's reset app data confirmation dialog.
@@ -54,16 +54,24 @@ fun DataResetConfirmationDialog(
           value = confirmationInputWord,
           onValueChange = { confirmationInputWord = it },
           colors = TextFieldDefaults.outlinedTextFieldColors(
-            textColor = colorResource(R.color.component_color_profile_login_dialog_input_text_color),
+            textColor = colorResource(
+              R.color.component_color_profile_login_dialog_input_text_color
+            ),
             focusedBorderColor = colorResource(
               R.color.component_color_profile_login_dialog_input_box_border_color
             ),
             unfocusedBorderColor = colorResource(
               R.color.component_color_profile_login_dialog_input_box_border_color
             ),
-            focusedLabelColor = colorResource(R.color.component_color_profile_login_dialog_input_label_color),
-            unfocusedLabelColor = colorResource(R.color.component_color_profile_login_dialog_input_label_color),
-            cursorColor = colorResource(R.color.component_color_shared_pin_cursor_color),
+            focusedLabelColor = colorResource(
+              R.color.component_color_profile_login_dialog_input_label_color
+            ),
+            unfocusedLabelColor = colorResource(
+              R.color.component_color_profile_login_dialog_input_label_color
+            ),
+            cursorColor = colorResource(
+              R.color.component_color_shared_pin_cursor_color
+            ),
           ),
           label = {
             Text(
@@ -98,7 +106,9 @@ fun DataResetConfirmationDialog(
         onClick = { deleteAppData() },
         enabled = confirmationInputWord == resetConfirmationWord,
         colors = ButtonDefaults.textButtonColors(
-          contentColor = colorResource(R.color.component_color_profile_login_dialog_button_text_color)
+          contentColor = colorResource(
+            R.color.component_color_profile_login_dialog_button_text_color
+          )
         )
       ) {
         Text(text = stringResource(R.string.admin_confirm_app_wipe_positive_button_text))

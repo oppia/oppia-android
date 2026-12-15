@@ -1,7 +1,14 @@
 package org.oppia.android.app.profile
 
+import android.graphics.Typeface
+import android.text.Editable
+import android.text.InputType
+import android.text.TextWatcher
 import android.text.method.PasswordTransformationMethod
+import android.view.ViewGroup
 import android.view.animation.AnimationUtils
+import android.widget.EditText
+import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.databinding.DataBindingUtil
@@ -30,13 +37,6 @@ import org.oppia.android.util.platformparameter.EnableMultipleClassrooms
 import org.oppia.android.util.platformparameter.EnableOnboardingFlowV2
 import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.oppia.android.util.profile.toProfileIdPreservingZero
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.graphics.Typeface
-import android.text.InputType
-import android.view.ViewGroup
-import android.text.Editable
-import android.text.TextWatcher
 import javax.inject.Inject
 import kotlin.system.exitProcess
 
