@@ -53,6 +53,8 @@ import org.oppia.android.app.devoptions.DeveloperOptionsStarterModule
 import org.oppia.android.app.home.HomeActivity
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.model.OppiaLanguage
+import org.oppia.android.app.model.ProfileChooserActivityParams
+import org.oppia.android.app.model.ProfileChooserFragmentArguments
 import org.oppia.android.app.model.ProfileType
 import org.oppia.android.app.onboarding.IntroActivity
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
@@ -111,6 +113,7 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.LocaleProdModule
 import org.oppia.android.util.logging.LoggerModule
@@ -1613,6 +1616,33 @@ class ProfileChooserFragmentTest {
       ).perform(click())
       testCoroutineDispatchers.runCurrent()
       intended(hasComponent(ClassroomListActivity::class.java.name))
+    }
+  }
+
+  @Test
+  fun testFragment_argumentsAreCorrect() {
+    TestPlatformParameterModule.forceEnableOnboardingFlowV2(true)
+    setUpTestApplicationComponent()
+    profileTestHelper.addOnlyAdminProfile()
+
+    launch(ProfileChooserActivity::class.java).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val profileChooserFragment = activity.supportFragmentManager
+          .findFragmentById(R.id.profile_chooser_fragment_placeholder) as ProfileChooserFragment
+
+        val args = checkNotNull(profileChooserFragment.arguments) {
+          "Expected arguments to be passed to ProfileChooserFragment"
+        }
+        val receivedArgs = args.getProto(
+          PROFILE_CHOOSER_ARGUMENTS_KEY,
+          ProfileChooserFragmentArguments.getDefaultInstance()
+        )
+
+        assertThat(args.extractCurrentUserProfileId()).isEqualTo(testProfileId)
+        assertThat(receivedArgs.parentScreen)
+          .isEqualTo(ProfileChooserActivityParams.getDefaultInstance().parentScreen)
+      }
     }
   }
 

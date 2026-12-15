@@ -42,6 +42,7 @@ import org.oppia.android.app.model.IntroActivityParams
 import org.oppia.android.app.model.IntroActivityParams.ParentScreen.CREATE_PROFILE_SCREEN
 import org.oppia.android.app.model.IntroActivityParams.ParentScreen.PIN_PASSWORD_SCREEN
 import org.oppia.android.app.model.IntroActivityParams.ParentScreen.PROFILE_CHOOSER_SCREEN
+import org.oppia.android.app.model.IntroFragmentArguments
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.options.AudioLanguageActivity
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
@@ -95,6 +96,7 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.LocaleProdModule
 import org.oppia.android.util.logging.LoggerModule
@@ -104,6 +106,7 @@ import org.oppia.android.util.networking.NetworkConnectionUtilDebugModule
 import org.oppia.android.util.parser.html.HtmlParserEntityTypeModule
 import org.oppia.android.util.parser.image.GlideImageLoaderModule
 import org.oppia.android.util.parser.image.ImageParsingModule
+import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.extractCurrentUserProfileId
 import org.oppia.android.util.profile.PROFILE_ID_INTENT_DECORATOR
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
@@ -252,6 +255,28 @@ class IntroFragmentTest {
       val event = fakeAnalyticsEventLogger.getMostRecentEvent()
       assertThat(event).hasStartProfileOnboardingContextThat {
         hasProfileIdThat().isEqualTo(testProfileId)
+      }
+    }
+  }
+
+  @Test
+  fun testFragment_argumentsAreCorrect() {
+    launchOnboardingLearnerIntroActivity()?.use { scenario ->
+      scenario.onActivity { activity ->
+        val introFragment = activity.supportFragmentManager
+          .findFragmentById(R.id.learner_intro_fragment_placeholder) as IntroFragment
+
+        val args = checkNotNull(introFragment.arguments) {
+          "Expected arguments to be passed to IntroFragment"
+        }
+        val receivedArgs = args.getProto(
+          IntroFragment.INTRO_FRAGMENT_ARGUMENT_KEY,
+          IntroFragmentArguments.getDefaultInstance()
+        )
+
+        assertThat(args.extractCurrentUserProfileId()).isEqualTo(testProfileId)
+        assertThat(receivedArgs.profileNickname).isEqualTo(testProfileNickname)
+        assertThat(receivedArgs.parentScreen).isEqualTo(CREATE_PROFILE_SCREEN)
       }
     }
   }
