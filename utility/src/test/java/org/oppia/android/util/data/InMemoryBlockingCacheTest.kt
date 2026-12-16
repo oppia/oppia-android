@@ -737,7 +737,7 @@ class InMemoryBlockingCacheTest {
   }
 
   @Test
-  fun testUpdate_updateFunctionThrows_laterReadReturnsPreviousValue() {
+  fun testUpdateCache_updateFunctionThrows_laterReadReturnsPreviousValue() {
     val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
     val updateResult = cache.updateAsync { throw IllegalArgumentException("Failure") }
     assertThrows<IllegalArgumentException>() { awaitCompletion(updateResult) }
@@ -771,7 +771,7 @@ class InMemoryBlockingCacheTest {
   }
 
   @Test
-  fun testCreate_changeObserverThrows_failsWithObserverException() {
+  fun testCreateCache_changeObserverThrows_failsWithObserverException() {
     val cache = cacheFactory.create<String>()
     cache.observeChanges { _, _ -> throw IllegalArgumentException("Observer failure") }
 
@@ -783,7 +783,7 @@ class InMemoryBlockingCacheTest {
   }
 
   @Test
-  fun testCreate_changeObserverThrows_cacheKeepsNewValue() {
+  fun testCreateCache_changeObserverThrows_cacheKeepsNewValue() {
     val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
     cache.observeChanges { _, _ -> throw IllegalArgumentException("Observer failure") }
     val createResult = cache.createAsync(CREATED_CACHE_VALUE)
@@ -796,7 +796,7 @@ class InMemoryBlockingCacheTest {
   }
 
   @Test
-  fun testUpdate_changeObserverThrowsOnce_laterUpdateNotifiesObserver() {
+  fun testUpdateCache_changeObserverThrowsOnce_laterUpdateNotifiesObserver() {
     val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
     val observedValues = mutableListOf<String?>()
     var shouldFail = true
@@ -817,7 +817,7 @@ class InMemoryBlockingCacheTest {
   }
 
   @Test
-  fun testDelete_changeObserverThrows_laterCreateSucceeds() {
+  fun testDeleteAsync_changeObserverThrows_laterCreateSucceeds() {
     val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
     var shouldFail = true
     cache.observeChanges { _, _ ->
