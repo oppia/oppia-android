@@ -307,6 +307,6 @@ pinned_maven_install()
 # Pinned lesson download pipeline script branch.
 git_repository(
     name = "oppia_android_asset_pipeline",
-    commit = "b1fb787fcf3ea9778e097e627a51489bfa14e122",
+    commit = "49b78d8907541683ac09ba4cd76cba33c11a7220",
     remote = "https://github.com/oppia/oppia-android.git",
 )
