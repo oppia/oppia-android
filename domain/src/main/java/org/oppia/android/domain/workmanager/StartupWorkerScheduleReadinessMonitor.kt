@@ -18,7 +18,6 @@ class StartupWorkerScheduleReadinessMonitor @Inject constructor(
   private val readinessListenersProvider:
     Provider<Set<@JvmSuppressWildcards StartupWorkerScheduleReadinessListener>>
 ) : ApplicationStartupListener {
-  // TODO(#6189): Add tests for this class.
 
   override fun onCreateStarted() {
     // Do nothing. It's not yet safe to initialize the startup listeners and schedule workers since
