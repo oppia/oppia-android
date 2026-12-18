@@ -26,9 +26,11 @@ import org.oppia.proto.v1.api.TopicListRequestDto
 import org.oppia.proto.v1.api.TopicListResponseDto
 import org.oppia.proto.v1.api.TopicListResponseDto.AvailableTopicDto.AvailabilityTypeCase.DOWNLOADABLE_TOPIC
 import org.oppia.proto.v1.structure.ChapterSummaryDto
+import org.oppia.proto.v1.structure.ContentLocalizationsDto
 import org.oppia.proto.v1.structure.DownloadableTopicSummaryDto
 import org.oppia.proto.v1.structure.LanguageType
 import org.oppia.proto.v1.structure.StorySummaryDto
+import org.oppia.proto.v1.structure.SubtitledTextDto
 import org.oppia.proto.v1.structure.SubtopicSummaryDto
 import java.io.File
 
@@ -132,7 +134,7 @@ class LessonListDownloader(
             addAllTrackedQuestionInfo(
               androidEndpoint.getQuestionVersions().toSortedMap().map {
                 (id, version) ->
-                QuestionInfo.newBuilder().setId(id).setContentVersion(version).build()
+                  QuestionInfo.newBuilder().setId(id).setContentVersion(version).build()
               }
             )
           }.build()
@@ -218,6 +220,7 @@ class LessonListDownloader(
       return TopicInfo.newBuilder().apply {
         this.id = this@captureVersions.id
         this.contentVersion = this@captureVersions.contentVersion
+        this.title = this@captureVersions.localizations.resolveTitle(this@captureVersions.name)
         addAllStoryInfo(this@captureVersions.storySummariesList.map { it.captureVersions() })
         addAllSubtopicInfo(this@captureVersions.subtopicSummariesList.map { it.captureVersion() })
       }.build()
@@ -227,6 +230,7 @@ class LessonListDownloader(
       return StoryInfo.newBuilder().apply {
         this.id = this@captureVersions.id
         this.contentVersion = this@captureVersions.contentVersion
+        this.title = this@captureVersions.localizations.resolveTitle(this@captureVersions.title)
         addAllChapterInfo(this@captureVersions.chaptersList.map { it.captureVersion() })
       }.build()
     }
@@ -235,8 +239,13 @@ class LessonListDownloader(
       return ChapterInfo.newBuilder().apply {
         this.explorationId = this@captureVersion.explorationId
         this.explorationContentVersion = this@captureVersion.contentVersion
+        this.title = this@captureVersion.localizations.resolveTitle(this@captureVersion.title)
       }.build()
     }
+
+    private fun ContentLocalizationsDto.resolveTitle(title: SubtitledTextDto): String =
+      defaultMapping.localizableTextContentMappingMap.getValue(title.contentId)
+        .singleLocalizableText.text
 
     private fun SubtopicSummaryDto.captureVersion(): SubtopicInfo {
       return SubtopicInfo.newBuilder().apply {
