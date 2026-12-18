@@ -29,6 +29,15 @@ class NumberWithUnitsSubjectTest {
   }
 
   @Test
+  fun testHasRealValueThat_withZeroRealValue_returnsZero() {
+    val expression = createExpressionWithUnits(realValue = 0.0)
+
+    NumberWithUnitsSubject.assertThat(expression)
+      .hasRealValueThat()
+      .isEqualTo(0.0)
+  }
+
+  @Test
   fun testHasRealValueThat_withWrongExpectedValue_fails() {
     val expression = createExpressionWithUnits(realValue = 42.5)
 
