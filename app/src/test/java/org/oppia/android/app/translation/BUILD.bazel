@@ -186,7 +186,6 @@ oppia_android_test(
     ],
 )
 
-
 oppia_android_test(
     name = "AppReadingTextSizeHandlerTest",
     srcs = ["AppReadingTextSizeHandlerTest.kt"],
