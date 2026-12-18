@@ -16,6 +16,11 @@
     * [Guidance on submitting a PR](https://github.com/oppia/oppia-android/wiki/Guidance-on-submitting-a-PR)
     * [Creating a screenshot](https://github.com/oppia/oppia-android/wiki/Creating-a-screenshot)
     * [Interpreting CI Results](https://github.com/oppia/oppia-android/wiki/Interpreting-CI-Results)
+  * Creating a Release
+    * [App and Feature Release Process](https://github.com/oppia/oppia-android/wiki/app-and-feature-release-process)
+    * [Release Playbook](https://github.com/oppia/oppia-android/wiki/Release-Playbook)
+    * [Release Workflow Manual Fallbacks](https://github.com/oppia/oppia-android/wiki/In-Depth-Release-Reference)
+    * [Feature Development Guide](https://github.com/oppia/oppia-android/wiki/Feature-Development-Guide)
   * Testing
     * [Oppia Android Testing](https://github.com/oppia/oppia-android/wiki/Oppia-Android-Testing)
     * [End to End Testing Guide](https://github.com/oppia/oppia-android/wiki/End-to-End-Testing-Guide)
