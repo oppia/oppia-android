@@ -301,7 +301,7 @@ oppia-android.bazelproject @oppia/android-app-infrastructure-reviewers
 *.png @oppia/android-app-infrastructure-reviewers
 
 # Firebase project integration details (that should generally never change).
-/app/google-services.json @oppia/android-tech-leads
+/app/google-services.json @oppia/android-app-infrastructure-reviewers
 
 # Configurations for the languages supported by the app.
 /config/**/alllanguages/*.textproto @oppia/android-tech-leads
