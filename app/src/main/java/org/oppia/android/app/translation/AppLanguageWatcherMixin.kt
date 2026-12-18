@@ -143,7 +143,10 @@ class AppLanguageWatcherMixin @Inject constructor(
         override fun onChanged(readingTextSizeResult: AsyncResult<ReadingTextSize>) {
           when (readingTextSizeResult) {
             is AsyncResult.Success -> {
-              if (activityReadingTextSizeHandler.updateReadingTextSize(readingTextSizeResult.value)) {
+              val isSizeUpdated = activityReadingTextSizeHandler.updateReadingTextSize(
+                readingTextSizeResult.value
+              )
+              if (isSizeUpdated) {
                 readingTextSizeLiveData.removeObserver(this)
                 recreateActivityIfNeeded()
               }
