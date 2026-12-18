@@ -132,8 +132,9 @@ class LessonListDownloader(
           val versions = listResponse.captureVersions().toBuilder().apply {
             questionsPinned = downloadQuestions
             addAllTrackedQuestionInfo(
-              androidEndpoint.getQuestionVersions().toSortedMap().map { (id, version) ->
-                QuestionInfo.newBuilder().setId(id).setContentVersion(version).build()
+              androidEndpoint.getQuestionVersions().toSortedMap().map {
+                (id, version) ->
+                  QuestionInfo.newBuilder().setId(id).setContentVersion(version).build()
               }
             )
           }.build()
@@ -252,6 +253,5 @@ class LessonListDownloader(
         this.contentVersion = this@captureVersion.contentVersion
       }.build()
     }
-
   }
 }
