@@ -210,7 +210,7 @@
 ################################################################################
 
 # The list of third-party dependencies needed by Bazel.
-/third_party/versions.bzl @oppia/android-app-infrastructure-reviewers
+/third_party/versions.bzl @oppia/android-tech-leads
 
 # The list of recorded licenses for all distributed third-party dependencies.
 /scripts/assets/maven_dependencies.textproto @oppia/android-tech-leads
