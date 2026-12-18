@@ -260,6 +260,11 @@ If a new parameter does not have a `force...` method, add one to the
 accept a value of the parameter's type and pass its `PlatformParameterId` and the value to
 `TestPlatformParameterConfigRetriever.setParameterOverride`.
 
+If a new feature flag does not have one, follow `forceEnableSpotlightUi` instead: accept a
+`Boolean` and pass its `FeatureFlagId` and the value to
+`TestPlatformParameterConfigRetriever.setFlagOverride`. That method takes only a boolean, because a
+flag is either on or off.
+
 For example, [`PlatformParameterSyncUpWorkerSchedulerTest`](https://github.com/oppia/oppia-android/blob/develop/domain/src/test/java/org/oppia/android/domain/platformparameter/syncup/PlatformParameterSyncUpWorkerSchedulerTest.kt)
 overrides the sync-up interval and verifies that the scheduler uses it:
 
