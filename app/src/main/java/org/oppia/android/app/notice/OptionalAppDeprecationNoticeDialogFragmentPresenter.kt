@@ -33,11 +33,7 @@ class OptionalAppDeprecationNoticeDialogFragmentPresenter @Inject constructor(
           appName
         )
       )
-      .setPositiveButton(R.string.optional_app_update_dialog_update_button_text) { _, _ ->
-        deprecationNoticeActionListener.onActionButtonClicked(
-          DeprecationNoticeActionResponse.Update
-        )
-      }
+      .setPositiveButton(R.string.optional_app_update_dialog_update_button_text, null)
       .setNegativeButton(R.string.optional_app_update_dialog_dismiss_button_text) { _, _ ->
         deprecationNoticeActionListener.onActionButtonClicked(
           DeprecationNoticeActionResponse.Dismiss(
@@ -48,6 +44,12 @@ class OptionalAppDeprecationNoticeDialogFragmentPresenter @Inject constructor(
       }
       .setCancelable(false)
       .create()
+    // Keep the notice visible unless an update link opens and the activity finishes.
+    dialog.setOnShowListener {
+      dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+        deprecationNoticeActionListener.onActionButtonClicked(DeprecationNoticeActionResponse.Update)
+      }
+    }
     dialog.setCanceledOnTouchOutside(false)
     return dialog
   }
