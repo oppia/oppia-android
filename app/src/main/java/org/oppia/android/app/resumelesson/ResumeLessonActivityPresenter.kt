@@ -13,7 +13,6 @@ import org.oppia.android.app.model.Profile
 import org.oppia.android.app.model.ReadingTextSize
 import org.oppia.android.app.player.exploration.DefaultFontSizeStateListener
 import org.oppia.android.app.ui.R
-import org.oppia.android.app.utility.FontScaleConfigurationUtil
 import org.oppia.android.app.utility.edgetoedge.EdgeToEdgeHelper
 import org.oppia.android.domain.oppialogger.OppiaLogger
 import org.oppia.android.domain.profile.ProfileManagementController
@@ -30,7 +29,6 @@ private const val RESUME_LESSON_TAG = "ResumeLesson"
 class ResumeLessonActivityPresenter @Inject constructor(
   private val activity: AppCompatActivity,
   private val profileManagementController: ProfileManagementController,
-  private val fontScaleConfigurationUtil: FontScaleConfigurationUtil,
   private val oppiaLogger: OppiaLogger,
   @EnableEdgeToEdge
   private val enableEdgeToEdge: PlatformParameterValue<Boolean>
@@ -85,10 +83,6 @@ class ResumeLessonActivityPresenter @Inject constructor(
     )
 
     resumeLessonToolbar.setNavigationOnClickListener {
-      fontScaleConfigurationUtil.adjustFontScale(
-        context = activity,
-        ReadingTextSize.MEDIUM_TEXT_SIZE
-      )
       activity.onBackPressedDispatcher.onBackPressed()
     }
   }
@@ -152,13 +146,5 @@ class ResumeLessonActivityPresenter @Inject constructor(
       .findFragmentById(
         R.id.resume_lesson_fragment_placeholder
       ) as ResumeLessonFragment?
-  }
-
-  /** Set reading text size normal. */
-  fun setReadingTextSizeNormal() {
-    fontScaleConfigurationUtil.adjustFontScale(
-      context = activity,
-      ReadingTextSize.MEDIUM_TEXT_SIZE
-    )
   }
 }

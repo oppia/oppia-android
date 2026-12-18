@@ -3,14 +3,20 @@ package org.oppia.android.app.translation
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import org.oppia.android.app.model.ForcedActivityLanguageMode
+import org.oppia.android.app.model.ProfileId
+import org.oppia.android.app.model.ReadingTextSize
 import org.oppia.android.domain.locale.LocaleController
 import org.oppia.android.domain.oppialogger.OppiaLogger
 import org.oppia.android.domain.profile.ProfileManagementController
 import org.oppia.android.domain.translation.TranslationController
 import org.oppia.android.util.data.AsyncResult
+import org.oppia.android.util.data.DataProvider
 import org.oppia.android.util.data.DataProviders.Companion.toLiveData
+import org.oppia.android.util.data.DataProviders.Companion.transform
 import org.oppia.android.util.locale.OppiaLocale
 import javax.inject.Inject
+
+private const val READING_TEXT_SIZE_DATA_PROVIDER_ID = "app_language_watcher_reading_text_size"
 
 /**
  * Activity mixin for automatically monitoring & recreating the activity whenever the current app
@@ -26,8 +32,10 @@ class AppLanguageWatcherMixin @Inject constructor(
   private val oppiaLogger: OppiaLogger,
   private val activityRecreator: ActivityRecreator,
   private val profileManagementController: ProfileManagementController,
-  private val activityLanguageLocaleHandler: ActivityLanguageLocaleHandler
+  private val activityLanguageLocaleHandler: ActivityLanguageLocaleHandler,
+  private val activityReadingTextSizeHandler: ActivityReadingTextSizeHandler
 ) {
+  private var hasTriggeredRecreation = false
 
   /**
    * Initializes this mixin by starting language monitoring. This method should only ever be called
@@ -109,7 +117,7 @@ class AppLanguageWatcherMixin @Inject constructor(
                 // is made to recreate the activity then ensure it can never happen again in this
                 // activity by removing this observer.
                 liveData.removeObserver(this)
-                activityRecreator.recreate(activity)
+                recreateActivityIfNeeded()
               }
             }
             is AsyncResult.Failure -> {
@@ -123,5 +131,58 @@ class AppLanguageWatcherMixin @Inject constructor(
         }
       }
     )
+
+    observeReadingTextSize(currentUserProfileId)
+  }
+
+  private fun observeReadingTextSize(currentUserProfileId: ProfileId?) {
+    val readingTextSizeLiveData = getReadingTextSizeDataProvider(currentUserProfileId).toLiveData()
+    readingTextSizeLiveData.observe(
+      activity,
+      object : Observer<AsyncResult<ReadingTextSize>> {
+        override fun onChanged(readingTextSizeResult: AsyncResult<ReadingTextSize>) {
+          when (readingTextSizeResult) {
+            is AsyncResult.Success -> {
+              if (activityReadingTextSizeHandler.updateReadingTextSize(readingTextSizeResult.value)) {
+                readingTextSizeLiveData.removeObserver(this)
+                recreateActivityIfNeeded()
+              }
+            }
+            is AsyncResult.Failure -> {
+              oppiaLogger.e(
+                "AppLanguageWatcherMixin",
+                "Failed to retrieve reading text size for activity: $activity"
+              )
+            }
+            is AsyncResult.Pending -> {} // Wait for an actual result.
+          }
+        }
+      }
+    )
+  }
+
+  private fun getReadingTextSizeDataProvider(
+    currentUserProfileId: ProfileId?
+  ): DataProvider<ReadingTextSize> {
+    return if (currentUserProfileId != null) {
+      profileManagementController.getProfile(currentUserProfileId).transform(
+        READING_TEXT_SIZE_DATA_PROVIDER_ID
+      ) { profile ->
+        profile.readingTextSize
+      }
+    } else {
+      profileManagementController.getProfiles().transform(
+        READING_TEXT_SIZE_DATA_PROVIDER_ID
+      ) { profiles ->
+        profiles.firstOrNull { it.isAdmin }?.readingTextSize ?: ReadingTextSize.MEDIUM_TEXT_SIZE
+      }
+    }
+  }
+
+  private fun recreateActivityIfNeeded() {
+    if (!hasTriggeredRecreation) {
+      hasTriggeredRecreation = true
+      activityRecreator.recreate(activity)
+    }
   }
 }
