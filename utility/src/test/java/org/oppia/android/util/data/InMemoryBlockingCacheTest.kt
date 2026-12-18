@@ -655,6 +655,185 @@ class InMemoryBlockingCacheTest {
     assertThat(deleteOperation.isCompleted).isTrue()
   }
 
+  @Test
+  fun testReadIfPresent_withoutInitialValue_failed_laterCreateSucceeds() {
+    val cache = cacheFactory.create<String>()
+    val readResult = cache.readIfPresentAsync()
+    assertThrows<IllegalStateException>() { awaitCompletion(readResult) }
+
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+
+    // A failed operation shouldn't stop the cache from processing later operations.
+    assertThat(awaitCompletion(createResult)).isEqualTo(CREATED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testReadIfPresent_withoutInitialValue_queuedBeforeCreate_createStillSucceeds() {
+    val cache = cacheFactory.create<String>()
+
+    // Both operations are queued before either runs.
+    val readResult = cache.readIfPresentAsync()
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+
+    // The failure of the first operation shouldn't cancel the already-queued second operation.
+    assertThrows<IllegalStateException>() { awaitCompletion(readResult) }
+    assertThat(awaitCompletion(createResult)).isEqualTo(CREATED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testUpdateIfPresent_withoutInitialValue_failed_laterReadSucceeds() {
+    val cache = cacheFactory.create<String>()
+    val updateResult = cache.updateIfPresentAsync { UPDATED_ASYNC_VALUE }
+    assertThrows<IllegalStateException>() { awaitCompletion(updateResult) }
+
+    val readResult = cache.readAsync()
+
+    assertThat(awaitCompletion(readResult)).isNull()
+  }
+
+  @Test
+  fun testUpdateWithCustomChannelIfPresent_withoutInitialValue_failed_laterCreateSucceeds() {
+    val cache = cacheFactory.create<String>()
+    val updateResult =
+      cache.updateWithCustomChannelIfPresentAsync { UPDATED_ASYNC_VALUE to "custom result" }
+    assertThrows<IllegalStateException>() { awaitCompletion(updateResult) }
+
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+
+    assertThat(awaitCompletion(createResult)).isEqualTo(CREATED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testUpdateInPlaceIfPresent_withoutInitialValue_failed_laterCreateSucceeds() {
+    val cache = cacheFactory.create<String>()
+    val updateResult = cache.updateInPlaceIfPresentAsync { "custom result" }
+    assertThrows<IllegalStateException>() { awaitCompletion(updateResult) }
+
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+
+    assertThat(awaitCompletion(createResult)).isEqualTo(CREATED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testCreateIfAbsent_generatorThrows_failsWithGeneratorException() {
+    val cache = cacheFactory.create<String>()
+
+    val createResult = cache.createIfAbsentAsync { throw IllegalArgumentException("Failure") }
+
+    val exception = assertThrows<IllegalArgumentException>() { awaitCompletion(createResult) }
+    assertThat(exception).hasMessageThat().contains("Failure")
+  }
+
+  @Test
+  fun testCreateIfAbsent_generatorThrows_laterCreateSucceeds() {
+    val cache = cacheFactory.create<String>()
+    val failedCreateResult =
+      cache.createIfAbsentAsync { throw IllegalArgumentException("Failure") }
+    assertThrows<IllegalArgumentException>() { awaitCompletion(failedCreateResult) }
+
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+
+    assertThat(awaitCompletion(createResult)).isEqualTo(CREATED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testUpdate_updateFunctionThrows_laterReadReturnsPreviousValue() {
+    val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
+    val updateResult = cache.updateAsync { throw IllegalArgumentException("Failure") }
+    assertThrows<IllegalArgumentException>() { awaitCompletion(updateResult) }
+
+    val readResult = cache.readAsync()
+
+    // The failed update shouldn't change the cache, and the cache should still be readable.
+    assertThat(awaitCompletion(readResult)).isEqualTo(INITIALIZED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testMaybeDelete_predicateThrows_laterReadReturnsValue() {
+    val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
+    val deleteResult = cache.maybeDeleteAsync { throw IllegalArgumentException("Failure") }
+    assertThrows<IllegalArgumentException>() { awaitCompletion(deleteResult) }
+
+    val readResult = cache.readAsync()
+
+    assertThat(awaitCompletion(readResult)).isEqualTo(INITIALIZED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testMaybeForceDelete_predicateThrows_laterReadReturnsValue() {
+    val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
+    val deleteResult = cache.maybeForceDeleteAsync { throw IllegalArgumentException("Failure") }
+    assertThrows<IllegalArgumentException>() { awaitCompletion(deleteResult) }
+
+    val readResult = cache.readAsync()
+
+    assertThat(awaitCompletion(readResult)).isEqualTo(INITIALIZED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testCreate_changeObserverThrows_failsWithObserverException() {
+    val cache = cacheFactory.create<String>()
+    cache.observeChanges { _, _ -> throw IllegalArgumentException("Observer failure") }
+
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+
+    // The observer's failure should be passed to the operation that triggered it.
+    val exception = assertThrows<IllegalArgumentException>() { awaitCompletion(createResult) }
+    assertThat(exception).hasMessageThat().contains("Observer failure")
+  }
+
+  @Test
+  fun testCreate_changeObserverThrows_cacheKeepsNewValue() {
+    val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
+    cache.observeChanges { _, _ -> throw IllegalArgumentException("Observer failure") }
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+    assertThrows<IllegalArgumentException>() { awaitCompletion(createResult) }
+
+    val readResult = cache.readAsync()
+
+    // The cache is changed before its observer is called, so the change is kept.
+    assertThat(awaitCompletion(readResult)).isEqualTo(CREATED_CACHE_VALUE)
+  }
+
+  @Test
+  fun testUpdate_changeObserverThrowsOnce_laterUpdateNotifiesObserver() {
+    val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
+    val observedValues = mutableListOf<String?>()
+    var shouldFail = true
+    cache.observeChanges { _, newValue ->
+      if (shouldFail) {
+        shouldFail = false
+        throw IllegalArgumentException("Observer failure")
+      }
+      observedValues += newValue
+    }
+    val failedUpdateResult = cache.updateAsync { CREATED_ASYNC_VALUE }
+    assertThrows<IllegalArgumentException>() { awaitCompletion(failedUpdateResult) }
+
+    val updateResult = cache.updateAsync { UPDATED_ASYNC_VALUE }
+
+    assertThat(awaitCompletion(updateResult)).isEqualTo(UPDATED_ASYNC_VALUE)
+    assertThat(observedValues).containsExactly(UPDATED_ASYNC_VALUE)
+  }
+
+  @Test
+  fun testDelete_changeObserverThrows_laterCreateSucceeds() {
+    val cache = cacheFactory.create(INITIALIZED_CACHE_VALUE)
+    var shouldFail = true
+    cache.observeChanges { _, _ ->
+      if (shouldFail) {
+        shouldFail = false
+        throw IllegalArgumentException("Observer failure")
+      }
+    }
+    val deleteResult = cache.deleteAsync()
+    assertThrows<IllegalArgumentException>() { awaitCompletion(deleteResult) }
+
+    val createResult = cache.createAsync(CREATED_CACHE_VALUE)
+
+    assertThat(awaitCompletion(createResult)).isEqualTo(CREATED_CACHE_VALUE)
+  }
+
   /**
    * Silences the warning that [Deferred] is unused. This is okay for tests that ensure await() is
    * called at the end of the test since the cache guarantees sequential execution.
