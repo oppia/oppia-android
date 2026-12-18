@@ -41,6 +41,16 @@ MIGRATED_PROD_FILES = glob([
 ])
 
 local_assets_library(
+    name = "dev_image_rendering_test_assets",
+    assets_dir = "src/main/assets/dev_image_rendering_test",
+    image_assets = [
+        "src/main/assets/dev_image_rendering_test/images/test_image.png",
+        "src/main/assets/dev_image_rendering_test/images/test_image.svgz",
+    ],
+    visibility = ["//:oppia_binary_visibility"],
+)
+
+local_assets_library(
     name = "domain_dev_assets",
     assets_dir = "src/main/assets/dev",
     classroom_file_names = [

@@ -698,6 +698,42 @@ class HtmlParserTest {
   }
 
   @Test
+  fun testHtmlContent_withBundledImages_usesApkAssetUris() {
+    val htmlParser = htmlParserFactory.create(
+      resourceBucketName,
+      entityType = "",
+      entityId = "",
+      imageCenterAlign = true,
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale(),
+      useBundledImages = true
+    )
+    runWithLaunchedActivity {
+      onActivity {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        val htmlResult = htmlParser.parseOppiaHtml(
+          """
+          <p>Bundled PNG</p>
+          <oppia-noninteractive-image filepath-with-value="test.png"
+            alt-with-value="PNG sample"></oppia-noninteractive-image>
+          <p>Bundled SVGZ</p>
+          <oppia-noninteractive-image filepath-with-value="test.svgz"
+            alt-with-value="SVGZ sample"></oppia-noninteractive-image>
+          """.trimIndent(),
+          textView
+        )
+        textView.text = htmlResult
+        val imageSpans = htmlResult.getSpansFromWholeString(ImageSpan::class)
+        assertThat(imageSpans.map { span -> span.source }).containsExactly("test.png", "test.svgz")
+      }
+
+      assertThat(testGlideImageLoader.getLoadedBitmaps())
+        .containsExactly("file:///android_asset/images/test.png")
+      assertThat(testGlideImageLoader.getLoadedBlockSvgs())
+        .containsExactly("file:///android_asset/images/test.svgz")
+    }
+  }
+
+  @Test
   fun testHtmlContent_withSvgImage_loadsBlockSvg() {
     val htmlParser = htmlParserFactory.create(
       resourceBucketName,

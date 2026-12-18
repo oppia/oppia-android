@@ -33,7 +33,10 @@ kt_android_library(
     srcs = [
         "ScalableVectorGraphic.kt",
     ],
-    visibility = ["//utility/src/main/java/org/oppia/android/util/parser/image:__pkg__"],
+    visibility = [
+        "//utility/src/main/java/org/oppia/android/util/parser/image:__pkg__",
+        "//utility/src/test/java/org/oppia/android/util/parser/svg:__pkg__",
+    ],
     deps = [
         "//third_party:com_caverock_androidsvg",
         "//utility/src/main/java/org/oppia/android/util/parser/image:image_transformation",
@@ -58,7 +61,10 @@ kt_android_library(
     srcs = [
         "SvgDecoder.kt",
     ],
-    visibility = ["//utility/src/main/java/org/oppia/android/util/parser/image:__pkg__"],
+    visibility = [
+        "//utility/src/main/java/org/oppia/android/util/parser/image:__pkg__",
+        "//utility/src/test/java/org/oppia/android/util/parser/svg:__pkg__",
+    ],
     deps = [
         ":scalable_vector_graphic",
         "//third_party:com_github_bumptech_glide_glide",

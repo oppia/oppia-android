@@ -33,7 +33,8 @@ class HtmlParser private constructor(
   private val cacheLatexRendering: Boolean,
   customOppiaTagActionListener: CustomOppiaTagActionListener?,
   policyOppiaTagActionListener: PolicyOppiaTagActionListener?,
-  private val displayLocale: OppiaLocale.DisplayLocale
+  private val displayLocale: OppiaLocale.DisplayLocale,
+  private val useBundledImages: Boolean = false
 ) {
   private val conceptCardTagHandler by lazy {
     ConceptCardTagHandler(
@@ -120,7 +121,8 @@ class HtmlParser private constructor(
       gcsResourceName,
       entityType,
       entityId,
-      imageCenterAlign
+      imageCenterAlign,
+      useBundledImages
     )
 
     val htmlSpannable = CustomHtmlContentHandler.fromHtml(
@@ -313,6 +315,9 @@ class HtmlParser private constructor(
      * Returns a new [HtmlParser] with the specified entity type and ID for loading images, and an
      * optionally specified [CustomOppiaTagActionListener] and [PolicyOppiaTagActionListener] for
      * handling custom Oppia tag events.
+     *
+     * @param useBundledImages whether to resolve trusted image filenames in the app's `images/`
+     *     assets directory
      */
     fun create(
       gcsResourceName: String,
@@ -320,7 +325,8 @@ class HtmlParser private constructor(
       entityId: String,
       imageCenterAlign: Boolean,
       customOppiaTagActionListener: CustomOppiaTagActionListener? = null,
-      displayLocale: OppiaLocale.DisplayLocale
+      displayLocale: OppiaLocale.DisplayLocale,
+      useBundledImages: Boolean = false
     ): HtmlParser {
       return HtmlParser(
         context = context,
@@ -333,7 +339,8 @@ class HtmlParser private constructor(
         cacheLatexRendering = enableCacheLatexRendering.value,
         customOppiaTagActionListener = customOppiaTagActionListener,
         policyOppiaTagActionListener = null,
-        displayLocale = displayLocale
+        displayLocale = displayLocale,
+        useBundledImages = useBundledImages
       )
     }
 

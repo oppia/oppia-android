@@ -1,0 +1,23 @@
+"""
+Tests for decoding SVG images.
+"""
+
+load("//:oppia_android_test.bzl", "oppia_android_test")
+
+oppia_android_test(
+    name = "SvgDecoderTest",
+    srcs = ["SvgDecoderTest.kt"],
+    custom_package = "org.oppia.android.util.parser.svg",
+    test_class = "org.oppia.android.util.parser.svg.SvgDecoderTest",
+    test_manifest = "//utility:test_manifest",
+    deps = [
+        "//third_party:androidx_test_ext_junit",
+        "//third_party:com_github_bumptech_glide_glide",
+        "//third_party:com_google_truth_truth",
+        "//third_party:junit_junit",
+        "//third_party:org_robolectric_robolectric",
+        "//third_party:robolectric_android-all",
+        "//utility/src/main/java/org/oppia/android/util/parser/svg:scalable_vector_graphic",
+        "//utility/src/main/java/org/oppia/android/util/parser/svg:svg_decoder",
+    ],
+)
