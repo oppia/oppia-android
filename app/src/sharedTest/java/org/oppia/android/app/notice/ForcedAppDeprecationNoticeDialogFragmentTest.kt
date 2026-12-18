@@ -162,6 +162,10 @@ class ForcedAppDeprecationNoticeDialogFragmentTest {
 
       verify(mockDeprecationNoticeActionListener)
         .onActionButtonClicked(DeprecationNoticeActionResponse.Update)
+
+      // The notice must keep its actions available if opening the update link fails.
+      onDialogView(withText(R.string.forced_app_update_dialog_update_button_text))
+        .check(matches(isDisplayed()))
     }
   }
 
