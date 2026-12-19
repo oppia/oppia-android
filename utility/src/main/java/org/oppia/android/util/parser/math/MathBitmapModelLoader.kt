@@ -24,6 +24,7 @@ import io.github.karino2.kotlitex.view.DrawableSurface
 import io.github.karino2.kotlitex.view.MathExpressionSpan
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oppia.android.util.logging.ConsoleLogger
@@ -103,78 +104,81 @@ class MathBitmapModelLoader private constructor(
       // Defer execution to the app's dispatchers since synchronization is needed (and more
       // performant and easier to achieve with coroutines).
       CoroutineScope(backgroundDispatcher).launch {
-        // KotliTeX drawable initialization loads shared static state that's susceptible to race
-        // conditions. This synchronizes span creation so that the race condition can't happen,
-        // though it will likely slow down LaTeX loading a bit. Fortunately, rendering & PNG
-        // creation can still happen in parallel, and those are the more expensive steps.
-        val span = withContext(CoroutineScope(blockingDispatcher).coroutineContext) {
-          MathExpressionSpan(
-            model.rawLatex,
-            model.lineHeight,
-            application.assets,
-            !model.useInlineRendering,
-            model.equationColor
-          ).also { it.ensureDrawable() }
-        }
-        val renderableText = SpannableStringBuilder("\uFFFC").apply {
-          setSpan(span, /* start= */ 0, /* end= */ 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-
-        // Use Android's StaticLayout to ensure the text is rendered correctly. Note that the
-        // constants are derived from TextView's defaults (except width which is defaulted to 0
-        // since the width isn't necessarily known ahead of time).
-        // Any TextPaint can be used since the span will use its own.
-        val textPaint = TextPaint()
-
-        @Suppress("DEPRECATION") // This call is necessary for the supported min API version.
-        val staticTextLayout =
-          StaticLayout(
-            renderableText,
-            textPaint,
-            /* width= */ 0,
-            Layout.Alignment.ALIGN_NORMAL,
-            /* spacingmult= */ 1f,
-            /* spacingadd= */ 0f,
-            /* includepad= */ true
-          )
-
-        // Estimate the surface necessary for rendering the LaTeX, then compute a tightly-packed
-        // bitmap containing rendered pixels. See drawText in BoundsCalculatingSurface and
-        // renderAutoSizingBitmap for more details.
-        val surface = BoundsCalculatingSurface()
-        val totalBounds = surface.also {
-          // The x and y are mostly unused by the draw routine.
-          span.draw(it, renderableText, x = 0f, y = 0, textPaint)
-        }.computeTotalBounds()
-        val boundsWidth = totalBounds.width().roundToInt()
-        val boundsHeight = totalBounds.height().roundToInt()
-        val canvasBitmap =
-          renderToAutoSizingBitmap(estimatedWidth = boundsWidth, estimatedHeight = boundsHeight) {
-            staticTextLayout.draw(it)
+        val rawBitmap = try {
+          // KotliTeX drawable initialization loads shared static state that's susceptible to race
+          // conditions. This synchronizes span creation so that the race condition can't happen,
+          // though it will likely slow down LaTeX loading a bit. Fortunately, rendering & PNG
+          // creation can still happen in parallel, and those are the more expensive steps.
+          val span = withContext(CoroutineScope(blockingDispatcher).coroutineContext) {
+            MathExpressionSpan(
+              model.rawLatex,
+              model.lineHeight,
+              application.assets,
+              !model.useInlineRendering,
+              model.equationColor
+            ).also { it.ensureDrawable() }
+          }
+          val renderableText = SpannableStringBuilder("\uFFFC").apply {
+            setSpan(span, /* start= */ 0, /* end= */ 1, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
           }
 
-        val finalWidth =
-          if (targetWidth == Target.SIZE_ORIGINAL) canvasBitmap.width else targetWidth
-        val finalHeight =
-          if (targetHeight == Target.SIZE_ORIGINAL) canvasBitmap.height else targetHeight
+          // Use Android's StaticLayout to ensure the text is rendered correctly. Note that the
+          // constants are derived from TextView's defaults (except width which is defaulted to 0
+          // since the width isn't necessarily known ahead of time).
+          // Any TextPaint can be used since the span will use its own.
+          val textPaint = TextPaint()
 
-        // Compute the final bitmap (which might need to be scaled depending on options). Note that
-        // any actual scaling here is likely to distort the image since it can be automatically
-        // cropped to minimize excess whitespace during rendering.
-        val bitmap = if (canvasBitmap.width != finalWidth || canvasBitmap.height != finalHeight) {
-          // Glide is requesting the image in a different size, so adjust it.
-          Bitmap.createScaledBitmap(canvasBitmap, finalWidth, finalHeight, /* filter= */ true)
-        } else canvasBitmap // Otherwise, the original bitmap is the correct size.
+          @Suppress("DEPRECATION") // This call is necessary for the supported min API version.
+          val staticTextLayout =
+            StaticLayout(
+              renderableText,
+              textPaint,
+              /* width= */ 0,
+              Layout.Alignment.ALIGN_NORMAL,
+              /* spacingmult= */ 1f,
+              /* spacingadd= */ 0f,
+              /* includepad= */ true
+            )
 
-        // Convert the bitmap to a PNG to store within Glide's cache for later retrieval.
-        val rawBitmap = ByteArrayOutputStream().also { outputStream ->
-          bitmap.compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, outputStream)
-        }.toByteArray()
-        callback.onDataReady(ByteBuffer.wrap(rawBitmap))
-      }.invokeOnCompletion {
-        if (it != null) {
-          consoleLogger.e("ImageLoading", "Failed to convert LaTeX to SVG (model: $model)", it)
+          // Estimate the surface necessary for rendering the LaTeX, then compute a tightly-packed
+          // bitmap containing rendered pixels. See drawText in BoundsCalculatingSurface and
+          // renderAutoSizingBitmap for more details.
+          val surface = BoundsCalculatingSurface()
+          val totalBounds = surface.also {
+            // The x and y are mostly unused by the draw routine.
+            span.draw(it, renderableText, x = 0f, y = 0, textPaint)
+          }.computeTotalBounds()
+          val boundsWidth = totalBounds.width().roundToInt()
+          val boundsHeight = totalBounds.height().roundToInt()
+          val canvasBitmap =
+            renderToAutoSizingBitmap(estimatedWidth = boundsWidth, estimatedHeight = boundsHeight) {
+              staticTextLayout.draw(it)
+            }
+
+          val finalWidth =
+            if (targetWidth == Target.SIZE_ORIGINAL) canvasBitmap.width else targetWidth
+          val finalHeight =
+            if (targetHeight == Target.SIZE_ORIGINAL) canvasBitmap.height else targetHeight
+
+          // Compute the final bitmap (which might need to be scaled depending on options). Note
+          // that any actual scaling here is likely to distort the image since it can be
+          // automatically cropped to minimize excess whitespace during rendering.
+          val bitmap = if (canvasBitmap.width != finalWidth || canvasBitmap.height != finalHeight) {
+            // Glide is requesting the image in a different size, so adjust it.
+            Bitmap.createScaledBitmap(canvasBitmap, finalWidth, finalHeight, /* filter= */ true)
+          } else canvasBitmap // Otherwise, the original bitmap is the correct size.
+
+          // Convert the bitmap to a PNG to store within Glide's cache for later retrieval.
+          ByteArrayOutputStream().also { outputStream ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, outputStream)
+          }.toByteArray()
+        } catch (e: Exception) {
+          ensureActive()
+          consoleLogger.e("ImageLoading", "Failed to convert LaTeX to SVG (model: $model)", e)
+          callback.onLoadFailed(e)
+          return@launch
         }
+        callback.onDataReady(ByteBuffer.wrap(rawBitmap))
       }
     }
 
