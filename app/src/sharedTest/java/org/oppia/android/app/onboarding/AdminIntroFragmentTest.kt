@@ -34,6 +34,7 @@ import org.oppia.android.app.application.ApplicationStartupListenerModule
 import org.oppia.android.app.application.testing.TestingBuildFlavorModule
 import org.oppia.android.app.devoptions.DeveloperOptionsModule
 import org.oppia.android.app.devoptions.DeveloperOptionsStarterModule
+import org.oppia.android.app.model.AdminIntroFragmentArguments
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.model.ProfileType
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
@@ -86,6 +87,7 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.LocaleProdModule
 import org.oppia.android.util.logging.LoggerModule
@@ -96,6 +98,7 @@ import org.oppia.android.util.parser.html.HtmlParserEntityTypeModule
 import org.oppia.android.util.parser.image.GlideImageLoaderModule
 import org.oppia.android.util.parser.image.ImageParsingModule
 import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.decorateWithUserProfileId
+import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.extractCurrentUserProfileId
 import org.oppia.android.util.profile.PROFILE_ID_INTENT_DECORATOR
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
@@ -226,6 +229,30 @@ class AdminIntroFragmentTest {
       val event = fakeAnalyticsEventLogger.getMostRecentEvent()
       assertThat(event).hasStartProfileOnboardingContextThat {
         hasProfileIdThat().isEqualTo(testProfileId)
+      }
+    }
+  }
+
+  @Test
+  fun testFragment_argumentsAreCorrect() {
+    val testProfileId = LegacyProfileId.newBuilder().setInternalId(0).build()
+
+    launchAdminIntroActivity().use { scenario ->
+      scenario.onActivity { activity ->
+        val adminIntroFragment = activity.supportFragmentManager
+          .findFragmentById(R.id.admin_intro_fragment_placeholder) as AdminIntroFragment
+
+        val args = checkNotNull(adminIntroFragment.arguments) {
+          "Expected arguments to be passed to AdminIntroFragment"
+        }
+        val receivedArgs = args.getProto(
+          ADMIN_INTRO_FRAGMENT_ARGS,
+          AdminIntroFragmentArguments.getDefaultInstance()
+        )
+
+        assertThat(args.extractCurrentUserProfileId()).isEqualTo(testProfileId)
+        assertThat(receivedArgs.profileType).isEqualTo(ProfileType.SUPERVISOR)
+        assertThat(receivedArgs.profileNickname).isEqualTo("Admin")
       }
     }
   }

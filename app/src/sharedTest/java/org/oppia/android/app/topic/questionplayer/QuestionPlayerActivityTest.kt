@@ -63,6 +63,7 @@ import org.oppia.android.app.devoptions.DeveloperOptionsStarterModule
 import org.oppia.android.app.model.InteractionObject
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.model.OppiaLanguage
+import org.oppia.android.app.model.QuestionPlayerFragmentArguments
 import org.oppia.android.app.model.ReadingTextSize
 import org.oppia.android.app.model.ScreenName
 import org.oppia.android.app.model.UserAnswer
@@ -144,6 +145,7 @@ import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.accessibility.FakeAccessibilityService
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.LocaleProdModule
 import org.oppia.android.util.logging.CurrentAppScreenNameIntentDecorator.extractCurrentAppScreenName
@@ -647,6 +649,27 @@ class QuestionPlayerActivityTest {
       // bottom and checking the indicator is absent from the view tree proves it isn't shown.
       scrollToEndOfRecyclerView(R.id.question_recycler_view)
       onView(withId(R.id.lesson_progress_indicator)).check(doesNotExist())
+    }
+  }
+
+  @Test
+  fun testFragment_argumentsAreCorrect() {
+    launchForSkillList(SKILL_ID_LIST).use { scenario ->
+      scenario.onActivity { activity ->
+        val questionPlayerFragment = activity.supportFragmentManager
+          .findFragmentById(R.id.question_player_fragment_placeholder) as QuestionPlayerFragment
+
+        val args = checkNotNull(questionPlayerFragment.arguments) {
+          "Expected arguments to be passed to QuestionPlayerFragment"
+        }
+        val receivedArgs = args.getProto(
+          QuestionPlayerFragment.ARGUMENTS_KEY,
+          QuestionPlayerFragmentArguments.getDefaultInstance()
+        )
+
+        assertThat(receivedArgs.profileId).isEqualTo(profileId)
+        assertThat(receivedArgs.readingTextSize).isEqualTo(ReadingTextSize.MEDIUM_TEXT_SIZE)
+      }
     }
   }
 
