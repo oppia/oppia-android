@@ -1884,7 +1884,7 @@ class RunCoverageTest {
       class SubNumsTest {
         @Test
         fun testSubNumbers() {
-          assertEquals(SubNums.subNumbers(1, 0), 1)
+          assertEquals(SubNums.subNumbers(0, 1), -1)
           assertEquals(SubNums.subNumbers(4, 3), 1)         
           assertEquals(SubNums.subNumbers(0, 0), "Both numbers are zero")
         }
@@ -2207,7 +2207,7 @@ class RunCoverageTest {
         .source-code-col {
           width: 96%;
         }
-        .covered-line, .not-covered-line, .uncovered-line {
+        .covered-line, .not-covered-line, .partially-covered-line, .uncovered-line {
           white-space: pre-wrap;
         }
         .covered-line {
@@ -2215,6 +2215,9 @@ class RunCoverageTest {
         }
         .not-covered-line {
           background-color: #ffcdd2; /* Light red */
+        }
+        .partially-covered-line {
+          background-color: #fff59d; /* Light yellow */
         }
         .uncovered-line {
           background-color: #f7f7f7; /* light gray */
@@ -2263,6 +2266,10 @@ class RunCoverageTest {
           margin-left: 4px;
           background-color: #ffcdd2; /* Light red */
         }
+        .legend .partially-covered {
+          margin-left: 4px;
+          background-color: #fff59d; /* Light yellow */
+        }
         @media screen and (max-width: 768px) {
           body {
             padding: 10px;
@@ -2283,11 +2290,14 @@ class RunCoverageTest {
             <span>Covered</span>
             <div class="legend-item not-covered"></div>
             <span>Uncovered</span>
+            <div class="legend-item partially-covered"></div>
+            <span>Partially covered</span>
           </div>
         </div>
         <div class="summary-right">
           <div><strong>Coverage percentage:</strong> 75.00%</div>
           <div><strong>Line coverage:</strong> 3 / 4 covered</div>
+          <div><strong>Partially covered:</strong> 0</div>
         </div>
       </div>
       <table>
@@ -2366,6 +2376,115 @@ class RunCoverageTest {
     assertThat(File(outputFilePath).exists()).isTrue()
   }
 
+  @Test
+  fun testRunCoverage_withPartiallyCoveredLine_marksLineAsPartialInProtoReport() {
+    val filePathList = listOf("coverage/main/java/com/example/AddNums.kt")
+    val protoOutputPath = "${tempFolder.root}/coverage_reports/" +
+      "${filePathList.get(0).substringBeforeLast(".")}/coverage_report.pb"
+
+    testBazelWorkspace.initEmptyWorkspace()
+
+    val testContent =
+      """
+      package com.example
+      
+      import org.junit.Assert.assertEquals
+      import org.junit.Test
+      
+      class AddNumsTest {
+      
+          @Test
+          fun testSumNumbers() {
+              assertEquals(AddNums.sumNumbers(3, 4), 7)
+          }
+      }
+      """.trimIndent()
+
+    testBazelWorkspace.addSourceAndTestFileWithContent(
+      filename = "AddNums",
+      testFilename = "AddNumsTest",
+      sourceContent = getAddNumsSourceContent(),
+      testContent = testContent,
+      sourceSubpackage = "coverage/main/java/com/example",
+      testSubpackage = "coverage/test/java/com/example"
+    )
+
+    RunCoverage(
+      "${tempFolder.root}",
+      filePathList,
+      ReportFormat.PROTO,
+      longCommandExecutor,
+      scriptBgDispatcher
+    ).execute()
+
+    val coverageReport = loadCoverageReportProto(protoOutputPath)
+    val line6 = coverageReport.details.coveredLineList.find { it.lineNumber == 6 }
+
+    assertThat(line6?.coverage).isEqualTo(Coverage.PARTIAL)
+  }
+
+  @Test
+  fun testRunCoverage_sharedAndLocalTestsWithUncoveredBranch_remainsPartialInProtoReport() {
+    val filePathList = listOf("app/main/java/com/example/AddNums.kt")
+    val protoOutputPath = "${tempFolder.root}/coverage_reports/" +
+      "${filePathList.get(0).substringBeforeLast(".")}/coverage_report.pb"
+
+    testBazelWorkspace.initEmptyWorkspace()
+
+    val addTestContentShared =
+      """
+      package com.example
+      
+      import org.junit.Assert.assertEquals
+      import org.junit.Test
+      
+      class AddNumsTest {
+      
+          @Test
+          fun testSumNumbers() {
+              assertEquals(AddNums.sumNumbers(0, 0), "Both numbers are zero")
+          }
+      }
+      """.trimIndent()
+
+    val addTestContentLocal =
+      """
+      package com.example
+      
+      import org.junit.Assert.assertEquals
+      import org.junit.Test
+      
+      class AddNumsLocalTest {
+      
+          @Test
+          fun testSumNumbers() {
+              assertEquals(AddNums.sumNumbers(3, 4), 7)
+          }
+      }
+      """.trimIndent()
+
+    testBazelWorkspace.addMultiLevelSourceAndTestFileWithContent(
+      filename = "AddNums",
+      sourceContent = getAddNumsSourceContent(),
+      testContentShared = addTestContentShared,
+      testContentLocal = addTestContentLocal,
+      subpackage = "app"
+    )
+
+    RunCoverage(
+      "${tempFolder.root}",
+      filePathList,
+      ReportFormat.PROTO,
+      longCommandExecutor,
+      scriptBgDispatcher
+    ).execute()
+
+    val coverageReport = loadCoverageReportProto(protoOutputPath)
+    val line6 = coverageReport.details.coveredLineList.find { it.lineNumber == 6 }
+
+    assertThat(line6?.coverage).isEqualTo(Coverage.PARTIAL)
+  }
+
   private fun getExpectedMarkdownText(filePath: String): String {
     val markdownText = buildString {
       append("## Coverage Report\n\n")
@@ -2423,7 +2542,7 @@ class RunCoverageTest {
         .source-code-col {
           width: 96%;
         }
-        .covered-line, .not-covered-line, .uncovered-line {
+        .covered-line, .not-covered-line, .partially-covered-line, .uncovered-line {
           white-space: pre-wrap;
         }
         .covered-line {
@@ -2431,6 +2550,9 @@ class RunCoverageTest {
         }
         .not-covered-line {
           background-color: #ffcdd2; /* Light red */
+        }
+        .partially-covered-line {
+          background-color: #fff59d; /* Light yellow */
         }
         .uncovered-line {
           background-color: #f7f7f7; /* light gray */
@@ -2479,6 +2601,10 @@ class RunCoverageTest {
           margin-left: 4px;
           background-color: #ffcdd2; /* Light red */
         }
+        .legend .partially-covered {
+          margin-left: 4px;
+          background-color: #fff59d; /* Light yellow */
+        }
         @media screen and (max-width: 768px) {
           body {
             padding: 10px;
@@ -2499,11 +2625,14 @@ class RunCoverageTest {
             <span>Covered</span>
             <div class="legend-item not-covered"></div>
             <span>Uncovered</span>
+            <div class="legend-item partially-covered"></div>
+            <span>Partially covered</span>
           </div>
         </div>
         <div class="summary-right">
           <div><strong>Coverage percentage:</strong> 75.00%</div>
           <div><strong>Line coverage:</strong> 3 / 4 covered</div>
+          <div><strong>Partially covered:</strong> 0</div>
         </div>
       </div>
       <table>
