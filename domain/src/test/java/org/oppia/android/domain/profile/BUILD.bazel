@@ -1,0 +1,27 @@
+"""
+Tests for profile cache storage.
+"""
+
+load("//:oppia_android_test.bzl", "oppia_android_test")
+
+oppia_android_test(
+    name = "ProfileCacheStoreTest",
+    srcs = ["ProfileCacheStoreTest.kt"],
+    custom_package = "org.oppia.android.domain.profile",
+    test_class = "org.oppia.android.domain.profile.ProfileCacheStoreTest",
+    test_manifest = "//domain:test_manifest",
+    deps = [
+        "//:dagger",
+        "//domain/src/main/java/org/oppia/android/domain/profile:profile_cache_store",
+        "//model/src/main/proto:profile_java_proto_lite",
+        "//third_party:androidx_test_core",
+        "//third_party:androidx_test_ext_junit",
+        "//third_party:com_google_truth_truth",
+        "//third_party:junit_junit",
+        "//third_party:javax_inject_javax_inject",
+        "//third_party:org_jetbrains_kotlinx_kotlinx-coroutines-core",
+        "//third_party:org_robolectric_robolectric",
+        "//third_party:robolectric_android-all",
+        "//utility/src/main/java/org/oppia/android/util/threading:annotations",
+    ],
+)
