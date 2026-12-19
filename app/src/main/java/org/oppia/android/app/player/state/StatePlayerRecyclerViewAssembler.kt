@@ -1467,7 +1467,10 @@ class StatePlayerRecyclerViewAssembler private constructor(
               viewModel.htmlContent.toString(),
               binding.contentTextView,
               supportsLinks = true,
-              supportsConceptCards = viewModel.supportsConceptCards
+              supportsConceptCards = viewModel.supportsConceptCards,
+              linkRoleDescription = resourceHandler.getStringInLocale(
+                R.string.accessibility_link_role_description
+              )
             )
         },
         transformViewModel = { it as ContentViewModel }
@@ -1495,7 +1498,10 @@ class StatePlayerRecyclerViewAssembler private constructor(
               viewModel.htmlContent.toString(),
               binding.feedbackTextView,
               supportsLinks = true,
-              supportsConceptCards = viewModel.supportsConceptCards
+              supportsConceptCards = viewModel.supportsConceptCards,
+              linkRoleDescription = resourceHandler.getStringInLocale(
+                R.string.accessibility_link_role_description
+              )
             )
         },
         transformViewModel = { it as FeedbackViewModel }
@@ -1690,7 +1696,10 @@ class StatePlayerRecyclerViewAssembler private constructor(
           coreViewModel.solutionSummary,
           binding.solutionSummary,
           supportsLinks = true,
-          supportsConceptCards = true
+          supportsConceptCards = true,
+          linkRoleDescription = resourceHandler.getStringInLocale(
+            R.string.accessibility_link_role_description
+          )
         )
       binding.isListExpanded = true
     }
