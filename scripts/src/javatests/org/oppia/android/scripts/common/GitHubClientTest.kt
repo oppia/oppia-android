@@ -202,6 +202,168 @@ class GitHubClientTest {
     assertThat(openIssues[4].number).isEqualTo(28)
   }
 
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_requestHasCorrectPath() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithPullRequests(/* no pull requests */)
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    runBlocking { gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await() }
+
+    val request = mockWebServer.takeRequest()
+    assertThat(request.method).isEqualTo("POST")
+    assertThat(request.requestUrl?.encodedPath).isEqualTo("/graphql")
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_requestIncludesAuthorizationBearer() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithPullRequests(/* no pull requests */)
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    runBlocking { gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await() }
+
+    val request = mockWebServer.takeRequest()
+    assertThat(request.getHeader("Authorization")).isEqualTo("Bearer $TEST_AUTH_TOKEN")
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_requestIncludesBranchName() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithPullRequests(/* no pull requests */)
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    runBlocking { gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await() }
+
+    val requestBody = mockWebServer.takeRequest().body.readUtf8()
+    assertThat(requestBody).contains("\"branch\":\"test-branch\"")
+    assertThat(requestBody).contains("\"owner\":\"oppia\"")
+    assertThat(requestBody).contains("\"name\":\"oppia-android\"")
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withInvalidAuthToken_throwsException() {
+    setUpSupportForGhAuth(authToken = "Invalid")
+    setGitHubServiceNextResponseWithFailureCode(errorCode = 401) // Simulate invalid auth token.
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val exception = assertThrows<IllegalStateException>() {
+      runBlocking { gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await() }
+    }
+
+    assertThat(exception).hasMessageThat().contains("Failed to query pull requests")
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_graphQlError_throwsException() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithJsonResponse(
+      "{\"data\":null,\"errors\":[{\"message\":\"Something went wrong.\"}]}"
+    )
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val exception = assertThrows<IllegalStateException>() {
+      runBlocking { gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await() }
+    }
+
+    assertThat(exception).hasMessageThat().contains("Something went wrong.")
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_nullBody_throwsException() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithNullResponse()
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val exception = assertThrows<IllegalStateException>() {
+      runBlocking { gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await() }
+    }
+
+    assertThat(exception).hasMessageThat().contains("No response from GitHub")
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_noPullRequests_returnsEmptyList() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithPullRequests(/* no pull requests */)
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val pullRequests = runBlocking {
+      gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await()
+    }
+
+    assertThat(pullRequests).isEmpty()
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_pullRequests_returnsThemWithIssues() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithPullRequests(
+      createPullRequestJson(number = 12, ownerLogin = "first-user", closingIssues = listOf(3, 4)),
+      createPullRequestJson(number = 15, ownerLogin = "second-user", closingIssues = listOf())
+    )
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val pullRequests = runBlocking {
+      gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await()
+    }
+
+    assertThat(pullRequests).hasSize(2)
+    assertThat(pullRequests[0].number).isEqualTo(12)
+    assertThat(pullRequests[0].headRepositoryOwner?.login).isEqualTo("first-user")
+    assertThat(pullRequests[0].closingIssuesReferences.nodes.map { it.number })
+      .containsExactly(3, 4)
+    assertThat(pullRequests[1].number).isEqualTo(15)
+    assertThat(pullRequests[1].headRepositoryOwner?.login).isEqualTo("second-user")
+    assertThat(pullRequests[1].closingIssuesReferences.nodes).isEmpty()
+  }
+
+  @Test
+  fun testFetchPullRequestAsync_withAuthToken_requestIncludesPullRequestNumber() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithSinglePullRequest(
+      createPullRequestJson(number = 12, ownerLogin = "test-user", closingIssues = listOf())
+    )
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    runBlocking { gitHubClient.fetchPullRequestAsync(12).await() }
+
+    val request = mockWebServer.takeRequest()
+    assertThat(request.requestUrl?.encodedPath).isEqualTo("/graphql")
+    assertThat(request.body.readUtf8()).contains("\"number\":12")
+  }
+
+  @Test
+  fun testFetchPullRequestAsync_withAuthToken_pullRequestNotFound_throwsException() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithJsonResponse(
+      "{\"data\":{\"repository\":{\"pullRequest\":null}}," +
+        "\"errors\":[{\"message\":\"Could not resolve to a PullRequest.\"}]}"
+    )
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val exception = assertThrows<IllegalStateException>() {
+      runBlocking { gitHubClient.fetchPullRequestAsync(12).await() }
+    }
+
+    assertThat(exception).hasMessageThat().contains("Could not resolve to a PullRequest.")
+  }
+
+  @Test
+  fun testFetchPullRequestAsync_withAuthToken_pullRequest_returnsItWithIssues() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithSinglePullRequest(
+      createPullRequestJson(number = 12, ownerLogin = "test-user", closingIssues = listOf(3, 4))
+    )
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val pullRequest = runBlocking { gitHubClient.fetchPullRequestAsync(12).await() }
+
+    assertThat(pullRequest.number).isEqualTo(12)
+    assertThat(pullRequest.headRepositoryOwner?.login).isEqualTo("test-user")
+    assertThat(pullRequest.closingIssuesReferences.nodes.map { it.number }).containsExactly(3, 4)
+  }
+
   private fun setUpSupportForGhAuthWithMissingToken() {
     fakeCommandExecutor.registerHandler("gh") { _, args, _, errorStream ->
       when (args) {
@@ -236,6 +398,29 @@ class GitHubClientTest {
       setGitHubServiceNextResponseWithJsonResponse("[$issueJsons]")
     }
     setGitHubServiceNextResponseWithJsonResponse("[]") // No more issues.
+  }
+
+  private fun setGitHubServiceNextResponseWithPullRequests(vararg pullRequestJsons: String) {
+    val nodes = pullRequestJsons.joinToString(separator = ",")
+    setGitHubServiceNextResponseWithJsonResponse(
+      "{\"data\":{\"repository\":{\"pullRequests\":{\"nodes\":[$nodes]}}}}"
+    )
+  }
+
+  private fun setGitHubServiceNextResponseWithSinglePullRequest(pullRequestJson: String) {
+    setGitHubServiceNextResponseWithJsonResponse(
+      "{\"data\":{\"repository\":{\"pullRequest\":$pullRequestJson}}}"
+    )
+  }
+
+  private fun createPullRequestJson(
+    number: Int,
+    ownerLogin: String,
+    closingIssues: List<Int>
+  ): String {
+    val issueNodes = closingIssues.joinToString(separator = ",") { "{\"number\":$it}" }
+    return "{\"number\":$number,\"headRepositoryOwner\":{\"login\":\"$ownerLogin\"}," +
+      "\"closingIssuesReferences\":{\"nodes\":[$issueNodes]}}"
   }
 
   private fun setGitHubServiceNextResponseWithNullResponse() {
