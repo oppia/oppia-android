@@ -9,7 +9,7 @@ kt_android_library(
     srcs = ["AccessibleClickableSpansHelper.kt"],
     visibility = ["//utility:__subpackages__"],
     deps = [
-        "//third_party:androidx_annotation_annotation",
+        "//third_party:androidx_annotation_annotation-jvm",
         "//third_party:androidx_core_core-ktx",
         "//third_party:androidx_customview_customview",
     ],

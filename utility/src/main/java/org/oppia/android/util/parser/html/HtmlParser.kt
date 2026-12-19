@@ -61,7 +61,7 @@ class HtmlParser private constructor(
   private val imageTagHandler by lazy { ImageTagHandler(consoleLogger) }
 
   private val isRtl by lazy {
-    displayLocale.getLayoutDirection() == ViewCompat.LAYOUT_DIRECTION_RTL
+    displayLocale.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
   }
 
   /**
