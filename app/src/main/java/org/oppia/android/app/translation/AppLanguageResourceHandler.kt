@@ -7,7 +7,9 @@ import androidx.appcompat.app.AppCompatActivity
 import org.oppia.android.app.R
 import org.oppia.android.app.model.AudioLanguage
 import org.oppia.android.app.model.OppiaLanguage
+import org.oppia.android.util.locale.AndroidLocaleProfile
 import org.oppia.android.util.locale.OppiaLocale
+import java.util.IllformedLocaleException
 import java.util.Locale
 import javax.inject.Inject
 
@@ -29,7 +31,8 @@ import javax.inject.Inject
  */
 class AppLanguageResourceHandler @Inject constructor(
   private val activity: AppCompatActivity,
-  private val appLanguageLocaleHandler: AppLanguageLocaleHandler
+  private val appLanguageLocaleHandler: AppLanguageLocaleHandler,
+  private val androidLocaleProfileFactory: AndroidLocaleProfile.Factory
 ) {
   private val resources by lazy { activity.resources }
 
@@ -186,12 +189,36 @@ class AppLanguageResourceHandler @Inject constructor(
     }
   }
 
+  /**
+   * Returns a human-readable, localized representation of the specified raw [languageCode] (such
+   * as `"en"`, `"pt-br"`, or macaronic codes like `"hi-en"` and `"pcm-ng"`), falling back to
+   * [languageCode] if a localized display name cannot be determined.
+   */
+  fun computeLocalizedDisplayName(languageCode: String): String {
+    return when (languageCode.lowercase(Locale.ROOT)) {
+      "hi-en" -> getStringInLocale(R.string.hinglish_localized_language_name)
+      "pcm-ng" -> getStringInLocale(R.string.nigerian_pidgin_localized_language_name)
+      else -> {
+        val locale = try {
+          androidLocaleProfileFactory.createFromLanguageTag(languageCode)?.computeAndroidLocale()
+        } catch (_: IllformedLocaleException) {
+          null
+        }
+        locale?.let(::formatLocalizedDisplayName)?.ifEmpty { languageCode } ?: languageCode
+      }
+    }
+  }
+
   private fun getLocalizedDisplayName(languageCode: String, regionCode: String = ""): String {
     // TODO(#3791): Remove this dependency.
     val locale = Locale.Builder()
       .setLanguage(languageCode)
       .setRegion(regionCode)
       .build()
+    return formatLocalizedDisplayName(locale)
+  }
+
+  private fun formatLocalizedDisplayName(locale: Locale): String {
     return locale.getDisplayLanguage(locale).replaceFirstChar {
       if (it.isLowerCase()) it.titlecase(locale) else it.toString()
     }
