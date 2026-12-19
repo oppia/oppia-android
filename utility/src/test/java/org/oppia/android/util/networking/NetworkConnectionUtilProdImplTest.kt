@@ -191,11 +191,11 @@ class NetworkConnectionUtilProdImplTest {
 
   @Test
   @Config(sdk = [Build.VERSION_CODES.Q])
-  fun testGetCurrentConnectionStatus_activeWifiAwareCapability_returnsCellular() {
+  fun testGetCurrentConnectionStatus_activeWifiAwareCapability_returnsNone() {
     networkConnectionTestUtil.setNetworkCapabilities(
       transportType = NetworkCapabilities.TRANSPORT_WIFI_AWARE
     )
-    assertThat(networkConnectionUtil.getCurrentConnectionStatus()).isEqualTo(CELLULAR)
+    assertThat(networkConnectionUtil.getCurrentConnectionStatus()).isEqualTo(NONE)
   }
 
   @Test

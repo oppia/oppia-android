@@ -32,8 +32,7 @@ class NetworkConnectionUtilProdImpl @Inject constructor(
     val capabilities = getNetworkCapabilities(network) ?: return NONE
     val isLocal = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
       capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
-    val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-      capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI_AWARE)
+    val isCellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
     return when {
       isLocal -> LOCAL
       isCellular -> CELLULAR
