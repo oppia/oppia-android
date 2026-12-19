@@ -7,6 +7,10 @@ build --android_databinding_use_v3_4_args \
 # inconsistencies across environment configurations).
 build --java_runtime_version=remotejdk_11 --tool_java_runtime_version=remotejdk_11
 
+# Build host tools that depend on Abseil with C++17 on macOS.
+build --enable_platform_specific_config
+build:macos --host_cxxopt=-std=c++17
+
 # Ensure all built Java files treat warnings as errors (similar to the Kotlin configuration) to help
 # reduce code smell & potential bugs during development.
 build --javacopt="-Werror"
