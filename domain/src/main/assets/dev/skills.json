@@ -478,7 +478,7 @@
     "skill_contents": {
       "explanation": {
         "content_id": "explanation",
-        "html": "<p>First, divide the picture into equal parts, so that you can figure out what the denominator (the total number of parts) is.<br>\n<br>\nThen, count the number of equal parts that are shaded/selected. That is the numerator of the fraction.</p><p><oppia-noninteractive-skillreview skill_id-with-value=\"&amp;quot;UxTGIJqaHMLa&amp;quot;\" text-with-value=\"&amp;quot;Learn more.&amp;quot;\"></oppia-noninteractive-skillreview></p>"
+        "html": "<p>First, divide the picture into equal parts, so that you can figure out what the denominator (the total number of parts) is.<br>\n<br>\nThen, count the number of equal parts that are shaded/selected. That is the numerator of the fraction.</p><p><oppia-noninteractive-skillreview skill_id-with-value=\"&amp;quot;UxTGIJqaHMLa&amp;quot;\" text-with-value=\"&amp;quot;Learn more.&amp;quot;\"></oppia-noninteractive-skillreview></p><oppia-noninteractive-workedexample question-with-value=\"&amp;quot;&amp;lt;p&amp;gt;A square has 1 large half and 2 equal quarters; 1 quarter is shaded. What fraction is that?&amp;lt;/p&amp;gt;&amp;quot;\" answer-with-value=\"&amp;quot;&amp;lt;p&amp;gt;Split the half into 2 equal quarters. Now 1 of 4 equal parts is shaded, so the fraction is &amp;lt;strong&amp;gt;1/4&amp;lt;/strong&amp;gt;.&amp;lt;/p&amp;gt;&amp;quot;\"></oppia-noninteractive-workedexample><oppia-noninteractive-workedexample question-with-value=\"&amp;quot;&amp;lt;p&amp;gt;A circle has 1 large half and 3 equal sixths, with 2 sixths shaded. What fraction is shaded?&amp;lt;/p&amp;gt;&amp;quot;\" answer-with-value=\"&amp;quot;&amp;lt;p&amp;gt;Divide the large half into 3 equal sixths so all parts match. Now 2 of 6 equal parts are shaded, so the fraction is &amp;lt;strong&amp;gt;2/6&amp;lt;/strong&amp;gt;.&amp;lt;/p&amp;gt;&amp;quot;\"></oppia-noninteractive-workedexample>"
       },
       "worked_examples": [{
         "question": {
@@ -509,7 +509,7 @@
     "skill_contents": {
       "explanation": {
         "content_id": "explanation",
-        "html": "<p>The numerator is the number at the \"top\" of the fraction. It counts (\"enumerates\") how many pieces the fraction represents.<br>\n<br>\nThe denominator is the number at the \"bottom\" of the fraction. It names (\"denominates\") the size of each piece.<br>\n<br>\nFor example, in 2/3, the numerator is 2 and the denominator is 3.</p><p><oppia-noninteractive-skillreview skill_id-with-value=\"&amp;quot;5RM9KPfQxobH&amp;quot;\" text-with-value=\"&amp;quot;Learn more.&amp;quot;\"></oppia-noninteractive-skillreview></p>"
+        "html": "<p>The numerator is the number at the \"top\" of the fraction. It counts (\"enumerates\") how many pieces the fraction represents.<br>\n<br>\nThe denominator is the number at the \"bottom\" of the fraction. It names (\"denominates\") the size of each piece.<br>\n<br>\nFor example, in 2/3, the numerator is 2 and the denominator is 3.</p><p><oppia-noninteractive-skillreview skill_id-with-value=\"&amp;quot;5RM9KPfQxobH&amp;quot;\" text-with-value=\"&amp;quot;Learn more.&amp;quot;\"></oppia-noninteractive-skillreview></p><oppia-noninteractive-workedexample question-with-value=\"&amp;quot;&amp;lt;p&amp;gt;In the fraction 3/5, what are the numerator and denominator?&amp;lt;/p&amp;gt;&amp;quot;\" answer-with-value=\"&amp;quot;&amp;lt;p&amp;gt;The numerator is &amp;lt;strong&amp;gt;3&amp;lt;/strong&amp;gt; (the top number), and the denominator is &amp;lt;strong&amp;gt;5&amp;lt;/strong&amp;gt; (the bottom number).&amp;lt;/p&amp;gt;&amp;quot;\"></oppia-noninteractive-workedexample>"
       },
       "worked_examples": [],
       "recorded_voiceovers": {
@@ -519,7 +519,13 @@
       },
       "written_translations": {
         "translations_mapping": {
-          "explanation": {}
+          "explanation": {
+            "ar": {
+              "data_format": "html",
+              "translation": {"translation" : "<p>البسط هو العدد الموجود في \"أعلى\" الكسر، وهو يعدّ عدد الأجزاء التي يمثّلها الكسر.<br>\n<br>\nالمقام هو العدد الموجود في \"أسفل\" الكسر، وهو يحدّد حجم كل جزء.<br>\n<br>\nعلى سبيل المثال، في الكسر 2/3، البسط هو 2 والمقام هو 3.</p><p><oppia-noninteractive-skillreview skill_id-with-value=\"&amp;quot;5RM9KPfQxobH&amp;quot;\" text-with-value=\"&amp;quot;اعرف المزيد.&amp;quot;\"></oppia-noninteractive-skillreview></p><oppia-noninteractive-workedexample question-with-value=\"&amp;quot;&amp;lt;p&amp;gt;في الكسر 3/5، ما هما البسط والمقام؟&amp;lt;/p&amp;gt;&amp;quot;\" answer-with-value=\"&amp;quot;&amp;lt;p&amp;gt;البسط هو &amp;lt;strong&amp;gt;3&amp;lt;/strong&amp;gt; (العدد العلوي)، والمقام هو &amp;lt;strong&amp;gt;5&amp;lt;/strong&amp;gt; (العدد السفلي).&amp;lt;/p&amp;gt;&amp;quot;\"></oppia-noninteractive-workedexample>"},
+              "needs_update": false
+            }
+          }
         }
       }
     }
