@@ -65,6 +65,7 @@ import org.oppia.android.app.model.OppiaLanguage.ENGLISH
 import org.oppia.android.app.model.OppiaLanguage.ENGLISH_VALUE
 import org.oppia.android.app.model.OppiaLanguage.NIGERIAN_PIDGIN
 import org.oppia.android.app.model.OppiaLanguage.NIGERIAN_PIDGIN_VALUE
+import org.oppia.android.app.model.ProfileId
 import org.oppia.android.app.model.ReadingTextSize
 import org.oppia.android.app.model.ScreenName
 import org.oppia.android.app.model.Spotlight
@@ -116,6 +117,7 @@ import org.oppia.android.domain.oppialogger.analytics.CpuPerformanceSnapshotterM
 import org.oppia.android.domain.oppialogger.logscheduler.MetricLogSchedulerModule
 import org.oppia.android.domain.oppialogger.loguploader.LogReportWorkerModule
 import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModule
+import org.oppia.android.domain.profile.ProfileManagementController
 import org.oppia.android.domain.question.QuestionModule
 import org.oppia.android.domain.spotlight.SpotlightStateController
 import org.oppia.android.domain.topic.FRACTIONS_STORY_ID_0
@@ -214,6 +216,9 @@ class HomeActivityTest {
 
   @Inject
   lateinit var fontScaleConfigurationUtil: FontScaleConfigurationUtil
+
+  @Inject
+  lateinit var profileManagementController: ProfileManagementController
 
   private val internalProfileId: Int = 0
   private val internalProfileId1: Int = 1
@@ -1002,13 +1007,18 @@ class HomeActivityTest {
   @RunOn(TestPlatform.ROBOLECTRIC) // TODO(#4700): Make this test work on Espresso.
   fun testHomeActivity_promotedStoryHasScalableWidth() {
     setUpTestWithOnboardingV2Disabled()
-    fontScaleConfigurationUtil.adjustFontScale(context, ReadingTextSize.EXTRA_LARGE_TEXT_SIZE)
     fakeOppiaClock.setFakeTimeMode(FakeOppiaClock.FakeTimeMode.MODE_UPTIME_MILLIS)
     storyProgressTestHelper.markInProgressSavedFractionsStory0Exp0(
       profileId = profileId1,
       timestampOlderThanOneWeek = false
     )
     logIntoUserTwice()
+    dataProviderTestMonitor.waitForNextSuccessfulResult(
+      profileManagementController.updateReadingTextSize(
+        ProfileId.newBuilder().setInternalId(internalProfileId1).build(),
+        ReadingTextSize.EXTRA_LARGE_TEXT_SIZE
+      )
+    )
     launch<HomeActivity>(createHomeActivityIntent(internalProfileId1)).use {
       testCoroutineDispatchers.runCurrent()
       scrollToPosition(position = 1)
@@ -1025,7 +1035,7 @@ class HomeActivityTest {
         val expectedWidthInPixels = TypedValue.applyDimension(
           TypedValue.COMPLEX_UNIT_SP,
           280F,
-          context.resources.displayMetrics
+          view.resources.displayMetrics
         )
         assertThat(promotedStoryCardWidth).isWithin(1e-5f).of(expectedWidthInPixels)
       }

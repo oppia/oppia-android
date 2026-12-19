@@ -18,7 +18,6 @@ import org.oppia.android.app.player.exploration.BottomSheetOptionsMenu
 import org.oppia.android.app.player.exploration.DefaultFontSizeStateListener
 import org.oppia.android.app.topic.revisioncard.ReturnToTopicClickListener
 import org.oppia.android.app.ui.R
-import org.oppia.android.app.utility.FontScaleConfigurationUtil
 import org.oppia.android.app.utility.edgetoedge.EdgeToEdgeHelper
 import org.oppia.android.domain.oppialogger.OppiaLogger
 import org.oppia.android.domain.oppialogger.analytics.AnalyticsController
@@ -42,7 +41,6 @@ class StudyGuideActivityPresenter @Inject constructor(
   private val topicController: TopicController,
   private val translationController: TranslationController,
   private val profileManagementController: ProfileManagementController,
-  private val fontScaleConfigurationUtil: FontScaleConfigurationUtil,
   @EnableEdgeToEdge
   private val enableEdgeToEdge: PlatformParameterValue<Boolean>
 ) {
@@ -92,7 +90,6 @@ class StudyGuideActivityPresenter @Inject constructor(
 
     studyGuideToolbar.setNavigationOnClickListener {
       (activity as ReturnToTopicClickListener).onReturnToTopicRequested()
-      fontScaleConfigurationUtil.adjustFontScale(activity, ReadingTextSize.MEDIUM_TEXT_SIZE)
       activity.onBackPressedDispatcher.onBackPressed()
     }
     if (!accessibilityService.isScreenReaderEnabled()) {
@@ -141,7 +138,6 @@ class StudyGuideActivityPresenter @Inject constructor(
 
   /** Action for onOptionsItemSelected. */
   fun handleOnOptionsItemSelected(itemId: Int): Boolean {
-    setReadingTextSizeMedium()
     return when (itemId) {
       R.id.action_options -> {
         val intent = OptionsActivity.createOptionsActivity(
@@ -239,10 +235,5 @@ class StudyGuideActivityPresenter @Inject constructor(
         readingTextSize
       )
     ).commitNow()
-  }
-
-  /** Resets the reading text size back to medium for this activity. */
-  fun setReadingTextSizeMedium() {
-    fontScaleConfigurationUtil.adjustFontScale(activity, ReadingTextSize.MEDIUM_TEXT_SIZE)
   }
 }

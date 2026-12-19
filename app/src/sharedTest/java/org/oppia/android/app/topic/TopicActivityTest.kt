@@ -44,6 +44,7 @@ import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionMo
 import org.oppia.android.app.shim.ViewBindingShimModule
 import org.oppia.android.app.test.R
 import org.oppia.android.app.topic.questionplayer.QuestionPlayerActivity
+import org.oppia.android.app.translation.AppReadingTextSizeHandler
 import org.oppia.android.app.translation.testing.ActivityRecreatorTestModule
 import org.oppia.android.app.utility.EspressoTestsMatchers.hasProtoExtra
 import org.oppia.android.app.utility.FontScaleConfigurationUtil
@@ -134,6 +135,9 @@ class TopicActivityTest {
   @Inject
   lateinit var spotlightStateController: SpotlightStateController
 
+  @Inject
+  lateinit var appReadingTextSizeHandler: AppReadingTextSizeHandler
+
   private val profileId = LegacyProfileId.newBuilder().setInternalId(1).build()
 
   @Before
@@ -208,25 +212,24 @@ class TopicActivityTest {
   }
 
   @Test
-  fun testTopicActivity_recreated_resetsFontScaleToMedium() {
+  fun testTopicActivity_recreated_preservesFontScale() {
+    appReadingTextSizeHandler.updateReadingTextSize(ReadingTextSize.EXTRA_LARGE_TEXT_SIZE)
     launchTopicActivity(profileId, TEST_CLASSROOM_ID_1, FRACTIONS_TOPIC_ID).use { scenario ->
       lateinit var originalActivity: TopicActivity
       scenario.onActivity { activity ->
         originalActivity = activity
-        val fontScaleConfigUtil = FontScaleConfigurationUtil()
-        fontScaleConfigUtil.adjustFontScale(activity, ReadingTextSize.EXTRA_LARGE_TEXT_SIZE)
         assertThat(activity.resources.configuration.fontScale).isEqualTo(1.4f)
       }
       scenario.recreate()
       scenario.onActivity { recreatedActivity ->
         assertThat(recreatedActivity).isNotSameInstanceAs(originalActivity)
-        assertThat(recreatedActivity.resources.configuration.fontScale).isEqualTo(1.0f)
+        assertThat(recreatedActivity.resources.configuration.fontScale).isEqualTo(1.4f)
       }
     }
   }
 
   @Test
-  fun testTopicActivity_stoppedAndResumed_resetsFontScaleToMedium() {
+  fun testTopicActivity_stoppedAndResumed_preservesFontScale() {
     launchTopicActivity(profileId, TEST_CLASSROOM_ID_1, FRACTIONS_TOPIC_ID).use { scenario ->
       lateinit var originalActivity: TopicActivity
       scenario.onActivity { activity ->
@@ -238,13 +241,13 @@ class TopicActivityTest {
       // Move the activity to STOPPED and back to RESUMED. Unlike scenario.recreate()
       // (which destroys and rebuilds the activity, calling onCreate()), this triggers
       // onPause() -> onStop() -> onRestart() -> onStart() -> onResume() on the SAME
-      // activity instance, directly exercising handleOnRestart().
+      // activity instance.
       scenario.moveToState(Lifecycle.State.CREATED)
       scenario.moveToState(Lifecycle.State.RESUMED)
 
       scenario.onActivity { restartedActivity ->
         assertThat(restartedActivity).isSameInstanceAs(originalActivity)
-        assertThat(restartedActivity.resources.configuration.fontScale).isEqualTo(1.0f)
+        assertThat(restartedActivity.resources.configuration.fontScale).isEqualTo(1.4f)
       }
     }
   }
