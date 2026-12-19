@@ -1,7 +1,9 @@
 package org.oppia.android.domain.profile
 
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -64,10 +66,16 @@ import org.oppia.android.util.logging.LogLevel
 import org.oppia.android.util.logging.SyncStatusModule
 import org.oppia.android.util.networking.NetworkConnectionUtilDebugModule
 import org.oppia.android.util.threading.BackgroundDispatcher
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
+import java.io.InputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -695,6 +703,74 @@ class ProfileManagementControllerTest {
     monitorFactory.waitForNextSuccessfulResult(updateProvider)
     val profile = monitorFactory.waitForNextSuccessfulResult(profileProvider)
     assertThat(profile.avatar.avatarColorRgb).isEqualTo(DEFAULT_AVATAR_COLOR_RGB)
+  }
+
+  @Test
+  fun testUpdateProfileAvatar_withImageUri_closesExifInputStream() {
+    setUpTestApplicationComponent()
+    addTestProfiles()
+
+    val pngBytes = createTestAvatarPngBytes()
+    var closeCount = 0
+    val trackedStream = object : InputStream() {
+      private val delegate = ByteArrayInputStream(pngBytes)
+
+      override fun read(): Int = delegate.read()
+
+      override fun read(b: ByteArray, off: Int, len: Int): Int = delegate.read(b, off, len)
+
+      override fun available(): Int = delegate.available()
+
+      override fun close() {
+        closeCount++
+      }
+    }
+
+    val testUri = Uri.parse("content://org.oppia.android.test.avatar/avatar.png")
+    Shadows.shadowOf(context.contentResolver).registerInputStream(testUri, trackedStream)
+
+    val updateProvider = profileManagementController.updateProfileAvatar(
+      PROFILE_ID_2,
+      avatarImagePath = testUri,
+      colorRgb = DEFAULT_AVATAR_COLOR_RGB
+    )
+    val profileProvider = profileManagementController.getProfile(PROFILE_ID_2)
+
+    monitorFactory.waitForNextSuccessfulResult(updateProvider)
+    val profile = monitorFactory.waitForNextSuccessfulResult(profileProvider)
+    assertThat(profile.avatar.avatarImageUri).isNotEmpty()
+    assertThat(closeCount).isEqualTo(1)
+  }
+
+  @Test
+  @Config(shadows = [NullableOpenInputStreamShadowContentResolver::class])
+  fun testUpdateProfileAvatar_whenExifOpenInputStreamReturnsNull_stillSucceeds() {
+    setUpTestApplicationComponent()
+    addTestProfiles()
+
+    val pngBytes = createTestAvatarPngBytes()
+    val testUri = Uri.parse("content://org.oppia.android.test.avatar/null-exif.png")
+    NullableOpenInputStreamShadowContentResolver.nullExifTestUri = testUri
+    NullableOpenInputStreamShadowContentResolver.firstCallBytes = pngBytes
+    NullableOpenInputStreamShadowContentResolver.callCount = 0
+
+    try {
+      val updateProvider = profileManagementController.updateProfileAvatar(
+        PROFILE_ID_2,
+        avatarImagePath = testUri,
+        colorRgb = DEFAULT_AVATAR_COLOR_RGB
+      )
+      val profileProvider = profileManagementController.getProfile(PROFILE_ID_2)
+
+      monitorFactory.waitForNextSuccessfulResult(updateProvider)
+      val profile = monitorFactory.waitForNextSuccessfulResult(profileProvider)
+      assertThat(profile.avatar.avatarImageUri).isNotEmpty()
+      assertThat(context.contentResolver.openInputStream(testUri)).isNull()
+    } finally {
+      NullableOpenInputStreamShadowContentResolver.nullExifTestUri = null
+      NullableOpenInputStreamShadowContentResolver.firstCallBytes = null
+      NullableOpenInputStreamShadowContentResolver.callCount = 0
+    }
   }
 
   @Test
@@ -2284,6 +2360,14 @@ class ProfileManagementControllerTest {
     )
   }
 
+  private fun createTestAvatarPngBytes(): ByteArray {
+    val bitmap = Bitmap.createBitmap(/* width= */ 10, /* height= */ 10, Bitmap.Config.ARGB_8888)
+    return ByteArrayOutputStream().use { outputStream ->
+      bitmap.compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, outputStream)
+      outputStream.toByteArray()
+    }
+  }
+
   // TODO(#89): Move this to a common test application component.
   @Module
   class TestModule {
@@ -2370,5 +2454,23 @@ class ProfileManagementControllerTest {
     }
 
     override fun getDataProvidersInjector(): DataProvidersInjector = component
+  }
+
+  @Implements(ContentResolver::class)
+  class NullableOpenInputStreamShadowContentResolver {
+    companion object {
+      var nullExifTestUri: Uri? = null
+      var firstCallBytes: ByteArray? = null
+      var callCount = 0
+    }
+
+    @Implementation
+    fun openInputStream(uri: Uri): InputStream? {
+      return if (uri == nullExifTestUri && callCount++ == 0) {
+        firstCallBytes?.let(::ByteArrayInputStream)
+      } else {
+        null
+      }
+    }
   }
 }
