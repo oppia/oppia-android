@@ -311,6 +311,9 @@ class PinPasswordActivityPresenter @Inject constructor(
     alertDialog.setOnShowListener { dialogInterface ->
       val dialog = dialogInterface as AlertDialog
       val positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+      positiveButton.setTextColor(
+        dialog.context.getColorStateList(R.color.component_color_profile_reset_confirmation_button)
+      )
       positiveButton.isEnabled = false
 
       input.addTextChangedListener(object : TextWatcher {

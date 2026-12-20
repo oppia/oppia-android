@@ -108,6 +108,9 @@ fun DataResetConfirmationDialog(
         colors = ButtonDefaults.textButtonColors(
           contentColor = colorResource(
             R.color.component_color_profile_login_dialog_button_text_color
+          ),
+          disabledContentColor = colorResource(
+            R.color.component_color_shared_secondary_2_text_color
           )
         )
       ) {
