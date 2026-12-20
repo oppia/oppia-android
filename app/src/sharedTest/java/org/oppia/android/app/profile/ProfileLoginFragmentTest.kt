@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.semantics.SemanticsProperties.EditableText
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -16,10 +19,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ActivityScenario.launch
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.assertion.ViewAssertions.doesNotExist
@@ -497,20 +502,7 @@ class ProfileLoginFragmentTest {
     launch(ProfileLoginActivity::class.java).use {
       testCoroutineDispatchers.runCurrent()
 
-      composeRule.onNodeWithText(
-        context.getString(R.string.profile_login_activity_forgot_pin_text)
-      )
-        .performClick()
-
-      composeRule
-        .onNodeWithText(
-          context.getString(
-            R.string.profile_login_forgot_pin_dialog_reset_button,
-            context.getString(R.string.app_name)
-          )
-        )
-        .assertIsDisplayed()
-        .performClick()
+      openResetConfirmationDialog()
 
       composeRule.onNodeWithText(context.getString(R.string.profile_login_forgot_pin_dialog_title))
         .assertDoesNotExist()
@@ -540,16 +532,20 @@ class ProfileLoginFragmentTest {
         .onNodeWithText(context.getString(R.string.admin_confirm_app_wipe_input_hint, word))
         .assertIsDisplayed()
       val input = resetConfirmationInput()
-      val confirm = composeRule.onNodeWithText(
-        context.getString(R.string.admin_confirm_app_wipe_positive_button_text)
-      )
+      val confirm = resetConfirmationButton()
       confirm.assertIsDisplayed().assertIsNotEnabled()
-      input.performTextReplacement(word.dropLast(1))
-      confirm.assertIsNotEnabled()
-      input.performTextReplacement(word.lowercase())
-      confirm.assertIsNotEnabled()
-      input.performTextReplacement("?".repeat(word.length))
-      confirm.assertIsNotEnabled()
+      val invalidInputs = listOf(
+        word.dropLast(1),
+        word.lowercase(),
+        "?".repeat(word.length),
+        " $word",
+        "$word ",
+        "${word}X"
+      )
+      invalidInputs.forEach { invalidInput ->
+        input.performTextReplacement(invalidInput)
+        confirm.assertIsNotEnabled()
+      }
       input.performTextReplacement(word)
       confirm.assertIsEnabled()
       input.performTextReplacement(word.dropLast(1))
@@ -558,28 +554,31 @@ class ProfileLoginFragmentTest {
   }
 
   @Test
-  fun testFragment_adminUser_declineDataReset_dismissesTheDialog() {
+  fun testFragment_adminUser_resetDialog_pressBack_keepsDialogOpen() {
+    setUpTestApplicationComponentWithFeatureFlags()
+    profileTestHelper.addOnlyAdminProfile()
+    launch(ProfileLoginActivity::class.java).use {
+      testCoroutineDispatchers.runCurrent()
+      openResetConfirmationDialog()
+      val word = context.getString(R.string.admin_confirm_app_wipe_confirmation_word)
+      resetConfirmationInput().performTextReplacement(word)
+      onView(isRoot()).perform(closeSoftKeyboard())
+
+      pressBack()
+
+      resetConfirmationInput().assert(expectValue(EditableText, AnnotatedString(word)))
+      resetConfirmationButton().assertIsEnabled()
+    }
+  }
+
+  @Test
+  fun testFragment_adminUser_declineDataReset_reopensEmptyWithResetDisabled() {
     setUpTestApplicationComponentWithFeatureFlags()
     profileTestHelper.addOnlyAdminProfile()
     launch(ProfileLoginActivity::class.java).use { scenario ->
       testCoroutineDispatchers.runCurrent()
 
-      composeRule.onNodeWithText(
-        context.getString(R.string.profile_login_activity_forgot_pin_text)
-      )
-        .performClick()
-
-      composeRule.onNodeWithText(context.getString(R.string.profile_login_forgot_pin_dialog_title))
-        .assertIsDisplayed()
-
-      composeRule
-        .onNodeWithText(
-          context.getString(
-            R.string.profile_login_forgot_pin_dialog_reset_button,
-            context.getString(R.string.app_name)
-          )
-        )
-        .performClick()
+      openResetConfirmationDialog()
 
       val resetDialogTitle = context.getString(
         R.string.admin_confirm_app_wipe_title, context.getString(R.string.app_name)
@@ -587,11 +586,17 @@ class ProfileLoginFragmentTest {
       composeRule.onNodeWithText(resetDialogTitle).assertIsDisplayed()
       val word = context.getString(R.string.admin_confirm_app_wipe_confirmation_word)
       resetConfirmationInput().performTextReplacement(word)
+      val confirm = resetConfirmationButton()
+      confirm.assertIsEnabled()
       composeRule
         .onNodeWithText(context.getString(R.string.admin_confirm_app_wipe_negative_button_text))
         .performClick()
 
       composeRule.onNodeWithText(resetDialogTitle).assertDoesNotExist()
+
+      openResetConfirmationDialog()
+      resetConfirmationInput().assert(expectValue(EditableText, AnnotatedString("")))
+      confirm.assertIsNotEnabled()
 
       val profiles = monitorFactory.waitForNextSuccessfulResult(
         profileManagementController.getProfiles()
@@ -608,22 +613,7 @@ class ProfileLoginFragmentTest {
     launch(ProfileLoginActivity::class.java).use { scenario ->
       testCoroutineDispatchers.runCurrent()
 
-      composeRule.onNodeWithText(
-        context.getString(R.string.profile_login_activity_forgot_pin_text)
-      )
-        .performClick()
-
-      composeRule.onNodeWithText(context.getString(R.string.profile_login_forgot_pin_dialog_title))
-        .assertIsDisplayed()
-
-      composeRule
-        .onNodeWithText(
-          context.getString(
-            R.string.profile_login_forgot_pin_dialog_reset_button,
-            context.getString(R.string.app_name)
-          )
-        )
-        .performClick()
+      openResetConfirmationDialog()
 
       composeRule.onNodeWithText(
         context.getString(
@@ -635,8 +625,7 @@ class ProfileLoginFragmentTest {
 
       val word = context.getString(R.string.admin_confirm_app_wipe_confirmation_word)
       resetConfirmationInput().performTextReplacement(word)
-      composeRule
-        .onNodeWithText(context.getString(R.string.admin_confirm_app_wipe_positive_button_text))
+      resetConfirmationButton()
         .assertIsEnabled()
         .performClick()
 
@@ -853,8 +842,26 @@ class ProfileLoginFragmentTest {
     intended(hasComponent(ClassroomListActivity::class.java.name))
   }
 
+  private fun openResetConfirmationDialog() {
+    composeRule.onNodeWithText(context.getString(R.string.profile_login_activity_forgot_pin_text))
+      .performClick()
+    composeRule.onNodeWithText(context.getString(R.string.profile_login_forgot_pin_dialog_title))
+      .assertIsDisplayed()
+    composeRule.onNodeWithText(
+      context.getString(
+        R.string.profile_login_forgot_pin_dialog_reset_button,
+        context.getString(R.string.app_name)
+      )
+    ).assertIsDisplayed().performClick()
+  }
+
   private fun resetConfirmationInput() =
     composeRule.onNode(hasSetTextAction() and hasAnyAncestor(isComposeDialog()))
+
+  private fun resetConfirmationButton() =
+    composeRule.onNodeWithText(
+      context.getString(R.string.admin_confirm_app_wipe_positive_button_text)
+    )
 
   private fun setUpTestApplicationComponentWithFeatureFlags() {
     TestPlatformParameterModule.forceEnableOnboardingFlowV2(true)

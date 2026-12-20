@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.test.core.app.ActivityScenario.launch
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
@@ -1480,29 +1481,50 @@ class PinPasswordActivityTest {
       )
     ).use {
       testCoroutineDispatchers.runCurrent()
-      // Click "Forgot PIN?" to open the first dialog.
-      onView(withId(R.id.forgot_pin)).perform(click())
-      // Click the positive button ("Reset <AppName> Data") on the first dialog to open the
-      // confirmation dialog.
-      onView(withId(android.R.id.button1))
-        .inRoot(isDialog())
-        .perform(click())
+      openResetConfirmationDialog()
       val word = context.getString(R.string.admin_confirm_app_wipe_confirmation_word)
       val input = resetConfirmationInput(word)
-      val confirm = onView(withText(R.string.admin_confirm_app_wipe_positive_button_text))
-        .inRoot(isDialog())
+      val confirm = resetConfirmationButton()
 
       confirm.check(matches(isDisplayed())).check(matches(not(isEnabled())))
-      input.perform(replaceText(word.dropLast(1)))
-      confirm.check(matches(not(isEnabled())))
-      input.perform(replaceText(word.lowercase()))
-      confirm.check(matches(not(isEnabled())))
-      input.perform(replaceText("?".repeat(word.length)))
-      confirm.check(matches(not(isEnabled())))
+      val invalidInputs = listOf(
+        word.dropLast(1),
+        word.lowercase(),
+        "?".repeat(word.length),
+        " $word",
+        "$word ",
+        "${word}X"
+      )
+      invalidInputs.forEach { invalidInput ->
+        input.perform(replaceText(invalidInput))
+        confirm.check(matches(not(isEnabled())))
+      }
       input.perform(replaceText(word))
       confirm.check(matches(isEnabled()))
       input.perform(replaceText(word.dropLast(1)))
       confirm.check(matches(not(isEnabled())))
+    }
+  }
+
+  @Test
+  fun testPinPassword_withAdmin_resetDialog_pressBack_keepsDialogOpen() {
+    setUpTestApplicationComponent()
+    launch<PinPasswordActivity>(
+      PinPasswordActivity.createPinPasswordActivityIntent(
+        context = context,
+        adminPin = adminPin,
+        profileId = adminId
+      )
+    ).use {
+      testCoroutineDispatchers.runCurrent()
+      openResetConfirmationDialog()
+      val word = context.getString(R.string.admin_confirm_app_wipe_confirmation_word)
+      resetConfirmationInput(word).perform(replaceText(word), closeSoftKeyboard())
+
+      pressBack()
+
+      resetConfirmationInput(word).check(matches(withText(word)))
+      resetConfirmationButton().check(matches(isEnabled()))
     }
   }
 
@@ -1518,10 +1540,7 @@ class PinPasswordActivityTest {
       )
     )
     testCoroutineDispatchers.runCurrent()
-    onView(withId(R.id.forgot_pin)).perform(click())
-    onView(withId(android.R.id.button1))
-      .inRoot(isDialog())
-      .perform(click())
+    openResetConfirmationDialog()
     confirmDataReset()
     testCoroutineDispatchers.runCurrent()
     // Verify the app startup state reflects a data reset (user not yet onboarded).
@@ -1538,7 +1557,7 @@ class PinPasswordActivityTest {
   }
 
   @Test
-  fun testPinPassword_withAdmin_forgetPin_cancelDataReset_dismissesDialog_profilesRemain() {
+  fun testPinPassword_withAdmin_forgetPin_cancelDataReset_reopensEmpty_profilesRemain() {
     setUpTestApplicationComponent()
     profileTestHelper.initializeProfiles(autoLogIn = false)
     launch<PinPasswordActivity>(
@@ -1549,16 +1568,19 @@ class PinPasswordActivityTest {
       )
     ).use { scenario ->
       testCoroutineDispatchers.runCurrent()
-      onView(withId(R.id.forgot_pin)).perform(click())
-      onView(withId(android.R.id.button1))
-        .inRoot(isDialog())
-        .perform(click())
+      openResetConfirmationDialog()
       val word = context.getString(R.string.admin_confirm_app_wipe_confirmation_word)
       resetConfirmationInput(word).perform(replaceText(word), closeSoftKeyboard())
-      onView(withText(context.getString(R.string.admin_confirm_app_wipe_negative_button_text)))
+      val confirm = resetConfirmationButton()
+      confirm.check(matches(isEnabled()))
+      onView(withText(R.string.admin_confirm_app_wipe_negative_button_text))
         .inRoot(isDialog())
         .perform(click())
       testCoroutineDispatchers.runCurrent()
+      openResetConfirmationDialog()
+      resetConfirmationInput(word).check(matches(withText("")))
+      confirm.check(matches(not(isEnabled())))
+
       // Verify that profiles still exist after cancelling the reset.
       val profiles = profileManagementController.getProfiles()
       val profileList = monitorFactory.waitForNextSuccessfulResult(profiles)
@@ -1581,10 +1603,7 @@ class PinPasswordActivityTest {
       )
     )
     testCoroutineDispatchers.runCurrent()
-    onView(withId(R.id.forgot_pin)).perform(click())
-    onView(withId(android.R.id.button1))
-      .inRoot(isDialog())
-      .perform(click())
+    openResetConfirmationDialog()
     confirmDataReset()
     testCoroutineDispatchers.runCurrent()
     // After deletion, verify the app startup state reflects that no profiles exist.
@@ -1613,10 +1632,7 @@ class PinPasswordActivityTest {
       )
     )
     testCoroutineDispatchers.runCurrent()
-    onView(withId(R.id.forgot_pin)).perform(click())
-    onView(withId(android.R.id.button1))
-      .inRoot(isDialog())
-      .perform(click())
+    openResetConfirmationDialog()
     confirmDataReset()
     testCoroutineDispatchers.runCurrent()
     // Verify that the locale is preserved (English) after the reset.
@@ -1633,15 +1649,24 @@ class PinPasswordActivityTest {
     }
   }
 
+  private fun openResetConfirmationDialog() {
+    onView(withId(R.id.forgot_pin)).perform(click())
+    onView(withId(android.R.id.button1))
+      .inRoot(isDialog())
+      .perform(click())
+  }
+
   private fun resetConfirmationInput(word: String) =
     onView(withHint(context.getString(R.string.admin_confirm_app_wipe_input_hint, word)))
       .inRoot(isDialog())
 
+  private fun resetConfirmationButton() =
+    onView(withText(R.string.admin_confirm_app_wipe_positive_button_text)).inRoot(isDialog())
+
   private fun confirmDataReset() {
     val word = context.getString(R.string.admin_confirm_app_wipe_confirmation_word)
     resetConfirmationInput(word).perform(replaceText(word), closeSoftKeyboard())
-    onView(withText(R.string.admin_confirm_app_wipe_positive_button_text))
-      .inRoot(isDialog())
+    resetConfirmationButton()
       .check(matches(isEnabled()))
       .perform(click())
   }

@@ -256,7 +256,7 @@ class PinPasswordActivityPresenter @Inject constructor(
       inputType = InputType.TYPE_CLASS_TEXT
       isSingleLine = true
       hint =
-        resourceHandler.getStringInLocaleWithoutWrapping(
+        resourceHandler.getStringInLocaleWithWrapping(
           R.string.admin_confirm_app_wipe_input_hint,
           resetConfirmationWord
         )
@@ -290,6 +290,7 @@ class PinPasswordActivityPresenter @Inject constructor(
           )
         )
         .setView(container)
+        .setCancelable(false)
         .setNegativeButton(R.string.admin_confirm_app_wipe_negative_button_text) { dialog, _ ->
           pinViewModel.showAdminPinForgotPasswordPopUp.set(false)
           dialog.dismiss()
