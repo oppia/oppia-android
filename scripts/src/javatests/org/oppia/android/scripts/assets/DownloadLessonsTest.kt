@@ -17,7 +17,9 @@ import org.oppia.android.scripts.common.ScriptBackgroundCoroutineDispatcher
 import org.oppia.android.scripts.gae.proto.OppiaWebTranslationExtractor
 import org.oppia.android.scripts.proto.DownloadConfig
 import org.oppia.android.scripts.proto.DownloadListVersions
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.PrintStream
 import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.util.Base64
@@ -172,6 +174,106 @@ class DownloadLessonsTest {
         .questionState.interaction.defaultOutcome.feedback.html
     )
       .contains("oppia-noninteractive-link")
+  }
+
+  @Test
+  fun testDownloadLessons_imageWithAltText_isNotListedAsMissingAltText() {
+    structures = createLessonStructures(
+      explorationContentHtml = createImageTag("described.png", alt = "A pie chart")
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Images missing alt text: 0 image(s) found.")
+  }
+
+  @Test
+  fun testDownloadLessons_imageWithEmptyAltText_isListedAsMissingAltText() {
+    structures = createLessonStructures(
+      explorationContentHtml = createImageTag("empty_alt.png", alt = "")
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Images missing alt text: 1 image(s) found.")
+    assertThat(output).contains("Image empty_alt.png (content ID: content)")
+  }
+
+  @Test
+  fun testDownloadLessons_imageWithBlankAltText_isListedAsMissingAltText() {
+    structures = createLessonStructures(
+      explorationContentHtml = createImageTag("blank_alt.png", alt = " ")
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Image blank_alt.png (content ID: content)")
+  }
+
+  @Test
+  fun testDownloadLessons_imageWithoutAltAttribute_isListedAsMissingAltText() {
+    structures = createLessonStructures(
+      explorationContentHtml = createImageTag("no_alt.png", alt = null)
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Image no_alt.png (content ID: content)")
+  }
+
+  @Test
+  fun testDownloadLessons_studyGuideImageWithoutAltText_isListedAsMissingAltText() {
+    structures = createLessonStructures(
+      studyGuideContentHtml = createImageTag("study_guide.png", alt = "")
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Image study_guide.png (content ID: content)")
+  }
+
+  @Test
+  fun testDownloadLessons_workedExampleImageWithAltText_isNotListedAsMissingAltText() {
+    structures = createLessonStructures(
+      studyGuideContentHtml = createWorkedExampleWithImage("worked_example.png", alt = "A shape")
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Images missing alt text: 0 image(s) found.")
+  }
+
+  @Test
+  fun testDownloadLessons_workedExampleImageWithoutAltText_isListedAsMissingAltText() {
+    structures = createLessonStructures(
+      studyGuideContentHtml = createWorkedExampleWithImage("worked_example.png", alt = "")
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Image worked_example.png (content ID: content)")
+  }
+
+  @Test
+  fun testDownloadLessons_conceptCardImageWithoutAltText_isListedAsMissingAltText() {
+    structures = createLessonStructures(
+      conceptCardExplanationHtml = createImageTag("concept_card.png", alt = "")
+    )
+
+    val output = captureStdout { downloadLessons(downloadQuestions = false) }
+
+    assertThat(output).contains("Image concept_card.png (content ID: explanation)")
+  }
+
+  @Test
+  fun testDownloadLessons_questionImageWithoutAltText_isListedAsMissingAltText() {
+    questions = listOf(
+      createQuestion(0, contentHtml = createImageTag("question.png", alt = ""))
+    ) + questions.drop(1)
+
+    val output = captureStdout { downloadLessons(downloadQuestions = true) }
+
+    assertThat(output).contains("Image question.png (content ID: content)")
   }
 
   @Test
@@ -433,6 +535,42 @@ class DownloadLessonsTest {
     return output
   }
 
+  private fun captureStdout(block: () -> Unit): String {
+    val originalOut = System.out
+    val outputStream = ByteArrayOutputStream()
+    System.setOut(PrintStream(outputStream, /* autoFlush= */ true))
+    try {
+      block()
+    } finally {
+      System.setOut(originalOut)
+    }
+    return outputStream.toString()
+  }
+
+  /** Returns an image tag escaped the same way as Oppia web content (a null alt omits it). */
+  private fun createImageTag(filename: String, alt: String?): String {
+    val altAttribute = alt?.let { "alt-with-value=\"&amp;quot;$it&amp;quot;\" " } ?: ""
+    return "<oppia-noninteractive-image $altAttribute" +
+      "caption-with-value=\"&amp;quot;&amp;quot;\" " +
+      "filepath-with-value=\"&amp;quot;$filename&amp;quot;\"></oppia-noninteractive-image>"
+  }
+
+  /**
+   * Returns a worked example whose question contains an image, doubly escaped inside the tag's
+   * attribute the same way as Oppia web content (a null alt omits it).
+   */
+  private fun createWorkedExampleWithImage(filename: String, alt: String?): String {
+    val altAttribute =
+      alt?.let { "alt-with-value=\\&amp;quot;&amp;amp;amp;quot;$it&amp;amp;amp;quot;\\&amp;quot; " }
+        ?: ""
+    return "<oppia-noninteractive-workedexample question-with-value=\"&amp;quot;" +
+      "&amp;lt;oppia-noninteractive-image $altAttribute" +
+      "filepath-with-value=\\&amp;quot;&amp;amp;amp;quot;$filename&amp;amp;amp;quot;\\&amp;quot;" +
+      "&amp;gt;&amp;lt;/oppia-noninteractive-image&amp;gt;&amp;quot;\" answer-with-value=\"" +
+      "&amp;quot;&amp;lt;p&amp;gt;Answer&amp;lt;/p&amp;gt;&amp;quot;\">" +
+      "</oppia-noninteractive-workedexample>"
+  }
+
   private fun serveActivity(exchange: HttpExchange) {
     val parameters = exchange.requestURI.rawQuery.split("&").associate {
       val parts = it.split("=", limit = 2)
@@ -469,12 +607,15 @@ class DownloadLessonsTest {
     exchange.close()
   }
 
-  private fun createQuestion(index: Int): Map<*, *> = jsonAdapter.fromJson(
+  private fun createQuestion(
+    index: Int,
+    contentHtml: String = "<p>Write one for question $index.</p>"
+  ): Map<*, *> = jsonAdapter.fromJson(
     """
     {
       "id": "question_$index",
       "question_state_data": {
-        "content": {"content_id": "content", "html": "<p>Write one for question $index.</p>"},
+        "content": {"content_id": "content", "html": ${jsonAdapter.toJson(contentHtml)}},
         "param_changes": [],
         "interaction": {
           "id": "TextInput",
@@ -519,7 +660,11 @@ class DownloadLessonsTest {
     """.trimIndent()
   ) as Map<*, *>
 
-  private fun createLessonStructures(): Map<*, *> = jsonAdapter.fromJson(
+  private fun createLessonStructures(
+    explorationContentHtml: String = "<p>Done</p>",
+    studyGuideContentHtml: String = "<p>Test</p>",
+    conceptCardExplanationHtml: String = "<p>Test skill</p>"
+  ): Map<*, *> = jsonAdapter.fromJson(
     """
     {
       "classroom": {
@@ -575,7 +720,10 @@ class DownloadLessonsTest {
         "tags": [], "auto_tts_enabled": false, "next_content_id_index": 1, "edits_allowed": false,
         "states": {
           "End": {
-            "content": {"content_id": "content", "html": "<p>Done</p>"}, "param_changes": [],
+            "content": {
+              "content_id": "content", "html": ${jsonAdapter.toJson(explorationContentHtml)}
+            },
+            "param_changes": [],
             "interaction": {
               "id": "EndExploration",
               "customization_args": {"recommendedExplorationIds": {"value": []}},
@@ -593,7 +741,9 @@ class DownloadLessonsTest {
       "skill": {
         "id": "skill_0", "description": "Test skill", "misconceptions": [], "rubrics": [],
         "skill_contents": {
-          "explanation": {"content_id": "explanation", "html": "<p>Test skill</p>"},
+          "explanation": {
+            "content_id": "explanation", "html": ${jsonAdapter.toJson(conceptCardExplanationHtml)}
+          },
           "recorded_voiceovers": {"voiceovers_mapping": {}},
           "written_translations": {"translations_mapping": {}}
         },
@@ -605,7 +755,7 @@ class DownloadLessonsTest {
         "id": "test_topic-1", "topic_id": "test_topic",
         "sections": [{
           "heading": {"content_id": "heading", "unicode_str": "Test"},
-          "content": {"content_id": "content", "html": "<p>Test</p>"}
+          "content": {"content_id": "content", "html": ${jsonAdapter.toJson(studyGuideContentHtml)}}
         }],
         "sections_schema_version": 1, "next_content_id_index": 2, "language_code": "en", "version": 1
       }

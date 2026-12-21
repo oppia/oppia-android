@@ -28,6 +28,7 @@ import org.oppia.android.scripts.gae.gcs.GcsService
 import org.oppia.android.scripts.gae.gcs.GcsService.ImageContainerType
 import org.oppia.android.scripts.gae.gcs.GcsService.ImageType
 import org.oppia.android.scripts.gae.proto.ImageDownloader
+import org.oppia.android.scripts.gae.proto.LocalizationTracker.Companion.expandNestedWorkedExampleHtml
 import org.oppia.android.scripts.gae.proto.OppiaWebTranslationExtractor
 import org.oppia.android.scripts.gae.proto.ProtoVersionProvider
 import org.oppia.android.scripts.proto.DownloadConfig
@@ -828,6 +829,23 @@ class LessonDownloader(
       }
     }
 
+    // Revision & concept cards are excluded from the analyzer above, so scan them separately here.
+    val altTextAnalyzer = CompatibilityAnalyzer(setOf(defaultLanguage))
+    revisionCards.forEach(altTextAnalyzer::track)
+    conceptCards.forEach(altTextAnalyzer::track)
+    explorations.forEach(altTextAnalyzer::track)
+    questions.forEach(altTextAnalyzer::track)
+    val imagesMissingAltText = altTextAnalyzer.scanForImagesMissingAltText()
+    println()
+    // This is informational for the lessons team and intentionally doesn't fail the download.
+    println("Images missing alt text: ${imagesMissingAltText.size} image(s) found.")
+    imagesMissingAltText.groupBy { it.container }.forEach { (container, images) ->
+      println("- Within ${container.referenceString}:")
+      images.forEach { image ->
+        println("  - Image ${image.filename} (content ID: ${image.contentId})")
+      }
+    }
+
     val transparentImages = memoizedLoadedImageData.filter { (file, data) ->
       imageRepairer.hasTransparentPixels(data, file.extension)
     }.keys.toList()
@@ -1305,6 +1323,30 @@ class LessonDownloader(
         scanForImageInconsistencies() +
         scanForHtmlInvalidTags() +
         scanForTextMissingTranslations()
+    }
+
+    /** Returns the images referenced by tracked HTML whose alt text is absent or blank. */
+    fun scanForImagesMissingAltText(): List<ImageMissingAltText> {
+      return localizations.filterIsInstance<Localizations.Translations>().flatMap { translations ->
+        translations.translations.flatMap { translation ->
+          translation.htmls.flatMap { html ->
+            // Worked examples hide their images inside escaped attributes, so expand them first.
+            IMAGE_TAG_REGEX.findAll(expandNestedWorkedExampleHtml(html)).map { it.value }.filter {
+              it.extractAttributeValue(IMAGE_ALT_REGEX).isNullOrBlank()
+            }.map { tag ->
+              ImageMissingAltText(
+                translations.container,
+                translation.contentId,
+                tag.extractAttributeValue(IMAGE_FILE_PATH_REGEX) ?: "<unknown>"
+              )
+            }.toList()
+          }
+        }
+      }.distinct().sortedWith(
+        compareBy<ImageMissingAltText> { it.container }
+          .thenBy { it.contentId }
+          .thenBy { it.filename }
+      )
     }
 
     private fun scanForInvalidExtensions(): List<Issue.ImageHasInvalidExtension> {
@@ -2247,6 +2289,13 @@ class LessonDownloader(
       }
     }
 
+    /** An image in the HTML with the specified content ID that has no alt text for learners. */
+    data class ImageMissingAltText(
+      val container: Container,
+      val contentId: String,
+      val filename: String
+    )
+
     sealed class Localizations {
       abstract val container: Container
       abstract val language: LanguageType
@@ -2403,6 +2452,17 @@ class LessonDownloader(
       appVersionCode = 0
     }.build()
     private const val CONSOLE_COLUMN_COUNT = 80
+    private val IMAGE_TAG_REGEX = Regex("<oppia-noninteractive-image\\b[^>]*>")
+    private val IMAGE_ALT_REGEX = Regex("\\balt-with-value=\"([^\"]*)\"")
+    private val IMAGE_FILE_PATH_REGEX = Regex("\\bfilepath-with-value=\"([^\"]*)\"")
+    private val HTML_QUOTE_ENTITY_REGEX = Regex("&(amp;)?quot;")
+
+    /**
+     * Returns the value of the attribute matched by [regex] with its escaped JSON quotes (such as
+     * `&amp;quot;`) removed, or null if the attribute is absent.
+     */
+    private fun String.extractAttributeValue(regex: Regex): String? =
+      regex.find(this)?.groupValues?.get(1)?.replace(HTML_QUOTE_ENTITY_REGEX, "")
 
     private fun ExecutorService.tryShutdownFully(timeout: Long, unit: TimeUnit) {
       // Try to fully shutdown the executor service per https://stackoverflow.com/a/33690603 and
