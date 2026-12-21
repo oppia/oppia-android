@@ -179,8 +179,6 @@ class AutomaticAppDeprecationNoticeDialogFragmentTest {
   private fun launchAutomaticAppDeprecationNoticeDialogFragmentTestActivity(
     testBlock: () -> Unit
   ) {
-    // Launch the test activity, but make sure that it's properly set up & time is given for it to
-    // initialize.
     ActivityScenario.launch(
       AutomaticAppDeprecationNoticeDialogFragmentTestActivity::class.java
     ).use { scenario ->

@@ -11,9 +11,6 @@ class AutomaticAppDeprecationNoticeDialogFragmentTestActivity :
   TestActivity(),
   DeprecationNoticeActionListener {
   /**
-   * [DeprecationNoticeActionListener] that must be initialized by the test, and is presumed to be a
-   * Mockito mock (though this is not, strictly speaking, required).
-   *
    * This listener will be used as the callback for the dialog in response to UI operations.
    */
   lateinit var mockCallbackListener: DeprecationNoticeActionListener
