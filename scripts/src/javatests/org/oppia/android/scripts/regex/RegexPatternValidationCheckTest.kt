@@ -183,9 +183,11 @@ class RegexPatternValidationCheckTest {
       "on BootstrapOppiaWorker for direct interaction with WorkManager. See the WorkManager wiki " +
       "page for more."
   private val doNotUseLaunchWithoutHandlingExceptions =
-    "Exceptions that escape a coroutine started with launch crash the app. Make sure every " +
-      "exception that can be thrown inside it is handled, then add this file to the exemptions " +
-      "in file_content_validation_checks.textproto. See the Kotlin Coroutines wiki page for more."
+    "Exceptions that escape a coroutine started with launch crash the app. Use " +
+      "BackgroundTaskRunner to run work in the background instead. If launch is needed, make " +
+      "sure every exception that can be thrown inside it is handled, then add this file to the " +
+      "exemptions in file_content_validation_checks.textproto. See the Kotlin Coroutines wiki " +
+      "page for more."
   private val doNotUseListenableWorker =
     "Never use implement a ListenableWorker directly. Instead, create a new OppiaWorker and rely " +
       "on BootstrapOppiaWorker for direct interaction with WorkManager. See the WorkManager wiki " +

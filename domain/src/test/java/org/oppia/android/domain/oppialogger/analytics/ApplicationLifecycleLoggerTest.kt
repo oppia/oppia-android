@@ -549,6 +549,20 @@ class ApplicationLifecycleLoggerTest {
   }
 
   @Test
+  fun testRecordActivityResumed_loggingMetricsFails_logsErrorWithoutThrowing() {
+    setUpTestApplicationComponent()
+    fakePerformanceMetricsEventLogger.setFailure(IllegalStateException("Failure"))
+
+    applicationLifecycleLogger.recordActivityResumed(
+      ScreenName.HOME_ACTIVITY, TEST_APP_START_TIME_MILLIS, TEST_TIMESTAMP_IN_MILLIS_ONE
+    )
+
+    val errorLogs = ShadowLog.getLogsForTag("ApplicationLifecycleLogger").map { it.msg }
+    assertThat(errorLogs.any { it.contains("error while trying to log activity resume metrics") })
+      .isTrue()
+  }
+
+  @Test
   fun testRecordActivityPaused_setsCurrentScreenToBackground() {
     setUpTestApplicationComponent()
     applicationLifecycleLogger.recordActivityResumed(
