@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.ContextCompat
-import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -42,7 +41,8 @@ import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.oppia.android.util.profile.toProfileIdPreservingZero
 import javax.inject.Inject
 
-private val COLORS_LIST = listOf(
+/** List of predefined avatar background color resource IDs. */
+val PROFILE_AVATAR_COLORS_LIST = listOf(
   R.color.component_color_avatar_background_1_color,
   R.color.component_color_avatar_background_2_color,
   R.color.component_color_avatar_background_3_color,
@@ -87,7 +87,7 @@ class ProfileChooserFragmentPresenter @Inject constructor(
   private lateinit var binding: ProfileSelectionFragmentBinding
 
   private val isRtl by lazy {
-    resourceHandler.getLayoutDirection() == ViewCompat.LAYOUT_DIRECTION_RTL
+    resourceHandler.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
   }
 
   /** Binds ViewModel and sets up RecyclerView Adapter. */
@@ -247,7 +247,7 @@ class ProfileChooserFragmentPresenter @Inject constructor(
 
   /** Randomly selects a color for the new profile that is not already in use. */
   private fun selectUniqueRandomColor(): Int {
-    return COLORS_LIST.map {
+    return PROFILE_AVATAR_COLORS_LIST.map {
       ContextCompat.getColor(context, it)
     }.minus(chooserViewModel.usedColors).random()
   }

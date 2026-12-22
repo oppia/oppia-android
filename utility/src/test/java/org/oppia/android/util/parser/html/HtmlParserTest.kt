@@ -15,7 +15,6 @@ import android.text.style.URLSpan
 import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
@@ -496,7 +495,7 @@ class HtmlParserTest {
     runWithLaunchedActivity {
       val textView = arrangeTextViewWithLayoutDirection(
         htmlParser,
-        ViewCompat.LAYOUT_DIRECTION_LTR
+        View.LAYOUT_DIRECTION_LTR
       )
       assertThat(textView.textDirection).isEqualTo(View.TEXT_DIRECTION_LTR)
     }
@@ -524,6 +523,75 @@ class HtmlParserTest {
     }
   }
 
+  @Test
+  fun testHtmlParser_withEmailAddress_linksWholeAddressWithMailto() {
+    val htmlParser = htmlParserFactory.create(
+      resourceBucketName,
+      entityType = "",
+      entityId = "",
+      imageCenterAlign = true,
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+    val html = "<p>Report a problem by contacting us at admin@oppia.org.</p>"
+
+    runWithLaunchedActivity {
+      val htmlResult = onActivityWithResult {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        htmlParser.parseOppiaHtml(html, textView, supportsLinks = true)
+      }
+      val linkSpans = htmlResult.getSpans(0, htmlResult.length, URLSpan::class.java)
+      assertThat(linkSpans).hasLength(1)
+      val linkSpan = linkSpans.single()
+      val linkedText =
+        htmlResult.subSequence(htmlResult.getSpanStart(linkSpan), htmlResult.getSpanEnd(linkSpan))
+      assertThat(linkedText.toString()).isEqualTo("admin@oppia.org")
+      assertThat(linkSpan.url).isEqualTo("mailto:admin@oppia.org")
+    }
+  }
+
+  @Test
+  fun testHtmlParser_withEmailAddressAndWebUrl_linksBothSeparately() {
+    val htmlParser = htmlParserFactory.create(
+      resourceBucketName,
+      entityType = "",
+      entityId = "",
+      imageCenterAlign = true,
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+    val html = "<p>Visit https://www.oppia.org or write to admin@oppia.org</p>"
+
+    runWithLaunchedActivity {
+      val htmlResult = onActivityWithResult {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        htmlParser.parseOppiaHtml(html, textView, supportsLinks = true)
+      }
+      val linkSpans = htmlResult.getSpans(0, htmlResult.length, URLSpan::class.java)
+      val urls = linkSpans.map { it.url }
+      assertThat(urls).containsExactly("https://www.oppia.org", "mailto:admin@oppia.org")
+    }
+  }
+
+  @Test
+  fun testHtmlParser_withEmailAddressAndWebUrl_linksNotSupported_createsNoLinks() {
+    val htmlParser = htmlParserFactory.create(
+      resourceBucketName,
+      entityType = "",
+      entityId = "",
+      imageCenterAlign = true,
+      displayLocale = appLanguageLocaleHandler.getDisplayLocale()
+    )
+    val html = "<p>Visit https://www.oppia.org or write to admin@oppia.org</p>"
+
+    runWithLaunchedActivity {
+      val htmlResult = onActivityWithResult {
+        val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
+        htmlParser.parseOppiaHtml(html, textView, supportsLinks = false)
+      }
+      val linkSpans = htmlResult.getSpans(0, htmlResult.length, URLSpan::class.java)
+      assertThat(linkSpans).isEmpty()
+    }
+  }
+
   // TODO(#3840): Make this test work on Espresso.
   @Test
   @DefineAppLanguageLocaleContext(
@@ -545,7 +613,7 @@ class HtmlParserTest {
     runWithLaunchedActivity {
       val textView = arrangeTextViewWithLayoutDirection(
         htmlParser,
-        ViewCompat.LAYOUT_DIRECTION_RTL
+        View.LAYOUT_DIRECTION_RTL
       )
       assertThat(textView.textDirection).isEqualTo(View.TEXT_DIRECTION_RTL)
     }
@@ -564,7 +632,7 @@ class HtmlParserTest {
       arrangeTextViewWithLayoutDirection(htmlParser, View.LAYOUT_DIRECTION_RTL)
       val textView = arrangeTextViewWithLayoutDirection(
         htmlParser,
-        ViewCompat.LAYOUT_DIRECTION_LTR
+        View.LAYOUT_DIRECTION_LTR
       )
       assertThat(textView.textDirection).isEqualTo(View.TEXT_DIRECTION_LTR)
     }
@@ -815,7 +883,7 @@ class HtmlParserTest {
       displayLocale = createDisplayLocaleImpl(EGYPT_ARABIC_CONTEXT)
     )
     val textView = TextView(context)
-    ViewCompat.setLayoutDirection(textView, ViewCompat.LAYOUT_DIRECTION_RTL)
+    textView.layoutDirection = View.LAYOUT_DIRECTION_RTL
 
     val htmlResult = htmlParser.parseOppiaHtml(
       WORKED_EXAMPLE_MARKUP,
@@ -1636,7 +1704,7 @@ class HtmlParserTest {
   ): TextView {
     return onActivityWithResult {
       val textView: TextView = it.findViewById(R.id.test_html_content_text_view)
-      ViewCompat.setLayoutDirection(textView, layoutDirection)
+      textView.layoutDirection = layoutDirection
       htmlParser.parseOppiaHtml(
         "<p>You should know the following before going on:<br></p>" +
           "<ul><li>The counting numbers (1, 2, 3, 4, 5 ….)<br></li>" +
