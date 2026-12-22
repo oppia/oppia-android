@@ -8,6 +8,7 @@ import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.text.Html
@@ -17,7 +18,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.TextView
-import androidx.annotation.VisibleForTesting
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.ViewCompat
 import com.bumptech.glide.request.target.CustomTarget
@@ -455,14 +455,13 @@ class UrlImageParser private constructor(
    * A [Drawable] that can be created & used immediately, but whose drawing properties will be
    * defined later, asynchronously.
    */
-  @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-  class ProxyDrawable(
+  private class ProxyDrawable(
     private val context: Context,
-    val isBlockImage: Boolean
+    private val isBlockImage: Boolean
   ) : Drawable() {
     private var drawable: Drawable? = null
-    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    val backgroundPaint by lazy {
+    private val backgroundRect = RectF()
+    private val backgroundPaint by lazy {
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = ResourcesCompat.getColor(
           context.resources,
@@ -471,16 +470,14 @@ class UrlImageParser private constructor(
         )
       }
     }
-    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    val cornerRadius by lazy {
+    private val cornerRadius by lazy {
       context.resources.getDimension(R.dimen.block_image_background_corner_radius)
     }
-    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     val backgroundPadding by lazy {
       context.resources.getDimensionPixelSize(R.dimen.block_image_background_padding)
     }
 
-    internal fun shouldDrawBackground(): Boolean {
+    fun shouldDrawBackground(): Boolean {
       return isBlockImage && Color.alpha(backgroundPaint.color) > 0
     }
 
@@ -493,23 +490,13 @@ class UrlImageParser private constructor(
     override fun draw(canvas: Canvas) {
       val currentDrawable = drawable ?: return
       if (shouldDrawBackground() && !bounds.isEmpty) {
-        canvas.drawRoundRect(
-          bounds.left.toFloat(),
-          bounds.top.toFloat(),
-          bounds.right.toFloat(),
-          bounds.bottom.toFloat(),
-          cornerRadius,
-          cornerRadius,
-          backgroundPaint
-        )
-        val padding = backgroundPadding.takeIf {
-          bounds.width() > it * 2 && bounds.height() > it * 2
-        } ?: 0
+        backgroundRect.set(bounds)
+        canvas.drawRoundRect(backgroundRect, cornerRadius, cornerRadius, backgroundPaint)
         currentDrawable.setBounds(
-          bounds.left + padding,
-          bounds.top + padding,
-          bounds.right - padding,
-          bounds.bottom - padding
+          bounds.left + backgroundPadding,
+          bounds.top + backgroundPadding,
+          bounds.right - backgroundPadding,
+          bounds.bottom - backgroundPadding
         )
       } else {
         currentDrawable.bounds = bounds
