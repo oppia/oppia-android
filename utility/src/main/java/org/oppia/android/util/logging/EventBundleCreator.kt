@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.util.DisplayMetrics
 import org.oppia.android.app.model.AppLanguageSelection
 import org.oppia.android.app.model.AudioTranslationLanguageSelection
 import org.oppia.android.app.model.EventLog
@@ -166,7 +167,12 @@ class EventBundleCreator @Inject constructor(
   private val appVersionName by lazy { context.getVersionName() }
   private val eventCount by lazy { AtomicInteger() }
   private val screenDensity by lazy {
-    Configuration().densityDpi
+    // Stable density is unaffected by display zoom and is only available on API 24 and above.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+      DisplayMetrics.DENSITY_DEVICE_STABLE
+    } else {
+      Configuration.DENSITY_DPI_UNDEFINED
+    }
   }
 
   /**
