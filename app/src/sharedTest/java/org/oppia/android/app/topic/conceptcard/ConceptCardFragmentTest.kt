@@ -98,6 +98,8 @@ import org.oppia.android.domain.oppialogger.logscheduler.MetricLogSchedulerModul
 import org.oppia.android.domain.oppialogger.loguploader.LogReportWorkerModule
 import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModule
 import org.oppia.android.domain.question.QuestionModule
+import org.oppia.android.domain.topic.FRACTIONS_SKILL_ID_0
+import org.oppia.android.domain.topic.FRACTIONS_SKILL_ID_1
 import org.oppia.android.domain.topic.TEST_SKILL_ID_0
 import org.oppia.android.domain.topic.TEST_SKILL_ID_1
 import org.oppia.android.domain.translation.TranslationController
@@ -462,6 +464,163 @@ class ConceptCardFragmentTest {
     }
   }
 
+  // TODO(#3858): Enable for Espresso.
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  fun testConceptCardFragment_fractionsSkill1_englishToArabic_workedExampleIsInArabic() {
+    updateContentLanguage(profileId, OppiaLanguage.ENGLISH)
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+      assertFractionsSkill1WorkedExampleDisplayed()
+
+      // Switch to Arabic after opening the card. It should trigger an update to the
+      // explanation and accessibility description with the translated worked example shown.
+      updateContentLanguage(profileId, OppiaLanguage.ARABIC)
+      testCoroutineDispatchers.runCurrent()
+
+      assertFractionsSkill1ArabicWorkedExampleDisplayed()
+    }
+  }
+
+  // TODO(#3858): Enable for Espresso.
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  fun testConceptCardFragment_fractionsSkill1_arabicContentLang_workedExampleIsInArabic() {
+    updateContentLanguage(profileId, OppiaLanguage.ARABIC)
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+
+      assertFractionsSkill1ArabicWorkedExampleDisplayed()
+    }
+  }
+
+  // Runs on Robolectric because Espresso shares a single TestApplication process whose singleton
+  // PlatformParameterProcessState cannot reload overridden flags mid-suite.
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  fun testConceptCardFragment_workedExamplesDisabled_workedExampleIsNotDisplayed() {
+    resetAndForcePlatformParameterFlags(
+      loadProtosFromAssets = true,
+      enableWorkedExamples = false
+    )
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+
+      onView(withId(R.id.concept_card_explanation_text))
+        .inRoot(isDialog())
+        .check(
+          matches(withText(containsString("The numerator is the number at the \"top\"")))
+        )
+      assertWorkedExampleHidden(
+        question = "In the fraction 3/5, what are the numerator and denominator?",
+        answer =
+          "The numerator is 3 (the top number), and the denominator is 5 (the bottom number)."
+      )
+    }
+  }
+
+  // Runs on Robolectric because Espresso shares a single TestApplication process whose singleton
+  // PlatformParameterProcessState cannot reload overridden flags mid-suite.
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  fun testConceptCardFragment_jsonAssets_fractionsSkill1_workedExampleIsDisplayed() {
+    resetAndForcePlatformParameterFlags(
+      loadProtosFromAssets = false,
+      enableWorkedExamples = true
+    )
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+
+      assertFractionsSkill1WorkedExampleDisplayed()
+    }
+  }
+
+  // Runs on Robolectric because Espresso shares a single TestApplication process whose singleton
+  // PlatformParameterProcessState cannot reload overridden flags mid-suite.
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  fun testConceptCardFragment_jsonAssets_fractionsSkill0_workedExamplesAreDisplayed() {
+    resetAndForcePlatformParameterFlags(
+      loadProtosFromAssets = false,
+      enableWorkedExamples = true
+    )
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_0)
+
+      assertFractionsSkill0WorkedExamplesDisplayed()
+    }
+  }
+
+  // Runs on Robolectric because Espresso shares a single TestApplication process whose singleton
+  // PlatformParameterProcessState cannot reload overridden flags mid-suite.
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  fun testConceptCardFragment_jsonAssets_fractionsSkill1_arabicWorkedExampleIsInArabic() {
+    resetAndForcePlatformParameterFlags(
+      loadProtosFromAssets = false,
+      enableWorkedExamples = true
+    )
+    updateContentLanguage(profileId, OppiaLanguage.ARABIC)
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+
+      assertFractionsSkill1ArabicWorkedExampleDisplayed()
+    }
+  }
+
+  @Test
+  fun testConceptCardFragment_fractionsSkill1_workedExampleIsDisplayed() {
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+
+      assertFractionsSkill1WorkedExampleDisplayed()
+    }
+  }
+
+  @Test
+  fun testConceptCardFragment_fractionsSkill1_clickLearnMore_opensSkill0WorkedExamples() {
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+
+      onView(withId(R.id.concept_card_explanation_text))
+        .inRoot(isDialog())
+        .perform(openClickableSpan("Learn more."))
+      testCoroutineDispatchers.runCurrent()
+
+      assertFractionsSkill0WorkedExamplesDisplayed()
+    }
+  }
+
+  // TODO(#3858): Enable for Espresso.
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  fun testConceptCardFragment_fractionsSkill1_arabicClickLearnMore_opensSkill0InEnglish() {
+    updateContentLanguage(profileId, OppiaLanguage.ARABIC)
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_1)
+      assertFractionsSkill1ArabicWorkedExampleDisplayed()
+
+      onView(withId(R.id.concept_card_explanation_text))
+        .inRoot(isDialog())
+        .perform(openClickableSpan("اعرف المزيد."))
+      testCoroutineDispatchers.runCurrent()
+
+      assertFractionsSkill0WorkedExamplesDisplayed()
+    }
+  }
+
+  @Test
+  fun testConceptCardFragment_fractionsSkill0_configChange_workedExamplesAreDisplayed() {
+    launchTestActivity().use { scenario ->
+      openConceptCard(scenario, FRACTIONS_SKILL_ID_0)
+
+      onView(isRoot()).perform(orientationLandscape())
+      testCoroutineDispatchers.runCurrent()
+
+      assertFractionsSkill0WorkedExamplesDisplayed()
+    }
+  }
+
   @Test
   fun testConceptCardFragment_launchSeveralConceptCardsWithSameSkill_onlyTheFirstShows() {
     launchTestActivity().use { scenario ->
@@ -619,6 +778,120 @@ class ConceptCardFragmentTest {
 
   private fun AppCompatActivity.retrieveConceptCardDialogFragment(): ConceptCardFragment =
     supportFragmentManager.fragments.filterIsInstance<ConceptCardFragment>().single()
+
+  private fun resetAndForcePlatformParameterFlags(
+    loadProtosFromAssets: Boolean,
+    enableWorkedExamples: Boolean
+  ) {
+    // Re-apply all flags forced in setUp() because reset() clears every override.
+    TestPlatformParameterModule.reset()
+    TestPlatformParameterModule.forceLoadLessonProtosFromAssets(loadProtosFromAssets)
+    TestPlatformParameterModule.forceEnableWorkedExamples(enableWorkedExamples)
+    TestPlatformParameterModule.forceEnableEdgeToEdge(true)
+  }
+
+  private fun openConceptCard(
+    scenario: ActivityScenario<ConceptCardFragmentTestActivity>,
+    skillId: String
+  ) {
+    scenario.onActivity { activity ->
+      ConceptCardFragment.bringToFrontOrCreateIfNew(
+        skillId,
+        profileId,
+        activity.supportFragmentManager
+      )
+    }
+    testCoroutineDispatchers.runCurrent()
+  }
+
+  private fun assertFractionsSkill1WorkedExampleDisplayed() {
+    onView(withId(R.id.concept_card_heading_text))
+      .inRoot(isDialog())
+      .check(matches(withText("Identify the numerator and denominator of a fraction.")))
+    assertWorkedExampleDisplayed(
+      question = "In the fraction 3/5, what are the numerator and denominator?",
+      answer =
+        "The numerator is 3 (the top number), and the denominator is 5 (the bottom number)."
+    )
+  }
+
+  private fun assertFractionsSkill1ArabicWorkedExampleDisplayed() {
+    assertWorkedExampleDisplayed(
+      question = "في الكسر 3/5، ما هما البسط والمقام؟",
+      answer = "البسط هو 3 (العدد العلوي)، والمقام هو 5 (العدد السفلي).",
+      includeLabels = false
+    )
+  }
+
+  private fun assertFractionsSkill0WorkedExamplesDisplayed() {
+    onView(withId(R.id.concept_card_heading_text))
+      .inRoot(isDialog())
+      .check(
+        matches(withText("Given a picture divided into unequal parts, write the fraction."))
+      )
+    assertWorkedExampleDisplayed(
+      question =
+        "A square has 1 large half and 2 equal quarters; 1 quarter is shaded. " +
+          "What fraction is that?",
+      answer =
+        "Split the half into 2 equal quarters. Now 1 of 4 equal parts is shaded, " +
+          "so the fraction is 1/4."
+    )
+    assertWorkedExampleDisplayed(
+      question =
+        "A circle has 1 large half and 3 equal sixths, with 2 sixths shaded. " +
+          "What fraction is shaded?",
+      answer =
+        "Divide the large half into 3 equal sixths so all parts match. Now 2 of 6 " +
+          "equal parts are shaded, so the fraction is 2/6."
+    )
+    onView(withId(R.id.concept_card_explanation_text))
+      .inRoot(isDialog())
+      .check(
+        matches(
+          withText(
+            containsString(
+              "so the fraction is 1/4.\n\nQuestion:\n" +
+                "A circle has 1 large half and 3 equal sixths"
+            )
+          )
+        )
+      )
+  }
+
+  private fun assertWorkedExampleDisplayed(
+    question: String,
+    answer: String,
+    includeLabels: Boolean = true
+  ) {
+    val expectedQuestionText = if (includeLabels) "Question:\n$question" else question
+    val expectedAnswerText = if (includeLabels) "Answer:\n$answer" else answer
+    val expectedQuestionDesc = if (includeLabels) "Question: $question" else question
+    val expectedAnswerDesc = if (includeLabels) "Answer: $answer" else answer
+    onView(withId(R.id.concept_card_explanation_text))
+      .inRoot(isDialog())
+      .check(matches(withText(containsString(expectedQuestionText))))
+    onView(withId(R.id.concept_card_explanation_text))
+      .inRoot(isDialog())
+      .check(matches(withText(containsString(expectedAnswerText))))
+    onView(withId(R.id.concept_card_explanation_text))
+      .inRoot(isDialog())
+      .check(matches(withContentDescription(containsString(expectedQuestionDesc))))
+    onView(withId(R.id.concept_card_explanation_text))
+      .inRoot(isDialog())
+      .check(matches(withContentDescription(containsString(expectedAnswerDesc))))
+  }
+
+  private fun assertWorkedExampleHidden(question: String, answer: String) {
+    listOf("Question:", "Answer:", question, answer).forEach { text ->
+      onView(withId(R.id.concept_card_explanation_text))
+        .inRoot(isDialog())
+        .check(matches(not(withText(containsString(text)))))
+      onView(withId(R.id.concept_card_explanation_text))
+        .inRoot(isDialog())
+        .check(matches(not(withContentDescription(containsString(text)))))
+    }
+  }
 
   private fun launchTestActivity(): ActivityScenario<ConceptCardFragmentTestActivity> {
     val scenario = ActivityScenario.launch<ConceptCardFragmentTestActivity>(
