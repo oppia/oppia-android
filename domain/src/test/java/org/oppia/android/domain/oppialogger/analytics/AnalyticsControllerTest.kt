@@ -1191,8 +1191,6 @@ class AnalyticsControllerTest {
     ensureAppLanguageIsUpdatedTo(profileId, ENGLISH)
     fakeAnalyticsEventLogger.clearAllEvents()
 
-    // First call suspends on TranslationController while second skips it. Both must still be
-    // logged in FIFO submission order.
     analyticsController.logImportantEvent(
       oppiaLogger.createOpenHomeContext(),
       profileId = profileId,
