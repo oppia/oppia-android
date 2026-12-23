@@ -663,6 +663,26 @@ class AppLanguageResourceHandlerTest {
   }
 
   @Test
+  fun testComputeLocalizedDisplayName_languageCode_macaronicAndCombined_returnsExpectedNames() {
+    updateAppLanguageTo(OppiaLanguage.ENGLISH)
+    runWithLaunchedActivity {
+      onActivity { activity ->
+        val handler = activity.appLanguageResourceHandler
+
+        assertThat(handler.computeLocalizedDisplayName("hi-en")).isEqualTo("हिन्दी")
+        assertThat(handler.computeLocalizedDisplayName("HI-EN")).isEqualTo("हिन्दी")
+        assertThat(handler.computeLocalizedDisplayName("pcm-ng")).isEqualTo("Naijá")
+        assertThat(handler.computeLocalizedDisplayName("PCM-NG")).isEqualTo("Naijá")
+        assertThat(handler.computeLocalizedDisplayName("en")).isEqualTo("English")
+        assertThat(handler.computeLocalizedDisplayName("pt-br")).isEqualTo("Português")
+        assertThat(handler.computeLocalizedDisplayName("hi-")).isEqualTo("hi-")
+        assertThat(handler.computeLocalizedDisplayName("invalidtag")).isEqualTo("invalidtag")
+        assertThat(handler.computeLocalizedDisplayName("")).isEqualTo("")
+      }
+    }
+  }
+
+  @Test
   fun testComputeDateTimeString_forFixedTime_returnsMinHourMonthDayYearParts() {
     updateAppLanguageTo(OppiaLanguage.ENGLISH)
     runWithLaunchedActivity {
