@@ -55,6 +55,7 @@ import org.oppia.android.app.devoptions.DeveloperOptionsModule
 import org.oppia.android.app.devoptions.DeveloperOptionsStarterModule
 import org.oppia.android.app.model.AdminIntroActivityParams
 import org.oppia.android.app.model.CreateProfileActivityParams
+import org.oppia.android.app.model.CreateProfileFragmentArguments
 import org.oppia.android.app.model.IntroActivityParams
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.model.ProfileType
@@ -110,6 +111,7 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
 import org.oppia.android.util.extensions.putProtoExtra
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.LocaleProdModule
@@ -121,6 +123,7 @@ import org.oppia.android.util.parser.html.HtmlParserEntityTypeModule
 import org.oppia.android.util.parser.image.ImageParsingModule
 import org.oppia.android.util.parser.image.TestGlideImageLoader
 import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.decorateWithUserProfileId
+import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.extractCurrentUserProfileId
 import org.oppia.android.util.profile.PROFILE_ID_INTENT_DECORATOR
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
@@ -716,6 +719,29 @@ class CreateProfileFragmentTest {
 
       onView(withId(R.id.create_profile_nickname_error))
         .check(matches(withEffectiveVisibility(Visibility.GONE)))
+    }
+  }
+
+  @Test
+  fun testFragment_argumentsAreCorrect() {
+    val expectedProfileId = LegacyProfileId.newBuilder().setInternalId(0).build()
+
+    launchNewLearnerProfileActivity(profileType = ProfileType.SUPERVISOR).use { scenario ->
+      scenario.onActivity { activity ->
+        val createProfileFragment = activity.supportFragmentManager
+          .findFragmentById(R.id.profile_fragment_placeholder) as CreateProfileFragment
+
+        val args = checkNotNull(createProfileFragment.arguments) {
+          "Expected arguments to be passed to CreateProfileFragment"
+        }
+        val receivedArgs = args.getProto(
+          CREATE_PROFILE_FRAGMENT_ARGS,
+          CreateProfileFragmentArguments.getDefaultInstance()
+        )
+
+        assertThat(args.extractCurrentUserProfileId()).isEqualTo(expectedProfileId)
+        assertThat(receivedArgs.profileType).isEqualTo(ProfileType.SUPERVISOR)
+      }
     }
   }
 
