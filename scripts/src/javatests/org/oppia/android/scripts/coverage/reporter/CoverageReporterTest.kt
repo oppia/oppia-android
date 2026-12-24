@@ -84,6 +84,63 @@ class CoverageReporterTest {
   }
 
   @Test
+  fun testGenerateMarkDownReport_withPartialCoverage_displaysPartialCountInLinesHit() {
+    val filename = "SampleFile.kt"
+    val validCoverageReport = CoverageReport.newBuilder()
+      .setDetails(
+        CoverageDetails.newBuilder()
+          .setFilePath(filename)
+          .setLinesFound(10)
+          .setLinesHit(10)
+          .addCoveredLine(
+            CoveredLine.newBuilder()
+              .setLineNumber(1)
+              .setCoverage(Coverage.PARTIAL)
+              .build()
+          )
+          .addCoveredLine(
+            CoveredLine.newBuilder()
+              .setLineNumber(2)
+              .setCoverage(Coverage.PARTIAL)
+              .build()
+          )
+          .build()
+      ).build()
+
+    val coverageReportContainer = CoverageReportContainer.newBuilder()
+      .addCoverageReport(validCoverageReport)
+      .build()
+
+    CoverageReporter(
+      tempFolder.root.absolutePath,
+      coverageReportContainer,
+      ReportFormat.MARKDOWN
+    ).generateRichTextReport()
+
+    val expectedMarkdown = buildString {
+      append("## Coverage Report\n\n")
+      append("### Results\n")
+      append("Number of files assessed: 1\n")
+      append("Overall Coverage: **100.00%**\n")
+      append("Coverage Analysis: **PASS** :white_check_mark:\n")
+      append("##\n")
+      append("### Passing coverage\n\n")
+      append("<details>\n")
+      append("<summary>Files with passing code coverage</summary><br>\n\n")
+      append("| File | Coverage | Lines Hit | Status | Min Required |\n")
+      append("|------|:--------:|----------:|:------:|:------------:|\n")
+      append(
+        "| ${getFilenameAsDetailsSummary(filename)} " +
+          "| 100.00% | 10 / 10 (2 partial) | :white_check_mark: | $MIN_THRESHOLD% |\n\n"
+      )
+      append("</details>")
+      append(oppiaCoverageWikiPageLinkNote)
+    }
+
+    assertThat(readFinalMdReport()).isEqualTo(expectedMarkdown)
+  }
+
+  @Test
   fun testGenerateMarkDownReport_withFailCoverageReportDetails_generatesMarkdownTable() {
     val filename = "SampleFile.kt"
     val validCoverageReport = CoverageReport.newBuilder()

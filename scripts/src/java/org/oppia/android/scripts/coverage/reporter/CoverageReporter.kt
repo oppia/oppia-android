@@ -657,6 +657,14 @@ class CoverageReporter(
         val filePath = details.filePath
         val totalLinesFound = details.linesFound
         val totalLinesHit = details.linesHit
+        val partialLinesCount = details.coveredLineList.count {
+          it.coverage == Coverage.PARTIAL
+        }
+        val linesHitDisplay = if (partialLinesCount > 0) {
+          "$totalLinesHit / $totalLinesFound ($partialLinesCount partial)"
+        } else {
+          "$totalLinesHit / $totalLinesFound"
+        }
         val exemptionPercentage = testFileExemptionList[filePath]
           ?.overrideMinCoveragePercentRequired
           ?.let { "$it% _*_" }
@@ -667,7 +675,7 @@ class CoverageReporter(
         val formattedCoveragePercentage = "%.2f".format(coveragePercentage)
 
         "| ${getFilenameAsDetailsSummary(filePath)} | $formattedCoveragePercentage% | " +
-          "$totalLinesHit / $totalLinesFound | $statusSymbol | $exemptionPercentage |"
+          "$linesHitDisplay | $statusSymbol | $exemptionPercentage |"
       }
       .joinToString(separator = "\n")
   }
