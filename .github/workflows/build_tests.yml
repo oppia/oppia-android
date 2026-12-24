@@ -26,17 +26,30 @@ jobs:
         flavor: [dev, alpha, beta, ga]
     env:
       CACHE_DIRECTORY: ~/.bazel_cache
+      # To save CI time, the production (R8-minified) flavors are only built in the merge queue and
+      # on develop, not for every PR update. The job itself still runs for PRs so that each required
+      # check is reported with the same name for both PRs and merge groups. PRs into other branches
+      # (such as release branches) do not go through the merge queue, so they build all flavors.
+      NEEDS_BUILD: ${{ github.event_name != 'pull_request' || github.base_ref != 'develop' || matrix.flavor == 'dev' }}
     steps:
+      - name: Skip production flavor build
+        if: ${{ env.NEEDS_BUILD != 'true' }}
+        run: |
+          echo "Skipping the ${{ matrix.flavor }} flavor build (it is built in the merge queue)."
+
       - uses: actions/checkout@v6
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         with:
           fetch-depth: 0
 
       - name: Set up Bazel
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         uses: bazel-contrib/setup-bazel@0.19.0
         with:
           bazelisk-cache: true
 
       - name: Set up build environment
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         uses: ./.github/actions/set-up-android-bazel-build-environment
 
       # For reference on this & the later cache actions, see:
@@ -46,6 +59,7 @@ jobs:
       # benefit from incremental build performance (assuming that actions/cache aggressively removes
       # older caches due to the 5GB cache limit size & Bazel's large cache size).
       - uses: actions/cache@v5
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         id: cache
         with:
           path: ${{ env.CACHE_DIRECTORY }}
@@ -61,6 +75,7 @@ jobs:
       # few slower CI actions around the time cache is detected to be too large, but it should
       # incrementally improve thereafter.
       - name: Ensure cache size
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         env:
           BAZEL_CACHE_DIR: ${{ env.CACHE_DIRECTORY }}
         run: |
@@ -79,6 +94,7 @@ jobs:
           fi
 
       - name: Configure Bazel to use a local cache
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         env:
           BAZEL_CACHE_DIR: ${{ env.CACHE_DIRECTORY }}
         run: |
@@ -88,9 +104,11 @@ jobs:
         shell: bash
 
       - name: Check Bazel environment
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         run: bazel info
 
       - name: Build Oppia ${{ matrix.flavor }} AAB
+        if: ${{ env.NEEDS_BUILD == 'true' }}
         run: |
           if [[ "${{ matrix.flavor }}" == "dev" ]]; then
             # Build oppia_dev_binary_deploy.jar first, then shutdown Bazel to release compiler
