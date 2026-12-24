@@ -447,6 +447,7 @@ class AnalyticsController @Inject constructor(
   }
 
   private sealed class Command {
+    /** [Command] to create and either upload or cache a single analytics [EventLog]. */
     data class LogEvent(
       val eventContext: EventLog.Context,
       val profileId: LegacyProfileId?,
@@ -454,6 +455,7 @@ class AnalyticsController @Inject constructor(
       val timestamp: Long
     ) : Command()
 
+    /** [Command] to upload all cached analytics events and report progress/completion. */
     data class UploadEvents(
       val onProgress: suspend (Pair<Int, Int>) -> Unit,
       val completion: CompletableDeferred<Unit>
