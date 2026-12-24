@@ -3,14 +3,24 @@
 # Download buildifier
 BUILDIFIER="3.4.0"
 echo Using Buildifier version $BUILDIFIER
-if [[ "$OSTYPE" == "darwin"* ]]; 
+if [[ "$OSTYPE" == "darwin"* ]];
 then
-    curl -sSLO https://github.com/bazelbuild/buildtools/releases/download/$BUILDIFIER/buildifier.mac > buildifier.mac
-    chmod a+x buildifier.mac
-    mv buildifier.mac buildifier
+    buildifier_file="buildifier.mac"
 else
-    curl -sSLO https://github.com/bazelbuild/buildtools/releases/download/$BUILDIFIER/buildifier > buildifier
-    chmod a+x buildifier
+    buildifier_file="buildifier"
 fi
+
+temp_file="$buildifier_file.tmp"
+if ! curl -fsSL -o "$temp_file" https://github.com/bazelbuild/buildtools/releases/download/$BUILDIFIER/$buildifier_file; then
+    echo "Failed to download buildifier."
+    rm -f "$temp_file"
+    if [ -s buildifier ]; then
+        echo "Using the existing buildifier binary."
+    fi
+    exit 1
+fi
+
+chmod a+x "$temp_file"
+mv "$temp_file" buildifier
 
 echo Buildifier file downloaded
