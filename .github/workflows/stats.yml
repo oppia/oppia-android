@@ -23,10 +23,11 @@ jobs:
 
       - name: Compute PR matrix
         id: compute-pull-request-matrix
+        # Pass --limit 256 (GitHub Actions' matrix job cap) because gh pr list defaults to 30 PRs.
         # Remove spaces to ensure the matrix output is on one line. Reference:
         # https://stackoverflow.com/a/3232433.
         run: |
-          CURRENT_OPEN_PR_INFO="$(gh pr list --json number,baseRefName,headRefName,headRepository,headRepositoryOwner | tr -d '[:space:]')"
+          CURRENT_OPEN_PR_INFO="$(gh pr list --limit 256 --json number,baseRefName,headRefName,headRepository,headRepositoryOwner | tr -d '[:space:]')"
           echo "matrix={\"prInfo\": $CURRENT_OPEN_PR_INFO}" >> "$GITHUB_OUTPUT"
 
   build_stats:
@@ -108,11 +109,27 @@ jobs:
         run: |
           echo "PR $PR_NUMBER is merging into $PR_BASE_REF_NAME from https://github.com/$PR_HEAD branch $PR_HEAD_REF_NAME."
 
+      # This checks out the actual true develop branch separately to ensure that the stats check is
+      # run from the latest develop rather than the base branch (which might be different for
+      # chained PRs). Note that this needs to happen before Bazel is set up so that setup-bazel can
+      # compute its Bazelisk cache key from develop's .bazelversion file. The develop, base, and
+      # head branches are each checked out into separate subdirectories (rather than into
+      # $GITHUB_WORKSPACE directly) so that none of them are nested within another's Bazel
+      # workspace.
+      - name: Check out develop repository
+        if: ${{ steps.track_commits.outputs.new_commits == 'true' }}
+        uses: actions/checkout@v6
+        with:
+          path: develop
+
       - name: Set up Bazel
         if: ${{ steps.track_commits.outputs.new_commits == 'true' }}
         uses: bazel-contrib/setup-bazel@0.19.0
         with:
           bazelisk-cache: true
+          # There's no Bazel workspace in $GITHUB_WORKSPACE for this job, so the develop checkout is
+          # used as the module root (which is where setup-bazel looks for .bazelversion).
+          module-root: develop
 
       # For reference on this & the later cache actions, see:
       # https://github.com/actions/cache/issues/239#issuecomment-606950711 &
@@ -164,15 +181,6 @@ jobs:
           echo "build --disk_cache=$EXPANDED_BAZEL_CACHE_PATH" >> $HOME/.bazelrc
         shell: bash
 
-      # This checks out the actual true develop branch separately to ensure that the stats check is
-      # run from the latest develop rather than the base branch (which might be different for
-      # chained PRs).
-      - name: Check out develop repository
-        if: ${{ steps.track_commits.outputs.new_commits == 'true' }}
-        uses: actions/checkout@v6
-        with:
-          path: develop
-
       - name: Set up build environment
         if: ${{ steps.track_commits.outputs.new_commits == 'true' }}
         uses: ./develop/.github/actions/set-up-android-bazel-build-environment
@@ -212,11 +220,11 @@ jobs:
         run: |
           cd head
           git log -n 1
+          # Build the binary_deploy.jar targets first, then shutdown Bazel to release compiler
+          # worker and server JVM memory before running dexing, Proguard, and AAB packaging.
+          bazel build -- //:oppia_dev_binary_deploy.jar //:oppia_alpha_binary_deploy.jar //:oppia_beta_binary_deploy.jar //:oppia_ga_binary_deploy.jar
+          bazel shutdown
           bazel build -- //:oppia_dev
-          # Build the oppia_flavor_binary_deploy.jar first (pre-Proguard-map), then shutdown Bazel to release
-          # JVM memory accumulated during the heavy Proguard step. This avoids OOM crashes
-          # when building the final AAB that packages the Proguard map.
-          bazel build -- //:oppia_alpha_binary_deploy.jar //:oppia_beta_binary_deploy.jar //:oppia_ga_binary_deploy.jar
           bazel shutdown
           bazel build -- //:oppia_alpha //:oppia_beta //:oppia_ga
           cp bazel-bin/oppia_dev.aab ../develop/oppia_dev_with_changes.aab
@@ -230,11 +238,11 @@ jobs:
         run: |
           cd base
           git log -n 1
+          # Build the binary_deploy.jar targets first, then shutdown Bazel to release compiler
+          # worker and server JVM memory before running dexing, Proguard, and AAB packaging.
+          bazel build -- //:oppia_dev_binary_deploy.jar //:oppia_alpha_binary_deploy.jar //:oppia_beta_binary_deploy.jar //:oppia_ga_binary_deploy.jar
+          bazel shutdown
           bazel build -- //:oppia_dev
-          # Build the oppia_flavor_binary_deploy.jar first (pre-Proguard-map), then shutdown Bazel to release
-          # JVM memory accumulated during the heavy Proguard step. This avoids OOM crashes
-          # when building the final AAB that packages the Proguard map.
-          bazel build -- //:oppia_alpha_binary_deploy.jar //:oppia_beta_binary_deploy.jar //:oppia_ga_binary_deploy.jar
           bazel shutdown
           bazel build -- //:oppia_alpha //:oppia_beta //:oppia_ga
           cp bazel-bin/oppia_dev.aab ../develop/oppia_dev_without_changes.aab

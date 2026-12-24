@@ -21,9 +21,9 @@ https://github.com/oppia/oppia-android/wiki/Updating-Maven-Dependencies
 # This list should contain only production (non-test) dependencies.
 MAVEN_PRODUCTION_DEPENDENCY_VERSIONS = {
     "androidx.activity:activity-compose": "1.4.0",
-    "androidx.annotation:annotation": "1.1.0",
+    "androidx.annotation:annotation-jvm": "1.8.1",
     "androidx.appcompat:appcompat": "1.3.1",
-    "androidx.compose.compiler:compiler": "1.1.1",
+    "androidx.compose.compiler:compiler": "1.5.0",
     "androidx.compose.foundation:foundation": "1.1.1",
     "androidx.compose.foundation:foundation-layout": "1.1.1",
     "androidx.compose.material:material": "1.1.1",
@@ -31,17 +31,19 @@ MAVEN_PRODUCTION_DEPENDENCY_VERSIONS = {
     "androidx.compose.runtime:runtime-livedata": "1.1.1",
     "androidx.compose.ui:ui": "1.1.1",
     "androidx.constraintlayout:constraintlayout": "1.1.3",
-    "androidx.core:core": "1.0.1",
-    "androidx.core:core-ktx": "1.0.1",
+    "androidx.core:core": "1.16.0",
+    "androidx.core:core-ktx": "1.16.0",
     "androidx.databinding:databinding-adapters": "3.4.2",
     "androidx.databinding:databinding-common": "3.4.2",
     "androidx.databinding:databinding-compiler": "3.4.2",
     "androidx.databinding:databinding-runtime": "3.4.2",
     "androidx.drawerlayout:drawerlayout": "1.1.0",
     "androidx.fragment:fragment": "1.1.0",
+    "androidx.lifecycle:lifecycle-common-java8": "2.6.2",
     "androidx.lifecycle:lifecycle-extensions": "2.2.0",
     "androidx.lifecycle:lifecycle-livedata-core": "2.2.0",
     "androidx.lifecycle:lifecycle-livedata-ktx": "2.2.0",
+    "androidx.lifecycle:lifecycle-runtime-ktx": "2.6.2",
     "androidx.lifecycle:lifecycle-viewmodel-ktx": "2.2.0",
     "androidx.navigation:navigation-fragment": "2.0.0",
     "androidx.navigation:navigation-fragment-ktx": "2.0.0",
@@ -55,6 +57,7 @@ MAVEN_PRODUCTION_DEPENDENCY_VERSIONS = {
     "androidx.work:work-runtime": "2.7.1",
     "androidx.work:work-runtime-ktx": "2.7.1",
     "com.android.tools.build:aapt2-proto": "8.3.2-10880808",
+    "com.android.tools:r8": "8.12.30",
     "com.crashlytics.sdk.android:crashlytics": "2.9.8",
     "com.github.bumptech.glide:compiler": "4.11.0",
     "com.github.bumptech.glide:glide": "4.11.0",
@@ -74,31 +77,31 @@ MAVEN_PRODUCTION_DEPENDENCY_VERSIONS = {
     "com.google.guava:failureaccess": "1.0.1",
     "com.google.j2objc:j2objc-annotations": "1.3",
     "com.google.protobuf:protobuf-javalite": "4.28.3",
-    "com.squareup.moshi:moshi-kotlin": "1.13.0",
-    "com.squareup.moshi:moshi-kotlin-codegen": "1.13.0",
+    "com.squareup.moshi:moshi-kotlin": "1.15.0",
+    "com.squareup.moshi:moshi-kotlin-codegen": "1.15.0",
     "com.squareup.okhttp3:okhttp": "4.7.2",
     "com.squareup.retrofit2:converter-moshi": "2.5.0",
     "com.squareup.retrofit2:retrofit": "2.9.0",
     "io.fabric.sdk.android:fabric": "1.4.7",
-    "javax.annotation:javax.annotation-api:jar": "1.3.2",
+    "javax.annotation:javax.annotation-api": "1.3.2",
     "javax.inject:javax.inject": "1",
     "net.jsign:jsign-core": "7.1",
     "nl.dionsegijn:konfetti": "1.2.5",
     "org.checkerframework:checker-compat-qual": "2.5.5",
     "org.checkerframework:checker-qual": "3.21.3",
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:jar": "1.6.10",
+    "org.jetbrains.kotlin:kotlin-stdlib-jdk8": "1.9.0",
     "org.jetbrains.kotlinx:kotlinx-coroutines-android": "1.6.4",
     "org.jetbrains.kotlinx:kotlinx-coroutines-core": "1.6.4",
     "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm": "1.6.4",
     "org.jetbrains.kotlinx:kotlinx-coroutines-guava": "1.6.4",
-    "org.jetbrains:annotations:jar": "13.0",
+    "org.jetbrains:annotations": "13.0",
 }
 
 # Note to developers: Please keep this dict sorted by key to make it easier to find dependencies.
 # This list should only contain test-only dependencies. These are dependencies that are guaranteed
 # cannot be included in production builds of the app.
 MAVEN_TEST_DEPENDENCY_VERSIONS = {
-    "androidx.arch.core:core-testing": "2.1.0",
+    "androidx.arch.core:core-testing": "2.2.0",
     "androidx.compose.ui:ui-test-junit4": "1.1.1",
     "androidx.test.espresso:espresso-accessibility": "3.1.0",
     "androidx.test.espresso:espresso-contrib": "3.1.0",
@@ -124,8 +127,8 @@ MAVEN_TEST_DEPENDENCY_VERSIONS = {
     "jakarta.json:jakarta.json-api": "2.1.2",
     "junit:junit": "4.12",
     "org.eclipse.parsson:parsson": "1.1.2",
-    "org.jetbrains.kotlin:kotlin-compiler-embeddable": "1.5.0",
-    "org.jetbrains.kotlin:kotlin-reflect": "1.3.41",
+    "org.jetbrains.kotlin:kotlin-compiler-embeddable": "1.9.0",
+    "org.jetbrains.kotlin:kotlin-reflect": "1.9.0",
     "org.jetbrains.kotlin:kotlin-test-junit": "1.3.72",
     "org.jetbrains.kotlinx:kotlinx-coroutines-test": "1.6.4",
     "org.mockito.kotlin:mockito-kotlin": "3.2.0",
@@ -141,9 +144,19 @@ HTTP_DEPENDENCY_VERSIONS = {
         "sha": "1e8430002c76f36ce2ddbac8aadfaf2a252a5ffbd534dab64bb255cda63db7ba",
         "version": "1.8.0",
     },
+    # TODO(#6233): Remove this once it's no longer needed with the migration to rules_android 0.7.1.
+    # Overrides Bazel 6.5.0's default R8 8.0.40 desugarer/dexer, which crashes on androidx.core 1.16.0+.
+    "android_gmaven_r8": {
+        "sha": "f353c4bfbba881dcea7859eb8551b98b48aeef353cbbf572fcc4d7f1677cbe98",
+        "version": MAVEN_PRODUCTION_DEPENDENCY_VERSIONS["com.android.tools:r8"],
+    },
+    "bazel_features": {
+        "sha": "4fd9922d464686820ffd8fcefa28ccffa147f7cdc6b6ac0d8b07fde565c65d66",
+        "version": "1.25.0",
+    },
     "dagger": {
-        "sha": "5c2b22e88e52110178afebda100755f31f5dd505c317be0bfb4f7ad88a88db86",
-        "version": "2.41",
+        "sha": "fc0fb0fe1ad4f812e39e11984381bc4a95165530a7d51ef5a20e3b9f01abd11a",
+        "version": "2.46",
     },
     "guava_android": {
         "sha": "9425a423a4cb9d9db0356300722d9bd8e634cf539f29d97bb84f457cccd16eb8",
@@ -164,21 +177,29 @@ HTTP_DEPENDENCY_VERSIONS = {
         "sha": "50ad3e99f9793e19d96218ec9f5d46c039ce28e9e2e0e55be2916b5bfd0554b0",
         "version": "4.7",
     },
+    "rules_android": {
+        "sha": "cd06d15dd8bb59926e4d65f9003bfc20f9da4b2519985c27e190cddc8b7a7806",
+        "version": "0.1.1",
+    },
     "rules_java": {
-        "sha": "c73336802d0b4882e40770666ad055212df4ea62cfa6edf9cb0f9d29828a0934",
-        "version": "5.3.5",
+        "sha": "4018e97c93f97680f1650ffd2a7530245b864ac543fd24fae8c02ba447cb2864",
+        "version": "7.3.1",
     },
     "rules_jvm": {
-        "sha": "c4cd0fd413b43785494b986fdfeec5bb47eddca196af5a2a98061faab83ed7b2",
-        "version": "5.1",
+        "sha": "3c41eae4226a7dfdce7b213bc541557b8475c92da71e2233ec7c306630243a65",
+        "version": "6.9",
     },
     "rules_kotlin": {
-        "sha": "fd92a98bd8a8f0e1cdcb490b93f5acef1f1727ed992571232d33de42395ca9b3",
-        "version": "v1.7.1",
+        "sha": "48e69a22c7098a2bb36bcab3bec3355a0ea1190a285c64216cf4eba3c08bba89",
+        "version": "1.9.2",
+    },
+    "rules_license": {
+        "sha": "26d4021f6898e23b82ef953078389dd49ac2b5618ac564ade4ef87cced147b38",
+        "version": "1.0.0",
     },
     "rules_proto": {
-        "sha": "e0cab008a9cdc2400a1d6572167bf9c5afc72e19ee2b862d18581051efab42c9",
-        "version": "c0b62f2f46c85c16cb3b5e9e921f0d00e3101934",
+        "sha": "14a225870ab4e91869652cfd69ef2028277fc1dc4910d65d353b62d6e0ae21f4",
+        "version": "7.1.0",
     },
     "zlib": {
         "sha": "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23",
@@ -187,9 +208,8 @@ HTTP_DEPENDENCY_VERSIONS = {
 }
 
 MAVEN_REPOSITORIES = [
-    "https://maven.fabric.io/public",
-    "https://maven.google.com",
     "https://repo1.maven.org/maven2",
+    "https://maven.google.com",
 ]
 
 def get_maven_dependencies():
