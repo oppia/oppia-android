@@ -16,6 +16,12 @@ else
     buildifier_file_path="$github_actions_path/oppia-android-tools/buildifier"
 fi
 
+if [ ! -s "$buildifier_file_path" ]; then
+  echo_error "Buildifier binary is missing or empty: $buildifier_file_path"
+  echo_error "Please run the buildifier download script and try again."
+  exit 1
+fi
+
 $buildifier_file_path --lint=warn --mode=check --warnings=-native-android,+out-of-order-load,+unsorted-dict-items -r app data domain instrumentation model testing utility third_party tools scripts BUILD.bazel WORKSPACE oppia_android_test.bzl
 
 status=$?
