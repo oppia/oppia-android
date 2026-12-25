@@ -9,6 +9,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.oppia.android.app.model.EventLog
@@ -131,16 +132,7 @@ class AnalyticsController @Inject constructor(
     priority: Priority,
     timestamp: Long
   ) {
-    val result = commandQueue.trySend(
-      Command.LogEvent(eventContext, profileId, priority, timestamp)
-    )
-    if (!result.isSuccess) {
-      consoleLogger.w(
-        "AnalyticsController",
-        "Failed to enqueue $priority event: $eventContext (at time $timestamp).",
-        result.exceptionOrNull() ?: IllegalStateException("Channel failed to accept event.")
-      )
-    }
+    enqueueCommand(Command.LogEvent(eventContext, profileId, priority, timestamp))
   }
 
   /** Returns an event log containing relevant data for event reporting. */
@@ -247,15 +239,7 @@ class AnalyticsController @Inject constructor(
    * [SyncStatusManager] can be used to observe the start & stop moments of event uploading.
    */
   suspend fun uploadEventLogsAndWait() {
-    val completion = CompletableDeferred<Unit>()
-    val enqueueResult = commandQueue.trySend(
-      Command.UploadEvents(onProgress = {}, completion = completion)
-    )
-    if (!enqueueResult.isSuccess) {
-      throw enqueueResult.exceptionOrNull()
-        ?: IllegalStateException("Failed to enqueue event upload.")
-    }
-    completion.await()
+    uploadAllEventsFlow().collect()
   }
 
   /**
@@ -285,17 +269,17 @@ class AnalyticsController @Inject constructor(
 
   private fun uploadAllEventsFlow(): Flow<AsyncResult<Pair<Int, Int>>> = channelFlow {
     val completion = CompletableDeferred<Unit>()
-    val enqueueResult = commandQueue.trySend(
+    enqueueCommand(
       Command.UploadEvents(
         onProgress = { progress -> send(AsyncResult.Success(progress)) },
         completion = completion
       )
     )
-    if (!enqueueResult.isSuccess) {
-      throw enqueueResult.exceptionOrNull()
-        ?: IllegalStateException("Failed to enqueue event upload.")
-    }
     completion.await()
+  }
+
+  private fun enqueueCommand(command: Command) {
+    commandQueue.trySend(command).getOrThrow()
   }
 
   private fun createCommandQueue(): Channel<Command> {
