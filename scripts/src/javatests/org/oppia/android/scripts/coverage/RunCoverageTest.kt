@@ -696,7 +696,7 @@ class RunCoverageTest {
           ":white_check_mark: | $MIN_THRESHOLD% |\n"
       )
       append(
-        "| ${getFilenameAsDetailsSummary(filePathList.get(1))} | 75.00% | 3 / 4 | " +
+        "| ${getFilenameAsDetailsSummary(filePathList.get(1))} | 75.00% | 3 / 4 (1 partial) | " +
           ":white_check_mark: | $MIN_THRESHOLD% |\n\n"
       )
       append("</details>")
