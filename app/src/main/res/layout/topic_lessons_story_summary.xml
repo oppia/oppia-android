@@ -53,28 +53,38 @@
           android:gravity="center"
           android:orientation="vertical">
 
-          <FrameLayout
+          <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/story_progress_container"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content">
 
             <org.oppia.android.app.customview.SegmentedCircularProgressView
               android:id="@+id/story_progress_view"
-              android:layout_width="48dp"
-              android:layout_height="48dp" />
+              android:layout_width="0dp"
+              android:layout_height="0dp"
+              app:layout_constraintBottom_toBottomOf="@+id/story_progress_percentage"
+              app:layout_constraintEnd_toEndOf="@+id/story_progress_percentage"
+              app:layout_constraintStart_toStartOf="@+id/story_progress_percentage"
+              app:layout_constraintTop_toTopOf="@+id/story_progress_percentage" />
 
             <TextView
               android:id="@+id/story_progress_percentage"
               style="@style/TextViewCenter"
               android:layout_width="wrap_content"
-              android:layout_height="wrap_content"
-              android:layout_gravity="center"
+              android:layout_height="0dp"
               android:fontFamily="sans-serif-medium"
+              android:maxLines="1"
+              android:minEms="3"
+              android:minWidth="48dp"
               android:text="@{viewModel.storyProgressPercentageText}"
               android:textColor="@color/component_color_shared_primary_text_color"
               android:textSize="14sp"
-              android:visibility="@{viewModel.storyPercentage != 0 ? View.VISIBLE : View.GONE}" />
-          </FrameLayout>
+              android:visibility="@{viewModel.storyPercentage != 0 ? View.VISIBLE : View.INVISIBLE}"
+              app:layout_constraintBottom_toBottomOf="parent"
+              app:layout_constraintDimensionRatio="1:1"
+              app:layout_constraintStart_toStartOf="parent"
+              app:layout_constraintTop_toTopOf="parent" />
+          </androidx.constraintlayout.widget.ConstraintLayout>
 
           <TextView
             android:id="@+id/story_progress_percentage_text_view"
