@@ -28,6 +28,18 @@ kt_android_library(
 )
 
 kt_android_library(
+    name = "bitmap_to_oppia_image_transcoder",
+    srcs = [
+        "BitmapToOppiaImageTranscoder.kt",
+    ],
+    visibility = ["//:oppia_testing_visibility"],
+    deps = [
+        ":oppia_image",
+        "//third_party:com_github_bumptech_glide_glide",
+    ],
+)
+
+kt_android_library(
     name = "glide_image_loader",
     srcs = [
         "GlideImageLoader.kt",
@@ -140,13 +152,26 @@ kt_android_library(
 )
 
 kt_android_library(
+    name = "oppia_image",
+    srcs = [
+        "OppiaImage.kt",
+    ],
+    visibility = ["//:oppia_testing_visibility"],
+    deps = [
+        "//utility/src/main/java/org/oppia/android/util/parser/svg:scalable_vector_graphic",
+    ],
+)
+
+kt_android_library(
     name = "repository_glide_module",
     srcs = [
         "RepositoryGlideModule.kt",
     ],
     visibility = ["//app:__subpackages__"],
     deps = [
+        ":bitmap_to_oppia_image_transcoder",
         ":image_asset_fetcher",
+        ":oppia_image",
         ":repository_model_loader",
         "//:dagger",
         "//third_party:glide_compiler",
@@ -156,6 +181,7 @@ kt_android_library(
         "//utility/src/main/java/org/oppia/android/util/parser/svg:block_svg_drawable_transcoder",
         "//utility/src/main/java/org/oppia/android/util/parser/svg:scalable_vector_graphic",
         "//utility/src/main/java/org/oppia/android/util/parser/svg:svg_decoder",
+        "//utility/src/main/java/org/oppia/android/util/parser/svg:svg_to_oppia_image_transcoder",
         "//utility/src/main/java/org/oppia/android/util/parser/svg:text_svg_drawable_transcoder",
     ],
 )
