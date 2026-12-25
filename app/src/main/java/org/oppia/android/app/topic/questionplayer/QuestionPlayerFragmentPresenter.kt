@@ -54,8 +54,6 @@ class QuestionPlayerFragmentPresenter @Inject constructor(
   private val splitScreenManager: SplitScreenManager,
   private val fontScaleConfigurationUtil: FontScaleConfigurationUtil
 ) {
-  // TODO(#503): Add tests for the question player.
-
   private val routeToHintsAndSolutionListener = activity as RouteToHintsAndSolutionListener
   private val hasConversationView = false
 
