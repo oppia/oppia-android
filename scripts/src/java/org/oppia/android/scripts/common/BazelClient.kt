@@ -202,7 +202,7 @@ class BazelClient(private val rootDirectory: File, private val commandExecutor: 
    * split up into multiple commands to avoid overflow the system's maximum argument limit.
    *
    * Note that [queryFormatStr] is expected to have 1 string variable (which will be the
-   * space-separated join of [values] or a partition of [values]).
+   * space-separated join of the quoted [values] or a partition of them).
    */
   @Suppress("SameParameterValue") // This check doesn't work correctly for varargs.
   private fun runPotentiallyShardedQueryCommand(
@@ -212,12 +212,15 @@ class BazelClient(private val rootDirectory: File, private val commandExecutor: 
     delimiter: String = " ",
     allowPartialFailures: Boolean = false
   ): List<String> {
+    // Quote values since '+' (such as in 'values-b+es+419') is otherwise treated as an operator.
+    val quotedValues = values.map { "\"$it\"" }
+
     // Split up values into partitions to ensure that the argument calls don't over-run the limit.
     var partitionCount = 0
     lateinit var partitions: List<List<String>>
     do {
       partitionCount++
-      partitions = values.chunked((values.count() + 1) / partitionCount)
+      partitions = quotedValues.chunked((quotedValues.size + 1) / partitionCount)
     } while (computeMaxArgumentLength(partitions) >= MAX_ALLOWED_ARG_STR_LENGTH)
 
     // Fragment the query across the partitions to ensure all values can be considered.
