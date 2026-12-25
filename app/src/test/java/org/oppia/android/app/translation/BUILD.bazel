@@ -152,6 +152,7 @@ oppia_android_test(
         "//app/src/main/java/org/oppia/android/app/application:application_injector_provider",
         "//app/src/main/java/org/oppia/android/app/application:common_application_modules",
         "//app/src/main/java/org/oppia/android/app/application/testing:testing_build_flavor_module",
+        "//app/src/main/java/org/oppia/android/app/translation:app_reading_text_size_handler",
         "//app/src/main/java/org/oppia/android/app/translation/testing:test_module",
         "//config/src/java/org/oppia/android/config:all_languages_config",
         "//data/src/main/java/org/oppia/android/data/backends/gae:retrofit_module",
@@ -159,6 +160,7 @@ oppia_android_test(
         "//domain/src/main/java/org/oppia/android/domain/oppialogger:prod_module",
         "//domain/src/main/java/org/oppia/android/domain/oppialogger/analytics:cpu_module",
         "//domain/src/main/java/org/oppia/android/domain/oppialogger/analytics:prod_module",
+        "//domain/src/main/java/org/oppia/android/domain/profile:profile_management_controller",
         "//domain/src/main/java/org/oppia/android/domain/translation:translation_controller",
         "//testing",
         "//testing/src/main/java/org/oppia/android/testing/data:data_provider_test_monitor",
@@ -181,5 +183,40 @@ oppia_android_test(
         "//utility/src/main/java/org/oppia/android/util/networking:debug_module",
         "//utility/src/main/java/org/oppia/android/util/networking:debug_util_module",
         "//utility/src/main/java/org/oppia/android/util/system:prod_module",
+    ],
+)
+
+oppia_android_test(
+    name = "AppReadingTextSizeHandlerTest",
+    srcs = ["AppReadingTextSizeHandlerTest.kt"],
+    custom_package = "org.oppia.android.app.translation",
+    test_class = "org.oppia.android.app.translation.AppReadingTextSizeHandlerTest",
+    test_manifest = "//app:test_manifest",
+    deps = [
+        "//app/src/main/java/org/oppia/android/app/translation:app_reading_text_size_handler",
+        "//model/src/main/proto:profile_java_proto_lite",
+        "//third_party:androidx_test_ext_junit",
+        "//third_party:com_google_truth_truth",
+        "//third_party:junit_junit",
+        "//third_party:org_robolectric_robolectric",
+        "//third_party:robolectric_android-all",
+    ],
+)
+
+oppia_android_test(
+    name = "ActivityReadingTextSizeHandlerTest",
+    srcs = ["ActivityReadingTextSizeHandlerTest.kt"],
+    custom_package = "org.oppia.android.app.translation",
+    test_class = "org.oppia.android.app.translation.ActivityReadingTextSizeHandlerTest",
+    test_manifest = "//app:test_manifest",
+    deps = [
+        "//app/src/main/java/org/oppia/android/app/translation:activity_reading_text_size_handler",
+        "//app/src/main/java/org/oppia/android/app/translation:app_reading_text_size_handler",
+        "//model/src/main/proto:profile_java_proto_lite",
+        "//third_party:androidx_test_ext_junit",
+        "//third_party:com_google_truth_truth",
+        "//third_party:junit_junit",
+        "//third_party:org_robolectric_robolectric",
+        "//third_party:robolectric_android-all",
     ],
 )

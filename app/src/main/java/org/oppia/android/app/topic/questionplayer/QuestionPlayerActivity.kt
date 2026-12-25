@@ -63,7 +63,6 @@ class QuestionPlayerActivity :
       object : OnBackPressedCallback(/* enabled = */ true) {
         override fun handleOnBackPressed() {
           showStopExplorationDialogFragment()
-          questionPlayerActivityPresenter.setReadingTextSizeNormal()
         }
       }
     )

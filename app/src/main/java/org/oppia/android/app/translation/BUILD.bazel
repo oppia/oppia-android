@@ -58,10 +58,12 @@ kt_android_library(
     visibility = ["//app:app_visibility"],
     deps = [
         ":activity_language_locale_handler",
+        ":activity_reading_text_size_handler",
         ":activity_recreator",
         ":app_language_locale_handler",
         "//domain/src/main/java/org/oppia/android/domain/profile:profile_management_controller",
         "//domain/src/main/java/org/oppia/android/domain/translation:translation_controller",
+        "//model/src/main/proto:profile_java_proto_lite",
     ],
 )
 
@@ -112,8 +114,39 @@ kt_android_library(
     ],
     deps = [
         ":activity_language_locale_handler",
+        ":activity_reading_text_size_handler",
         ":app_language_resource_handler",
         ":app_language_watcher_mixin",
+    ],
+)
+
+kt_android_library(
+    name = "app_reading_text_size_handler",
+    srcs = [
+        "AppReadingTextSizeHandler.kt",
+    ],
+    visibility = [
+        "//app:app_visibility",
+    ],
+    deps = [
+        "//:dagger",
+        "//model/src/main/proto:profile_java_proto_lite",
+    ],
+)
+
+kt_android_library(
+    name = "activity_reading_text_size_handler",
+    srcs = [
+        "ActivityReadingTextSizeHandler.kt",
+    ],
+    visibility = [
+        "//app:app_visibility",
+    ],
+    deps = [
+        ":app_reading_text_size_handler",
+        "//:dagger",
+        "//app/src/main/java/org/oppia/android/app/activity:activity_scope",
+        "//model/src/main/proto:profile_java_proto_lite",
     ],
 )
 
@@ -128,6 +161,7 @@ kt_android_library(
     ],
     deps = [
         ":activity_language_locale_handler",
+        ":activity_reading_text_size_handler",
         ":app_language_activity_injector",
     ],
 )
