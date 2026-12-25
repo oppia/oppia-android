@@ -1,18 +1,16 @@
 package org.oppia.android.domain.oppialogger.analytics
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.lastOrNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.launch
 import org.oppia.android.app.model.EventLog
 import org.oppia.android.app.model.EventLog.Priority
@@ -41,7 +39,6 @@ import org.oppia.android.util.profile.toProfileIdPreservingZero
 import org.oppia.android.util.system.OppiaClock
 import org.oppia.android.util.threading.BackgroundDispatcher
 import org.oppia.android.util.threading.BlockingDispatcher
-import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -89,6 +86,8 @@ class AnalyticsController @Inject constructor(
 
   private val enableLearnerStudyAnalytics get() = enableLearnerStudyParam.value
 
+  private val commandQueue: Channel<Command> = createCommandQueue()
+
   /**
    * Logs a high priority event defined by [eventContext] corresponding to time [timestamp].
    *
@@ -133,17 +132,7 @@ class AnalyticsController @Inject constructor(
     priority: Priority,
     timestamp: Long
   ) {
-    CoroutineScope(blockingDispatcher).async {
-      uploadOrCacheEventLog(createEventLog(profileId, timestamp, eventContext, priority))
-    }.invokeOnCompletion { failure ->
-      failure?.let {
-        consoleLogger.w(
-          "AnalyticsController",
-          "Failed to upload or cache $priority event: $eventContext (at time $timestamp).",
-          it
-        )
-      }
-    }
+    enqueueCommand(Command.LogEvent(eventContext, profileId, priority, timestamp))
   }
 
   /** Returns an event log containing relevant data for event reporting. */
@@ -250,8 +239,7 @@ class AnalyticsController @Inject constructor(
    * [SyncStatusManager] can be used to observe the start & stop moments of event uploading.
    */
   suspend fun uploadEventLogsAndWait() {
-    val uploadResult = uploadAllEvents().lastOrNull()
-    if (uploadResult is AsyncResult.Failure) throw uploadResult.error
+    uploadAllEventsFlow().collect()
   }
 
   /**
@@ -271,7 +259,7 @@ class AnalyticsController @Inject constructor(
     return dataProviders.run {
       // stateIn() produces a hot flow that never completes. This is fine for DataProviders, but
       // doesn't work for synchronous operations (like in uploadEventLogsAndWait).
-      uploadAllEvents().stateIn(
+      uploadAllEventsFlow().stateIn(
         CoroutineScope(backgroundDispatcher),
         SharingStarted.Lazily,
         initialValue = AsyncResult.Pending()
@@ -279,37 +267,74 @@ class AnalyticsController @Inject constructor(
     }
   }
 
-  private fun uploadAllEvents(): Flow<AsyncResult<Pair<Int, Int>>> {
-    val completedEventCount = AtomicInteger()
-    syncStatusManager.reportUploadingStarted()
-    return retrieveEventLogCountAsync().transform { eventLogCount ->
-      // Values are emitted in any order of completion (since N operations of "remove first" should
-      // ensure that all logs are uploaded, and roughly in order).
-      when (eventLogCount) {
-        0 -> emit(AsyncResult.Success(0 to 0))
-        else -> repeat(eventLogCount) {
-          emitAll(
-            logFirstEventLogFromStoreAsync().map {
-              AsyncResult.Success(completedEventCount.incrementAndGet() to eventLogCount)
-            }
-          )
+  private fun uploadAllEventsFlow(): Flow<AsyncResult<Pair<Int, Int>>> = channelFlow {
+    val completion = CompletableDeferred<Unit>()
+    enqueueCommand(
+      Command.UploadEvents(
+        onProgress = { progress -> send(AsyncResult.Success(progress)) },
+        completion = completion
+      )
+    )
+    completion.await()
+  }
+
+  private fun enqueueCommand(command: Command) {
+    commandQueue.trySend(command).getOrThrow()
+  }
+
+  private fun createCommandQueue(): Channel<Command> {
+    val queue = Channel<Command>(capacity = Channel.UNLIMITED)
+    CoroutineScope(blockingDispatcher + SupervisorJob()).launch {
+      for (command in queue) {
+        when (command) {
+          is Command.LogEvent -> processLogEvent(command)
+          is Command.UploadEvents -> processUploadEvents(command)
         }
       }
-    }.onCompletion {
-      // Only consider uploading successfully completed if nothing went wrong during upload.
-      if (it == null) syncStatusManager.reportUploadingEnded()
+    }
+    return queue
+  }
+
+  private suspend fun processLogEvent(command: Command.LogEvent) {
+    try {
+      uploadOrCacheEventLog(
+        createEventLog(
+          command.profileId,
+          command.timestamp,
+          command.eventContext,
+          command.priority
+        )
+      )
+    } catch (e: Exception) {
+      consoleLogger.w(
+        "AnalyticsController",
+        "Failed to upload or cache ${command.priority} event: " +
+          "${command.eventContext} (at time ${command.timestamp}).",
+        e
+      )
     }
   }
 
-  private fun retrieveEventLogCountAsync(): Flow<Int> =
-    flow { emit(eventLogStore.readDataAsync().await().eventLogsToUploadCount) }
-
-  private fun logFirstEventLogFromStoreAsync(): Flow<Unit> {
-    return flow {
-      check(networkConnectionUtil.getCurrentConnectionStatus() != NONE) {
-        "Cannot upload events without internet connectivity."
+  private suspend fun processUploadEvents(command: Command.UploadEvents) {
+    syncStatusManager.reportUploadingStarted()
+    try {
+      val eventLogCount = eventLogStore.readDataAsync().await().eventLogsToUploadCount
+      if (eventLogCount == 0) {
+        command.onProgress(0 to 0)
+      } else {
+        for (completedCount in 1..eventLogCount) {
+          check(networkConnectionUtil.getCurrentConnectionStatus() != NONE) {
+            "Cannot upload events without internet connectivity."
+          }
+          analyticsEventLogger.logEvent(removeFirstEventLogFromStoreAsync().await())
+          command.onProgress(completedCount to eventLogCount)
+        }
       }
-      emit(analyticsEventLogger.logEvent(removeFirstEventLogFromStoreAsync().await()))
+      // Only consider uploading successfully completed if nothing went wrong during upload.
+      syncStatusManager.reportUploadingEnded()
+      command.completion.complete(Unit)
+    } catch (e: Exception) {
+      command.completion.completeExceptionally(e)
     }
   }
 
@@ -403,6 +428,22 @@ class AnalyticsController @Inject constructor(
       oppiaLogger.createProfileOnboardingEndedContext(profileId),
       profileId = profileId
     )
+  }
+
+  private sealed class Command {
+    /** [Command] to create and either upload or cache a single analytics [EventLog]. */
+    data class LogEvent(
+      val eventContext: EventLog.Context,
+      val profileId: LegacyProfileId?,
+      val priority: Priority,
+      val timestamp: Long
+    ) : Command()
+
+    /** [Command] to upload all cached analytics events and report progress/completion. */
+    data class UploadEvents(
+      val onProgress: suspend (Pair<Int, Int>) -> Unit,
+      val completion: CompletableDeferred<Unit>
+    ) : Command()
   }
 
   private companion object {
