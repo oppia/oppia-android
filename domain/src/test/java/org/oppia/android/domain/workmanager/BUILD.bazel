@@ -34,6 +34,25 @@ oppia_android_test(
 )
 
 oppia_android_test(
+    name = "StartupWorkerScheduleReadinessMonitorTest",
+    srcs = ["StartupWorkerScheduleReadinessMonitorTest.kt"],
+    custom_package = "org.oppia.android.domain.workmanager",
+    test_class = "org.oppia.android.domain.workmanager.StartupWorkerScheduleReadinessMonitorTest",
+    test_manifest = "//domain:test_manifest",
+    deps = [
+        "//domain/src/main/java/org/oppia/android/domain/workmanager:startup_worker_schedule_readiness_listener",
+        "//domain/src/main/java/org/oppia/android/domain/workmanager:startup_worker_schedule_readiness_monitor",
+        "//domain/src/main/java/org/oppia/android/domain/workmanager:work_manager_scheduler",
+        "//third_party:androidx_test_ext_junit",
+        "//third_party:com_google_truth_truth",
+        "//third_party:javax_inject_javax_inject",
+        "//third_party:junit_junit",
+        "//third_party:org_robolectric_robolectric",
+        "//third_party:robolectric_android-all",
+    ],
+)
+
+oppia_android_test(
     name = "WorkManagerConfigurationModuleTest",
     srcs = ["WorkManagerConfigurationModuleTest.kt"],
     custom_package = "org.oppia.android.domain.workmanager",
