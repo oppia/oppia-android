@@ -149,13 +149,16 @@ class ScalableVectorGraphic {
     val letterboxSize = computeLetterboxedPictureSize(naturalPicture) ?: return naturalPicture
 
     val (pictureWidth, pictureHeight, documentBounds, documentScale) = letterboxSize
+    val naturalBounds =
+      RectF(0f, 0f, naturalPicture.width.toFloat(), naturalPicture.height.toFloat())
     return Picture().also { picture ->
       picture.beginRecording(pictureWidth, pictureHeight).apply {
         translate(documentBounds.left, documentBounds.top)
         scale(documentScale, documentScale)
-        // Note that the natural picture isn't clipped to its own bounds, so any content that
-        // overflows the SVG's viewBox stays visible in the padding (like it does on web).
-        drawPicture(naturalPicture)
+        // Render the SVG directly rather than drawing its natural picture, since Android clips a
+        // nested picture to its own bounds. This keeps any content that overflows the SVG's viewBox
+        // visible in the padding (like it is on web).
+        svg.renderToCanvas(this, /* viewPort= */ naturalBounds)
       }
       picture.endRecording()
     }
