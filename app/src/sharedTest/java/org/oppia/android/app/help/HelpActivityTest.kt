@@ -3,11 +3,20 @@ package org.oppia.android.app.help
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import dagger.Component
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -24,11 +33,14 @@ import org.oppia.android.app.application.testing.TestingBuildFlavorModule
 import org.oppia.android.app.devoptions.DeveloperOptionsModule
 import org.oppia.android.app.devoptions.DeveloperOptionsStarterModule
 import org.oppia.android.app.model.LegacyProfileId
+import org.oppia.android.app.model.OptionsActivityParams
 import org.oppia.android.app.model.ScreenName
+import org.oppia.android.app.options.OptionsActivity
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
 import org.oppia.android.app.shim.ViewBindingShimModule
 import org.oppia.android.app.test.R
 import org.oppia.android.app.translation.testing.ActivityRecreatorTestModule
+import org.oppia.android.app.utility.EspressoTestsMatchers.hasProtoExtra
 import org.oppia.android.data.backends.gae.NetworkConfigProdModule
 import org.oppia.android.data.backends.gae.RetrofitModule
 import org.oppia.android.data.backends.gae.RetrofitServiceModule
@@ -61,7 +73,9 @@ import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModu
 import org.oppia.android.domain.question.QuestionModule
 import org.oppia.android.domain.workmanager.WorkManagerConfigurationModule
 import org.oppia.android.testing.OppiaTestRule
+import org.oppia.android.testing.RunOn
 import org.oppia.android.testing.TestLogReportingModule
+import org.oppia.android.testing.TestPlatform
 import org.oppia.android.testing.firebase.TestAuthenticationModule
 import org.oppia.android.testing.junit.InitializeDefaultLocaleRule
 import org.oppia.android.testing.platformparameter.TestPlatformParameterModule
@@ -99,7 +113,13 @@ class HelpActivityTest {
 
   @Before
   fun setUp() {
+    Intents.init()
     setUpTestApplicationComponent()
+  }
+
+  @After
+  fun tearDown() {
+    Intents.release()
   }
 
   @Test
@@ -125,6 +145,39 @@ class HelpActivityTest {
         // correct string when it's read out.
         assertThat(title).isEqualTo(context.getString(R.string.help_activity_title))
       }
+    }
+  }
+
+  // Robolectric doesn't start the selected activity, so this activity stays in front.
+  @RunOn(TestPlatform.ROBOLECTRIC)
+  @Test
+  fun testHelpActivity_fromNavDrawer_selectOptions_opensOptionsWithDrawerOpen_andFinishes() {
+    val profileId = LegacyProfileId.newBuilder().setInternalId(0).build()
+    val intent = HelpActivity.createHelpActivityIntent(
+      context, isFromNavigationDrawer = true, profileId = profileId
+    )
+    ActivityScenario.launch<HelpActivity>(intent).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      lateinit var helpActivity: HelpActivity
+      scenario.onActivity { activity ->
+        helpActivity = activity
+        // Open the drawer without animation, since Robolectric doesn't run the drawer's animation.
+        activity.findViewById<DrawerLayout>(R.id.help_activity_drawer_layout)
+          .openDrawer(GravityCompat.START, /* animate= */ false)
+      }
+      testCoroutineDispatchers.runCurrent()
+      onView(withText(R.string.menu_options)).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      // Unlike Home, Help isn't kept in the back stack when another screen is picked from its
+      // drawer.
+      val expectedParams = OptionsActivityParams.newBuilder().apply {
+        isFromNavigationDrawer = true
+        openDrawerOnStart = true
+      }.build()
+      intended(hasComponent(OptionsActivity::class.java.name))
+      intended(hasProtoExtra(OptionsActivity.OPTIONS_ACTIVITY_PARAMS_KEY, expectedParams))
+      assertThat(helpActivity.isFinishing).isTrue()
     }
   }
 

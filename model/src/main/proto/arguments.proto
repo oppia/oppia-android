@@ -558,6 +558,11 @@ message HelpFragmentArguments {
 message OptionsActivityParams {
   // Represents whether the user navigated to the OptionsActivity through the navigation drawer or not.
   bool is_from_navigation_drawer = 1;
+
+  // Represents whether the OptionsActivity should first show its navigation drawer open, and then
+  // slide it closed. This is set when the user picks Options from another screen's open drawer, so
+  // that the new screen appears beneath the drawer before the drawer closes.
+  bool open_drawer_on_start = 2;
 }
 
 // The bundle of properties that are saved upon configuration changes in OptionsActivity.
