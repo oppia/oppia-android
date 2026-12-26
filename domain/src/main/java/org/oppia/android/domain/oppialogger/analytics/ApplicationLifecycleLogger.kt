@@ -1,8 +1,5 @@
 package org.oppia.android.domain.oppialogger.analytics
 
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.model.ScreenName
 import org.oppia.android.app.model.ScreenName.BACKGROUND_SCREEN
@@ -15,7 +12,7 @@ import org.oppia.android.util.logging.performancemetrics.PerformanceMetricsAsses
 import org.oppia.android.util.platformparameter.EnablePerformanceMetricsCollection
 import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.oppia.android.util.profile.toLegacyProfileId
-import org.oppia.android.util.threading.BackgroundDispatcher
+import org.oppia.android.util.threading.BackgroundTaskRunner
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,7 +28,7 @@ class ApplicationLifecycleLogger @Inject constructor(
   private val performanceMetricsController: PerformanceMetricsController,
   private val cpuPerformanceSnapshotter: CpuPerformanceSnapshotter,
   @LearnerAnalyticsInactivityLimitMillis private val inactivityLimitMillis: Long,
-  @BackgroundDispatcher private val backgroundDispatcher: CoroutineDispatcher,
+  private val backgroundTaskRunner: BackgroundTaskRunner,
   @EnablePerformanceMetricsCollection
   private val enablePerformanceMetricsCollection: PlatformParameterValue<Boolean>,
   private val analyticsController: AnalyticsController
@@ -123,15 +120,24 @@ class ApplicationLifecycleLogger @Inject constructor(
     timestamp: Long
   ) {
     currentScreen = currentActivityScreen
-    if (!isStartupLatencyLogged) {
-      performanceMetricsLogger.logStartupLatency(
-        timestamp - appStartTimeMillis,
-        currentScreen,
-        timestamp
+    try {
+      if (!isStartupLatencyLogged) {
+        // This is set first since a later attempt would record an incorrect latency.
+        isStartupLatencyLogged = true
+        performanceMetricsLogger.logStartupLatency(
+          timestamp - appStartTimeMillis,
+          currentScreen,
+          timestamp
+        )
+      }
+      performanceMetricsLogger.logMemoryUsage(currentScreen, timestamp)
+    } catch (e: Exception) {
+      oppiaLogger.e(
+        "ApplicationLifecycleLogger",
+        "Encountered error while trying to log activity resume metrics.",
+        e
       )
-      isStartupLatencyLogged = true
     }
-    performanceMetricsLogger.logMemoryUsage(currentScreen, timestamp)
   }
 
   /** Records that the app is currently temporarily paused. */
@@ -143,55 +149,67 @@ class ApplicationLifecycleLogger @Inject constructor(
     logMethod: (String?, LegacyProfileId?, String?, Long) -> Unit,
     timestamp: Long
   ) {
-    CoroutineScope(backgroundDispatcher).launch {
+    backgroundTaskRunner.runInBackground(
+      taskName = "LogAppLifecycleEvent",
+      onFailure = {
+        oppiaLogger.e(
+          "ApplicationLifecycleLogger",
+          "Encountered error while trying to log app lifecycle event.",
+          it
+        )
+      }
+    ) {
       val installationId = loggingIdentifierController.fetchInstallationId()
       val profileId = profileManagementController.getCurrentProfileId()
       val learnerId = profileManagementController.fetchCurrentLearnerId()
       logMethod(installationId, profileId?.toLegacyProfileId(), learnerId, timestamp)
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
-        oppiaLogger.e(
-          "ApplicationLifecycleLogger",
-          "Encountered error while trying to log app lifecycle event.",
-          failure
-        )
-      }
     }
   }
 
   private fun logApplicationStartupMetrics(timestamp: Long) {
-    CoroutineScope(backgroundDispatcher).launch {
-      performanceMetricsLogger.logApkSize(currentScreen, timestamp)
-      performanceMetricsLogger.logStorageUsage(currentScreen, timestamp)
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
+    backgroundTaskRunner.runInBackground(
+      taskName = "LogApplicationStartupMetrics",
+      onFailure = {
         oppiaLogger.e(
           "ActivityLifecycleObserver",
           "Encountered error while trying to log app's performance metrics.",
-          failure
+          it
         )
       }
+    ) {
+      performanceMetricsLogger.logApkSize(currentScreen, timestamp)
+      performanceMetricsLogger.logStorageUsage(currentScreen, timestamp)
     }
   }
 
   private fun logAllFeatureFlags(timestamp: Long) {
-    CoroutineScope(backgroundDispatcher).launch {
-      // TODO(#5341): Replace appSessionId generation to the modified Twitter snowflake algorithm.
-      val appSessionId = loggingIdentifierController.getAppSessionIdFlow().value
-      featureFlagsLogger.logAllFeatureFlags(appSessionId, timestamp)
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
+    backgroundTaskRunner.runInBackground(
+      taskName = "LogAllFeatureFlags",
+      onFailure = {
         oppiaLogger.e(
           "ActivityLifecycleObserver",
           "Encountered error while logging feature flags.",
-          failure
+          it
         )
       }
+    ) {
+      // TODO(#5341): Replace appSessionId generation to the modified Twitter snowflake algorithm.
+      val appSessionId = loggingIdentifierController.getAppSessionIdFlow().value
+      featureFlagsLogger.logAllFeatureFlags(appSessionId, timestamp)
     }
   }
 
   private fun logAppInForegroundTime(timeSpentInForegroundMs: Long, timestamp: Long) {
-    CoroutineScope(backgroundDispatcher).launch {
+    backgroundTaskRunner.runInBackground(
+      taskName = "LogAppInForegroundTime",
+      onFailure = {
+        oppiaLogger.e(
+          "ApplicationLifecycleLogger",
+          "Encountered error while trying to log app's time in the foreground.",
+          it
+        )
+      }
+    ) {
       val sessionId = loggingIdentifierController.getSessionIdFlow().value
       val installationId = loggingIdentifierController.fetchInstallationId()
       analyticsController.logLowPriorityEvent(
@@ -203,14 +221,6 @@ class ApplicationLifecycleLogger @Inject constructor(
         profileId = null,
         timestamp
       )
-    }.invokeOnCompletion { failure ->
-      if (failure != null) {
-        oppiaLogger.e(
-          "ApplicationLifecycleLogger",
-          "Encountered error while trying to log app's time in the foreground.",
-          failure
-        )
-      }
     }
   }
 

@@ -182,6 +182,12 @@ class RegexPatternValidationCheckTest {
     "Never use implement a CoroutineWorker directly. Instead, create a new OppiaWorker and rely " +
       "on BootstrapOppiaWorker for direct interaction with WorkManager. See the WorkManager wiki " +
       "page for more."
+  private val doNotUseLaunchWithoutHandlingExceptions =
+    "Exceptions that escape a coroutine started with launch crash the app. Use " +
+      "BackgroundTaskRunner to run work in the background instead. If launch is needed, make " +
+      "sure every exception that can be thrown inside it is handled, then add this file to the " +
+      "exemptions in file_content_validation_checks.textproto. See the Kotlin Coroutines wiki " +
+      "page for more."
   private val doNotUseListenableWorker =
     "Never use implement a ListenableWorker directly. Instead, create a new OppiaWorker and rely " +
       "on BootstrapOppiaWorker for direct interaction with WorkManager. See the WorkManager wiki " +
@@ -2404,6 +2410,25 @@ class RegexPatternValidationCheckTest {
       .isEqualTo(
         """
         TestFile.kt:1: $coroutineWorkerUsageErrorMessage
+        $wikiReferenceNote
+        """.trimIndent()
+      )
+  }
+
+  @Test
+  fun testFileContent_importCoroutineLaunch_fileContentIsNotCorrect() {
+    val prohibitedContent = "import kotlinx.coroutines.launch"
+    tempFolder.newFolder("testfiles", "domain", "src", "main")
+    val stringFilePath = "domain/src/main/SomeController.kt"
+    tempFolder.newFile("testfiles/$stringFilePath").writeText(prohibitedContent)
+
+    val exception = assertThrows<Exception>() { runScript() }
+
+    assertThat(exception).hasMessageThat().contains(REGEX_CHECK_FAILED_OUTPUT_INDICATOR)
+    assertThat(outContent.toString().trim())
+      .isEqualTo(
+        """
+        $stringFilePath:1: $doNotUseLaunchWithoutHandlingExceptions
         $wikiReferenceNote
         """.trimIndent()
       )

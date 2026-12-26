@@ -1031,7 +1031,7 @@ class DataProviderTestMonitorTest {
   }
 
   @Test
-  fun testWaitForAllNextResults_multipleSuccessValuesProvider_consumed_returnsNothing() {
+  fun testWaitForAllNextResults_multipleSuccessValuesProvider_consumed_returnsLatest() {
     val dataProvider =
       createDataProviderWithAutomaticResultsQueue(
         "test", AsyncResult.Success("1"), AsyncResult.Success("2"), AsyncResult.Success("3")
@@ -1040,7 +1040,10 @@ class DataProviderTestMonitorTest {
 
     val results = monitorFactory.waitForAllNextResults { dataProvider }
 
-    assertThat(results).isEmpty()
+    // Only the latest value should be captured since observing the provider again retrieves its
+    // current value, and no further changes were notified.
+    assertThat(results).hasSize(1)
+    assertThat(results.first()).isSuccessThat().isEqualTo("3")
   }
 
   @Test
@@ -1086,7 +1089,11 @@ class DataProviderTestMonitorTest {
     vararg results: AsyncResult<T>
   ): DataProvider<T> {
     val resultsQueue = createResultQueue(*results)
-    return dataProviders.createInMemoryDataProviderAsync(id) { resultsQueue.removeAt(0) }
+    // The last result is kept once the others are consumed so that retrieving the provider again
+    // (such as when it is observed a second time) returns the latest value rather than failing.
+    return dataProviders.createInMemoryDataProviderAsync(id) {
+      if (resultsQueue.size > 1) resultsQueue.removeAt(0) else resultsQueue.first()
+    }
   }
 
   private fun autoNotifyDataProvider(id: Any, count: Int) {
