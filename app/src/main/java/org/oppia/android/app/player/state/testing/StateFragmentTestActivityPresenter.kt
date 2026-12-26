@@ -5,6 +5,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.databinding.DataBindingUtil
 import org.oppia.android.app.activity.ActivityScope
 import org.oppia.android.app.databinding.databinding.StateFragmentTestActivityBinding
+import org.oppia.android.app.model.ExplorationCheckpoint
 import org.oppia.android.app.model.ProfileId
 import org.oppia.android.app.model.StateFragmentTestActivityParams
 import org.oppia.android.app.player.exploration.HintsAndSolutionExplorationManagerFragment
@@ -67,14 +68,7 @@ class StateFragmentTestActivityPresenter @Inject constructor(
       ?: TEST_EXPLORATION_ID_2
     shouldSavePartialProgress = args?.shouldSavePartialProgress ?: false
     activity.findViewById<Button>(R.id.play_test_exploration_button)?.setOnClickListener {
-      startPlayingExploration(
-        internalProfileId,
-        classroomId,
-        topicId,
-        storyId,
-        explorationId,
-        shouldSavePartialProgress
-      )
+      startPlayingExploration()
     }
   }
 
@@ -98,26 +92,20 @@ class StateFragmentTestActivityPresenter @Inject constructor(
     stopExploration(isCompletion)
   }
 
-  private fun startPlayingExploration(
-    internalProfileId: Int,
-    classroomId: String,
-    topicId: String,
-    storyId: String,
-    explorationId: String,
-    shouldSavePartialProgress: Boolean
-  ) {
+  /** Starts the test exploration, optionally resuming the learner's saved progress. */
+  fun startPlayingExploration(checkpoint: ExplorationCheckpoint? = null) {
     // TODO(#59): With proper test ordering & isolation, this hacky clean-up should not be necessary since each test
     //  should run with a new application instance.
     explorationDataController.stopPlayingExploration(isCompletion = false)
-    val startPlayingProvider = if (shouldSavePartialProgress) {
-      explorationDataController.startPlayingNewExploration(
-        this.profileId,
-        classroomId, topicId, storyId, explorationId
+    val startPlayingProvider = when {
+      checkpoint != null -> explorationDataController.resumeExploration(
+        profileId, classroomId, topicId, storyId, explorationId, checkpoint
       )
-    } else {
-      explorationDataController.replayExploration(
-        this.profileId,
-        classroomId, topicId, storyId, explorationId
+      shouldSavePartialProgress -> explorationDataController.startPlayingNewExploration(
+        profileId, classroomId, topicId, storyId, explorationId
+      )
+      else -> explorationDataController.replayExploration(
+        profileId, classroomId, topicId, storyId, explorationId
       )
     }
     startPlayingProvider.toLiveData().observe(

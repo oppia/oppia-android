@@ -142,6 +142,7 @@ import org.oppia.android.domain.classify.rules.textinput.TextInputRuleModule
 import org.oppia.android.domain.classroom.TEST_CLASSROOM_ID_0
 import org.oppia.android.domain.exploration.ExplorationProgressModule
 import org.oppia.android.domain.exploration.ExplorationStorageModule
+import org.oppia.android.domain.exploration.lightweightcheckpointing.ExplorationCheckpointController
 import org.oppia.android.domain.hintsandsolution.HintsAndSolutionConfigFastShowTestModule
 import org.oppia.android.domain.hintsandsolution.HintsAndSolutionProdModule
 import org.oppia.android.domain.onboarding.ExpirationMetaDataRetrieverModule
@@ -229,6 +230,7 @@ class StateFragmentTest {
   @Inject lateinit var testCoroutineDispatchers: TestCoroutineDispatchers
   @field:[Inject BackgroundDispatcher] lateinit var backgroundDispatcher: CoroutineDispatcher
   @Inject lateinit var explorationCheckpointTestHelper: ExplorationCheckpointTestHelper
+  @Inject lateinit var explorationCheckpointController: ExplorationCheckpointController
   @Inject lateinit var translationController: TranslationController
   @Inject lateinit var monitorFactory: DataProviderTestMonitor.Factory
   @Inject lateinit var testGlideImageLoader: TestGlideImageLoader
@@ -5664,6 +5666,47 @@ class StateFragmentTest {
   }
 
   @Test
+  fun testFlashback_featureFlagOff_thenFeatureFlagOn_nextWrongAnswerShowsButton() {
+    setUpTestWithFlashbackFeatureOff()
+    saveWrongRatioAnswer {
+      verifyFlashbackButtonAbsent()
+    }
+
+    recreateApplication { TestPlatformParameterModule.forceEnableFlashbackSupport(true) }
+    resumeAtWrongRatioAnswer {
+      typeRatioExpression("4:7")
+      clickSubmitAnswerButton()
+      verifyFlashbackButtonVisible()
+    }
+  }
+
+  @Test
+  fun testFlashback_featureFlagOn_thenFeatureFlagOff_resumeHidesButton() {
+    setUpTestWithFlashbackFeatureOn()
+    saveWrongRatioAnswer {
+      verifyFlashbackButtonVisible()
+    }
+
+    recreateApplication { TestPlatformParameterModule.forceEnableFlashbackSupport(false) }
+    resumeAtWrongRatioAnswer {
+      verifyFlashbackButtonAbsent()
+    }
+  }
+
+  @Test
+  fun testFlashback_featureFlagStaysOn_resumeStillShowsButton() {
+    setUpTestWithFlashbackFeatureOn()
+    saveWrongRatioAnswer {
+      verifyFlashbackButtonVisible()
+    }
+
+    recreateApplication()
+    resumeAtWrongRatioAnswer {
+      verifyFlashbackButtonVisible()
+    }
+  }
+
+  @Test
   fun testFlashback_onSubmitWrongRatioAnswer_retainStateOnConfigurationChange() {
     setUpTestWithFlashbackFeatureOn()
     launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use {
@@ -6504,6 +6547,52 @@ class StateFragmentTest {
         val indicator = activity.findViewById<View>(R.id.lesson_progress_indicator)
         assertThat(indicator.layoutDirection).isEqualTo(View.LAYOUT_DIRECTION_RTL)
       }
+    }
+  }
+
+  private fun saveWrongRatioAnswer(verifyButton: () -> Unit) {
+    launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = true).use { scenario ->
+      startPlayingExploration()
+      navigateToPrototypeRatioInputState()
+      typeRatioExpression("4:8")
+      clickSubmitAnswerButton()
+      verifyButton()
+      scenario.onActivity { it.stopExploration(isCompletion = false) }
+      testCoroutineDispatchers.runCurrent()
+    }
+  }
+
+  private fun resumeAtWrongRatioAnswer(block: () -> Unit) {
+    val checkpoint = monitorFactory.waitForNextSuccessfulResult(
+      explorationCheckpointController.retrieveExplorationCheckpoint(
+        profileId.toProfileIdPreservingZero(), TEST_EXPLORATION_ID_2
+      )
+    )
+    launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = true).use { scenario ->
+      scenario.onActivity { activity ->
+        activity.stateFragmentTestActivityPresenter.startPlayingExploration(checkpoint)
+      }
+      testCoroutineDispatchers.runCurrent()
+      scrollToViewType(SUBMITTED_ANSWER)
+      onView(withId(R.id.submitted_answer_text_view)).check(matches(withText("4:8")))
+      block()
+    }
+  }
+
+  private fun verifyFlashbackButtonVisible() {
+    scrollToViewType(FLASHBACK_BUTTON)
+    onView(withId(R.id.flashback_button)).check(
+      matches(allOf(isDisplayed(), withText(R.string.state_flashback_button)))
+    )
+  }
+
+  private fun verifyFlashbackButtonAbsent() {
+    // Check all rows, including those currently off screen.
+    onView(withId(R.id.state_recycler_view)).check { view, exception ->
+      if (exception != null) throw exception
+      val adapter = checkNotNull((view as RecyclerView).adapter)
+      assertThat((0 until adapter.itemCount).map(adapter::getItemViewType))
+        .doesNotContain(FLASHBACK_BUTTON.ordinal)
     }
   }
 
@@ -7493,11 +7582,26 @@ class StateFragmentTest {
     setUpTest()
   }
 
-  private fun setUpTest() {
+  /**
+   * Simulates a restart after closing the previous activity. Espresso launches activities through
+   * the instrumented application, so replace its component to reload flags and saved progress.
+   */
+  private fun recreateApplication(configureFlags: (() -> Unit)? = null) {
+    testCoroutineDispatchers.unregisterIdlingResource()
+    Intents.release()
+    if (configureFlags != null) {
+      TestPlatformParameterModule.reset()
+      configureFlags()
+    }
+    ApplicationProvider.getApplicationContext<TestApplication>().recreateDaggerGraph()
+    setUpTest(initializeProfiles = false)
+  }
+
+  private fun setUpTest(initializeProfiles: Boolean = true) {
     Intents.init()
     setUpTestApplicationComponent()
     testCoroutineDispatchers.registerIdlingResource()
-    profileTestHelper.initializeProfiles()
+    if (initializeProfiles) profileTestHelper.initializeProfiles()
 
     // Initialize Glide such that all of its executors use the same shared dispatcher pool as the
     // rest of Oppia so that thread execution can be synchronized via Oppia's test coroutine
@@ -7762,8 +7866,14 @@ class StateFragmentTest {
   }
 
   class TestApplication : Application(), ActivityComponentFactory, ApplicationInjectorProvider {
-    private val component: TestApplicationComponent by lazy {
-      DaggerStateFragmentTest_TestApplicationComponent.builder()
+    private var component = createTestApplicationComponent()
+
+    fun recreateDaggerGraph() {
+      component = createTestApplicationComponent()
+    }
+
+    private fun createTestApplicationComponent(): TestApplicationComponent {
+      return DaggerStateFragmentTest_TestApplicationComponent.builder()
         .setApplication(this)
         .build()
     }
