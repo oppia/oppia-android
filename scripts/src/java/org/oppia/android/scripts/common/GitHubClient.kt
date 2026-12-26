@@ -7,7 +7,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
+import org.oppia.android.scripts.common.model.GitHubGraphQlRequest
 import org.oppia.android.scripts.common.model.GitHubIssue
+import org.oppia.android.scripts.common.model.GitHubPullRequest
+import org.oppia.android.scripts.common.model.GitHubPullRequestQueryData
 import org.oppia.android.scripts.common.remote.GitHubService
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
@@ -79,6 +82,63 @@ class GitHubClient(
     }
   }
 
+  /**
+   * Asynchronously returns the open (including draft) [GitHubPullRequest]s in the Oppia Android
+   * GitHub project whose branch is named [branchName].
+   *
+   * Note that pull requests opened from different forks can use the same branch name, so callers
+   * may need to check [GitHubPullRequest.headRepositoryOwner] to find a specific pull request.
+   */
+  fun fetchOpenPullRequestsForBranchAsync(branchName: String): Deferred<List<GitHubPullRequest>> {
+    return CoroutineScope(scriptBgDispatcher).async {
+      val data = queryPullRequests(
+        query = OPEN_PULL_REQUESTS_FOR_BRANCH_QUERY,
+        variables = mapOf("owner" to repoOwner, "name" to repoName, "branch" to branchName)
+      )
+      return@async checkNotNull(data.repository?.pullRequests) {
+        "No pull requests response from GitHub for branch: $branchName."
+      }.nodes
+    }
+  }
+
+  /**
+   * Asynchronously returns the [GitHubPullRequest] in the Oppia Android GitHub project with the
+   * specified [pullRequestNumber].
+   */
+  fun fetchPullRequestAsync(pullRequestNumber: Int): Deferred<GitHubPullRequest> {
+    return CoroutineScope(scriptBgDispatcher).async {
+      val data = queryPullRequests(
+        query = PULL_REQUEST_BY_NUMBER_QUERY,
+        variables = mapOf("owner" to repoOwner, "name" to repoName, "number" to pullRequestNumber)
+      )
+      return@async checkNotNull(data.repository?.pullRequest) {
+        "No pull request response from GitHub for number: $pullRequestNumber."
+      }
+    }
+  }
+
+  private suspend fun queryPullRequests(
+    query: String,
+    variables: Map<String, Any>
+  ): GitHubPullRequestQueryData {
+    val call = gitHubService.queryPullRequests(
+      authorizationBearer, GitHubGraphQlRequest(query, variables)
+    )
+    // Deferred blocking I/O operation to the dedicated I/O dispatcher.
+    val response = withContext(Dispatchers.IO) { call.execute() }
+    check(response.isSuccessful()) {
+      // Only the URL is included since the request's headers contain the access token.
+      "Failed to query pull requests: ${response.code()}\n${call.request().url}" +
+        "\n${response.errorBody()}."
+    }
+    val body = checkNotNull(response.body()) { "No response from GitHub for pull request query." }
+    check(body.errors.isNullOrEmpty()) {
+      "GitHub reported errors for pull request query: " +
+        body.errors?.joinToString(separator = "\n") { it.message }
+    }
+    return checkNotNull(body.data) { "No data from GitHub for pull request query." }
+  }
+
   private fun retrieveAccessToken(): String {
     // First, make sure the command actually exists.
     try {
@@ -107,5 +167,21 @@ class GitHubClient(
     // TODO(#5314): Migrate this over to a Dagger constant.
     /** The remote URL corresponding to GitHub's REST API. */
     var remoteApiUrl = "https://api.github.com/"
+
+    // The 'first: 100' limits below are far above what a real branch or pull request will need.
+    private const val PULL_REQUEST_FIELDS =
+      "number headRepositoryOwner { login }" +
+        " closingIssuesReferences(first: 100) { nodes { number } }"
+
+    private const val OPEN_PULL_REQUESTS_FOR_BRANCH_QUERY =
+      "query(\$owner: String!, \$name: String!, \$branch: String!) {" +
+        " repository(owner: \$owner, name: \$name) {" +
+        " pullRequests(headRefName: \$branch, states: [OPEN], first: 100) {" +
+        " nodes { $PULL_REQUEST_FIELDS } } } }"
+
+    private const val PULL_REQUEST_BY_NUMBER_QUERY =
+      "query(\$owner: String!, \$name: String!, \$number: Int!) {" +
+        " repository(owner: \$owner, name: \$name) {" +
+        " pullRequest(number: \$number) { $PULL_REQUEST_FIELDS } } }"
   }
 }
