@@ -438,7 +438,14 @@ class ProfileLoginFragmentPresenter @Inject constructor(
     }
 
     if (openConfirmationDialog.value) {
+      val resetConfirmationWord =
+        resourceHandler.getStringInLocale(R.string.admin_confirm_app_wipe_confirmation_word)
       DataResetConfirmationDialog(
+        resetConfirmationWord = resetConfirmationWord,
+        resetConfirmationHint = resourceHandler.getStringInLocaleWithWrapping(
+          R.string.admin_confirm_app_wipe_input_hint,
+          resetConfirmationWord
+        ),
         onDismissRequest = { openConfirmationDialog.value = false },
         deleteAppData = { deleteAppData() }
       )

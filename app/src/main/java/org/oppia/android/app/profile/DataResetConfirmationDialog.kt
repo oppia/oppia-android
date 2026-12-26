@@ -28,12 +28,13 @@ import org.oppia.android.app.ui.R
  */
 @Composable
 fun DataResetConfirmationDialog(
+  resetConfirmationWord: String,
+  resetConfirmationHint: String,
   onDismissRequest: () -> Unit,
   deleteAppData: () -> Unit
 ) {
   val appName = stringResource(R.string.app_name)
   var confirmationInputWord by remember { mutableStateOf("") }
-  val resetConfirmationWord = stringResource(R.string.admin_confirm_app_wipe_confirmation_word)
 
   AlertDialog(
     backgroundColor = colorResource(R.color.component_color_profile_login_dialog_background_color),
@@ -74,12 +75,7 @@ fun DataResetConfirmationDialog(
             ),
           ),
           label = {
-            Text(
-              stringResource(
-                R.string.admin_confirm_app_wipe_input_hint,
-                resetConfirmationWord
-              )
-            )
+            Text(resetConfirmationHint)
           },
           singleLine = true,
           modifier = Modifier.fillMaxWidth()
