@@ -3,6 +3,7 @@ package org.oppia.android.app.splash
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.databinding.DataBindingUtil
 import androidx.fragment.app.DialogFragment
@@ -199,14 +200,18 @@ class SplashActivityPresenter @Inject constructor(
           Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName"))
         )
       } catch (e: ActivityNotFoundException) {
-        activity.startActivity(
-          Intent(
-            Intent.ACTION_VIEW,
-            Uri.parse(
-              "https://play.google.com/store/apps/details?id=$packageName"
+        // Keep the notice open if the device can handle neither update link.
+        try {
+          activity.startActivity(
+            Intent(
+              Intent.ACTION_VIEW,
+              Uri.parse("https://play.google.com/store/apps/details?id=$packageName")
             )
           )
-        )
+        } catch (e: ActivityNotFoundException) {
+          Toast.makeText(activity, R.string.app_update_link_unavailable, Toast.LENGTH_LONG).show()
+          return
+        }
       }
 
       // Finish splash activity to close the app in anticipation of an update.
