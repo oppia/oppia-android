@@ -3,6 +3,8 @@ package org.oppia.android.app.ongoingtopiclist
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.text.TextUtils
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario.launch
@@ -178,6 +180,37 @@ class OngoingTopicListActivityTest {
       createOngoingTopicListActivityIntent(internalProfileId).extractCurrentAppScreenName()
 
     assertThat(screenName).isEqualTo(ScreenName.ONGOING_TOPIC_LIST_ACTIVITY)
+  }
+
+  @Test
+  fun testOngoingTopicList_toolbarTitle_scrollsWhenTooLong() {
+    launch<OngoingTopicListActivity>(
+      createOngoingTopicListActivityIntent(internalProfileId)
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val toolbarTitle = activity.findViewById<TextView>(R.id.ongoing_topic_list_toolbar_title)
+
+        assertThat(toolbarTitle.ellipsize).isEqualTo(TextUtils.TruncateAt.MARQUEE)
+        assertThat(toolbarTitle.isSelected).isTrue()
+      }
+    }
+  }
+
+  @Test
+  fun testOngoingTopicList_checkItem0_textIsNotTruncated() {
+    launch<OngoingTopicListActivity>(
+      createOngoingTopicListActivityIntent(internalProfileId)
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val item = activity.findViewById<RecyclerView>(R.id.ongoing_topic_list).getChildAt(0)
+        val topicName = item.findViewById<TextView>(R.id.topic_name_text_view)
+
+        assertThat(topicName.ellipsize).isNull()
+        assertThat(topicName.maxLines).isEqualTo(Int.MAX_VALUE)
+      }
+    }
   }
 
   @Test

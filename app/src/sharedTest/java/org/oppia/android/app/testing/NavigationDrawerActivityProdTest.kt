@@ -271,7 +271,7 @@ class NavigationDrawerActivityProdTest {
       onView(
         allOf(
           withId(R.id.profile_story_progress_text_view),
-          isDescendantOfA(withId(R.id.progress_linear_layout))
+          isDescendantOfA(withId(R.id.progress_flexbox_layout))
         )
       ).check(matches(withText("1 Story Completed")))
     }
@@ -293,7 +293,7 @@ class NavigationDrawerActivityProdTest {
       onView(
         allOf(
           withId(R.id.profile_topic_progress_text_view),
-          isDescendantOfA(withId(R.id.progress_linear_layout))
+          isDescendantOfA(withId(R.id.progress_flexbox_layout))
         )
       ).check(matches(withText("1 Topic in Progress")))
     }

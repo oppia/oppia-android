@@ -44,6 +44,8 @@ class CompletedStoryListFragmentPresenter @Inject constructor(
     binding.completedStoryListToolbar.setNavigationOnClickListener {
       (activity as CompletedStoryListActivity).finish()
     }
+    // The title only scrolls (when it's too long to fit) while it's selected.
+    binding.completedStoryListToolbarTitle.isSelected = true
     binding.completedStoryList.apply {
       val spanCount = activity.resources.getInteger(R.integer.completed_story_span_count)
       layoutManager = GridLayoutManager(context, spanCount)

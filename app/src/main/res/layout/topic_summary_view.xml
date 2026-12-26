@@ -13,7 +13,7 @@
     android:id="@+id/topic_container"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:cardBackgroundColor="@android:color/transparent"
+    app:cardBackgroundColor="@color/component_color_shared_topic_card_item_background_color"
     app:cardCornerRadius="4dp"
     app:layoutMarginBottom="@{@dimen/topic_list_item_margin_top_bottom}"
     app:layoutMarginEnd="@{viewModel.computeEndMargin()}"
@@ -48,7 +48,8 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/topic_thumbnail_image_view">
+        app:layout_constraintTop_toBottomOf="@id/topic_thumbnail_image_view"
+        app:layout_constraintVertical_bias="0">
 
         <TextView
           android:id="@+id/topic_name_text_view"
@@ -56,10 +57,9 @@
           android:layout_width="wrap_content"
           android:layout_height="wrap_content"
           android:layout_marginTop="8dp"
-          android:ellipsize="end"
           android:fontFamily="sans-serif"
           android:gravity="top"
-          android:maxLines="2"
+          android:hyphenationFrequency="normal"
           android:minLines="2"
           android:paddingStart="8dp"
           android:paddingEnd="8dp"

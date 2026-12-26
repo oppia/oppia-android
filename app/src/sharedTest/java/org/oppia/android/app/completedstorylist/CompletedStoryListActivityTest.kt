@@ -3,6 +3,8 @@ package org.oppia.android.app.completedstorylist
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.text.TextUtils
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario.launch
@@ -178,6 +180,41 @@ class CompletedStoryListActivityTest {
         // Verify that the activity label is correct as a proxy to verify TalkBack will announce the
         // correct string when it's read out.
         assertThat(title).isEqualTo(context.getString(R.string.completed_story_list_activity_title))
+      }
+    }
+  }
+
+  @Test
+  fun testCompletedStoryList_toolbarTitle_scrollsWhenTooLong() {
+    launch<CompletedStoryListActivity>(
+      createCompletedStoryListActivityIntent(internalProfileId)
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val toolbarTitle = activity.findViewById<TextView>(R.id.completed_story_list_toolbar_title)
+
+        assertThat(toolbarTitle.ellipsize).isEqualTo(TextUtils.TruncateAt.MARQUEE)
+        assertThat(toolbarTitle.isSelected).isTrue()
+      }
+    }
+  }
+
+  @Test
+  fun testCompletedStoryList_checkItem0_textIsNotTruncated() {
+    launch<CompletedStoryListActivity>(
+      createCompletedStoryListActivityIntent(internalProfileId)
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val item = activity.findViewById<RecyclerView>(R.id.completed_story_list).getChildAt(0)
+        val completedStoryName = item.findViewById<TextView>(R.id.completed_story_name_text_view)
+        val completedStoryTopicName =
+          item.findViewById<TextView>(R.id.completed_story_topic_name_text_view)
+
+        assertThat(completedStoryName.ellipsize).isNull()
+        assertThat(completedStoryName.maxLines).isEqualTo(Int.MAX_VALUE)
+        assertThat(completedStoryTopicName.ellipsize).isNull()
+        assertThat(completedStoryTopicName.maxLines).isEqualTo(Int.MAX_VALUE)
       }
     }
   }

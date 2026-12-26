@@ -42,6 +42,8 @@ class OngoingTopicListFragmentPresenter @Inject constructor(
     binding.ongoingTopicListToolbar.setNavigationOnClickListener {
       (activity as OngoingTopicListActivity).finish()
     }
+    // The title only scrolls (when it's too long to fit) while it's selected.
+    binding.ongoingTopicListToolbarTitle.isSelected = true
 
     binding.ongoingTopicList.apply {
       adapter = createRecyclerViewAdapter()

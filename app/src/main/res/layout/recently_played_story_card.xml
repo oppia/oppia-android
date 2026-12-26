@@ -56,7 +56,8 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/lesson_thumbnail">
+        app:layout_constraintTop_toBottomOf="@id/lesson_thumbnail"
+        app:layout_constraintVertical_bias="0">
 
         <TextView
           android:id="@+id/story_name_text_view"
@@ -65,8 +66,8 @@
           android:layout_marginStart="8dp"
           android:layout_marginTop="8dp"
           android:layout_marginEnd="8dp"
-          android:ellipsize="end"
-          android:lines="2"
+          android:hyphenationFrequency="normal"
+          android:minLines="2"
           android:text="@{viewModel.storyTitle}"
           android:textColor="@color/component_color_shared_primary_text_color"
           android:textStyle="bold"
@@ -82,9 +83,8 @@
           android:layout_marginTop="4dp"
           android:layout_marginEnd="8dp"
           android:layout_marginBottom="12dp"
-          android:ellipsize="end"
           android:fontFamily="sans-serif-light"
-          android:maxLines="1"
+          android:hyphenationFrequency="normal"
           android:text="@{viewModel.topicTitle}"
           android:textAllCaps="true"
           android:textColor="@color/component_color_shared_story_card_topic_name_text_color"
@@ -100,9 +100,8 @@
           android:layout_marginStart="8dp"
           android:layout_marginEnd="8dp"
           android:layout_marginBottom="12dp"
-          android:ellipsize="end"
           android:fontFamily="sans-serif-light"
-          android:maxLines="1"
+          android:hyphenationFrequency="normal"
           android:text="@{viewModel.classroomTitle}"
           android:textAllCaps="true"
           android:textColor="@color/component_color_classroom_promoted_list_classroom_label_color"

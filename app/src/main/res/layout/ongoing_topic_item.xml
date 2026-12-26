@@ -24,7 +24,7 @@
     android:clickable="true"
     android:focusable="true"
     android:onClick="@{(v) -> viewModel.onTopicItemClicked()}"
-    app:cardBackgroundColor="@android:color/transparent"
+    app:cardBackgroundColor="@color/component_color_shared_topic_card_item_background_color"
     app:cardCornerRadius="4dp"
     app:cardElevation="4dp">
 
@@ -53,7 +53,8 @@
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/topic_thumbnail">
+        app:layout_constraintTop_toBottomOf="@id/topic_thumbnail"
+        app:layout_constraintVertical_bias="0">
 
         <TextView
           android:id="@+id/topic_name_text_view"
@@ -63,10 +64,10 @@
           android:layout_marginStart="@dimen/ongoing_topic_item_topic_name_text_view_margin_start"
           android:layout_marginTop="8dp"
           android:layout_marginEnd="@dimen/ongoing_topic_item_topic_name_text_view_margin_end"
-          android:ellipsize="end"
           android:fontFamily="sans-serif"
           android:gravity="start"
-          android:lines="2"
+          android:hyphenationFrequency="normal"
+          android:minLines="2"
           android:text="@{viewModel.topicTitle}"
           android:textColor="@color/component_color_shared_secondary_4_text_color"
           android:textSize="14sp"
