@@ -173,6 +173,59 @@ class ReadingTextSizeActivityTest {
   }
 
   @Test
+  fun testActivity_selectSize_finishWithoutDispatcher_returnsSelection() {
+    runWithLaunchedActivity(initialSize = SMALL_TEXT_SIZE) {
+      selectTextSize(EXTRA_LARGE_TEXT_SIZE)
+
+      // Exercise the result contract when the system finishes without calling the dispatcher.
+      onActivity { it.finish() }
+      testCoroutineDispatchers.runCurrent()
+
+      val result = this.result
+      assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
+      val resultBundle = result.resultData.getProtoExtra(
+        MESSAGE_READING_TEXT_SIZE_RESULTS_KEY,
+        ReadingTextSizeActivityResultBundle.getDefaultInstance()
+      )
+      assertThat(resultBundle.selectedReadingTextSize).isEqualTo(EXTRA_LARGE_TEXT_SIZE)
+    }
+  }
+
+  @Test
+  fun testActivity_selectTwice_recreateAndFinishWithoutDispatcher_returnsLatestSize() {
+    runWithLaunchedActivity(initialSize = SMALL_TEXT_SIZE) {
+      selectTextSize(LARGE_TEXT_SIZE)
+      selectTextSize(EXTRA_LARGE_TEXT_SIZE)
+      recreate()
+      testCoroutineDispatchers.runCurrent()
+
+      onActivity { it.finish() }
+      testCoroutineDispatchers.runCurrent()
+
+      val result = this.result
+      assertThat(result.resultCode).isEqualTo(Activity.RESULT_OK)
+      val resultBundle = result.resultData.getProtoExtra(
+        MESSAGE_READING_TEXT_SIZE_RESULTS_KEY,
+        ReadingTextSizeActivityResultBundle.getDefaultInstance()
+      )
+      assertThat(resultBundle.selectedReadingTextSize).isEqualTo(EXTRA_LARGE_TEXT_SIZE)
+    }
+  }
+
+  @Test
+  fun testActivity_revertSelection_finishWithoutDispatcher_clearsPendingChange() {
+    runWithLaunchedActivity(initialSize = SMALL_TEXT_SIZE) {
+      selectTextSize(EXTRA_LARGE_TEXT_SIZE)
+      selectTextSize(SMALL_TEXT_SIZE)
+
+      onActivity { it.finish() }
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(this.result.resultCode).isEqualTo(Activity.RESULT_CANCELED)
+    }
+  }
+
+  @Test
   fun testReadingTextSizeActivity_smallTextSize_backNavigation_returnsSmallResult() {
     runWithLaunchedActivity(initialSize = SMALL_TEXT_SIZE) {
       onActivity { it.onBackPressedDispatcher.onBackPressed() }
