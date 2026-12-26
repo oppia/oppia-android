@@ -7,8 +7,8 @@ import android.text.Editable
 import android.text.Spannable
 import android.text.Spanned
 import android.text.style.ImageSpan
+import android.view.View
 import android.widget.TextView
-import androidx.core.view.ViewCompat
 import org.oppia.android.util.locale.OppiaLocale
 import java.util.Stack
 
@@ -106,9 +106,16 @@ class LiTagHandler(
     formatImageSpans(output)
   }
 
-  /** Formats ImageSpans to ensure they render as block images with line breaks. */
+  /**
+   * Formats content ImageSpans to ensure they render as block images with line breaks.
+   *
+   * Math spans are skipped since they're laid out by [MathTagHandler] (which keeps inline
+   * expressions within their surrounding text), and they should be rendered the same way whether
+   * or not they're within a list.
+   */
   private fun formatImageSpans(output: Editable) {
     val imageSpans = output.getSpans(0, output.length, ImageSpan::class.java)
+      .filterNot { it is LatexImageSpan }
 
     imageSpans.sortedByDescending { output.getSpanStart(it) }.forEach { span ->
       val startIndex = output.getSpanStart(span)
@@ -131,7 +138,7 @@ class LiTagHandler(
         )
         val totalMargin = leadingMargins.sumOf { it.getLeadingMargin(true) }
         val isRtl by lazy {
-          displayLocale.getLayoutDirection() == ViewCompat.LAYOUT_DIRECTION_RTL
+          displayLocale.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL
         }
 
         output.removeSpan(span)
