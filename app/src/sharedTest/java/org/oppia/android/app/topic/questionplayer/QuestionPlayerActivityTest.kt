@@ -5,6 +5,7 @@ import android.content.Context
 import android.text.Spannable
 import android.text.style.ClickableSpan
 import android.view.View
+import android.view.WindowManager
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
@@ -235,6 +236,21 @@ class QuestionPlayerActivityTest {
       // Verify that the activity label is correct as a proxy to verify TalkBack will announce the
       // correct string when it's read out.
       assertThat(title).isEqualTo(context.getString(R.string.question_player_activity_title))
+    }
+  }
+
+  // DEPRECATION: adjustResize is still how activities declare that they make room for the keyboard.
+  @Suppress("DEPRECATION")
+  @Test
+  fun testQuestionPlayer_resizesContentWhenKeyboardOpens() {
+    launchForSkillList(SKILL_ID_LIST).use { scenario ->
+      scenario.onActivity { activity ->
+        val softInputMode = activity.window.attributes.softInputMode
+
+        // The submit button can only be reached with the keyboard open if the activity resizes.
+        assertThat(softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST)
+          .isEqualTo(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      }
     }
   }
 

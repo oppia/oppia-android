@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.appcompat.app.AppCompatActivity
@@ -32,7 +33,8 @@ import org.robolectric.annotation.LooperMode
 
 /** Tests for [EdgeToEdgeHelper]'s window-inset behavior. */
 // FunctionName: test names are conventionally named with underscores.
-@Suppress("FunctionName")
+// DEPRECATION: adjustResize is still how activities declare that they make room for the keyboard.
+@Suppress("FunctionName", "DEPRECATION")
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -362,6 +364,124 @@ class EdgeToEdgeHelperTest {
   }
 
   @Test
+  fun testApplyToAppBarLayout_adjustResize_keyboardOpenThenClosed_padsContentOnlyWhileOpen() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+      val appBarLayout = LinearLayout(activity)
+      val toolbar = Toolbar(activity)
+      appBarLayout.addView(toolbar)
+      root.addView(appBarLayout)
+      activity.setContentView(root)
+      val contentRoot = activity.findViewById<View>(android.R.id.content)
+      EdgeToEdgeHelper.applyToAppBarLayout(activity, toolbar, STATUS_BAR_COLOR)
+
+      dispatchInsets(contentRoot, TEST_INSETS_WITH_KEYBOARD)
+      dispatchInsets(appBarLayout, TEST_INSETS_WITH_KEYBOARD)
+
+      // The keyboard covers the navigation bar, so the two heights must not be added together.
+      assertThat(contentRoot.paddingBottom).isEqualTo(300)
+      assertThat(contentRoot.paddingLeft).isEqualTo(15)
+      assertThat(contentRoot.paddingRight).isEqualTo(35)
+      assertThat(appBarLayout.paddingTop).isEqualTo(25)
+      assertThat(appBarLayout.paddingBottom).isEqualTo(0)
+
+      dispatchInsets(contentRoot)
+
+      assertThat(contentRoot.paddingBottom).isEqualTo(40)
+    }
+  }
+
+  @Test
+  fun testApplyToAppBarLayout_adjustResizeWithStateFlag_keyboardOpen_padsContentByKeyboard() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(
+        WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
+          WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+      )
+
+      assertThat(activity.computeAppBarLayoutContentPaddingWithKeyboard()).isEqualTo(300)
+    }
+  }
+
+  @Test
+  fun testApplyToAppBarLayout_adjustUnspecified_keyboardOpen_ignoresKeyboard() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_UNSPECIFIED)
+
+      assertThat(activity.computeAppBarLayoutContentPaddingWithKeyboard()).isEqualTo(40)
+    }
+  }
+
+  @Test
+  fun testApplyToAppBarLayout_adjustPan_keyboardOpen_ignoresKeyboard() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
+
+      assertThat(activity.computeAppBarLayoutContentPaddingWithKeyboard()).isEqualTo(40)
+    }
+  }
+
+  @Test
+  fun testApplyToAppBarLayout_adjustNothing_keyboardOpen_ignoresKeyboard() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
+
+      assertThat(activity.computeAppBarLayoutContentPaddingWithKeyboard()).isEqualTo(40)
+    }
+  }
+
+  @Test
+  fun testApplyToToolbarContainer_adjustResize_keyboardOpen_padsContentByKeyboard() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      val contentLayout = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+      val toolbar = Toolbar(activity)
+      contentLayout.addView(toolbar)
+      activity.setContentView(contentLayout)
+
+      EdgeToEdgeHelper.applyToToolbarContainer(activity, toolbar, STATUS_BAR_COLOR)
+      dispatchInsets(contentLayout, TEST_INSETS_WITH_KEYBOARD)
+
+      assertThat(contentLayout.paddingBottom).isEqualTo(300)
+      assertThat(contentLayout.getChildAt(0).layoutParams.height).isEqualTo(25)
+    }
+  }
+
+  @Test
+  fun testApplyToToolbarContainer_constraintParent_adjustResize_keyboardOpen_padsByKeyboard() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      val root = ConstraintLayout(activity)
+      val toolbar = Toolbar(activity).apply { id = View.generateViewId() }
+      root.addView(toolbar, ConstraintLayout.LayoutParams(0, 56))
+      activity.setContentView(root)
+      val contentRoot = activity.findViewById<View>(android.R.id.content)
+
+      EdgeToEdgeHelper.applyToToolbarContainer(activity, toolbar, STATUS_BAR_COLOR)
+      dispatchInsets(contentRoot, TEST_INSETS_WITH_KEYBOARD)
+
+      assertThat(contentRoot.paddingBottom).isEqualTo(300)
+      assertThat(root.getChildAt(1).layoutParams.height).isEqualTo(25)
+    }
+  }
+
+  @Test
+  fun testApplyToRootView_adjustResize_keyboardOpen_padsRootByKeyboard() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      val root = FrameLayout(activity)
+      activity.setContentView(root)
+
+      EdgeToEdgeHelper.applyToRootView(activity, root, STATUS_BAR_COLOR)
+      dispatchInsets(root, TEST_INSETS_WITH_KEYBOARD)
+
+      assertThat(root.paddingTop).isEqualTo(25)
+      assertThat(root.paddingBottom).isEqualTo(300)
+    }
+  }
+
+  @Test
   fun testEnableEdgeToEdgeDispatch_doesNotCrash() {
     launchTestActivity(EdgeToEdgeHelper::enableEdgeToEdgeDispatch)
   }
@@ -372,8 +492,18 @@ class EdgeToEdgeHelperTest {
     }
   }
 
-  private fun dispatchInsets(view: View) {
-    ViewCompat.dispatchApplyWindowInsets(view, TEST_INSETS)
+  private fun dispatchInsets(view: View, insets: WindowInsetsCompat = TEST_INSETS) {
+    ViewCompat.dispatchApplyWindowInsets(view, insets)
+  }
+
+  private fun AppCompatActivity.computeAppBarLayoutContentPaddingWithKeyboard(): Int {
+    val toolbar = Toolbar(this)
+    val appBarLayout = LinearLayout(this).apply { addView(toolbar) }
+    setContentView(LinearLayout(this).apply { addView(appBarLayout) })
+    val contentRoot = findViewById<View>(android.R.id.content)
+    EdgeToEdgeHelper.applyToAppBarLayout(this, toolbar, STATUS_BAR_COLOR)
+    dispatchInsets(contentRoot, TEST_INSETS_WITH_KEYBOARD)
+    return contentRoot.paddingBottom
   }
 
   private fun expectedStatusBarColor(activity: AppCompatActivity): Int =
@@ -389,6 +519,10 @@ class EdgeToEdgeHelperTest {
     val TEST_INSETS: WindowInsetsCompat = WindowInsetsCompat.Builder()
       .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(10, 20, 30, 40))
       .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(15, 25, 35, 0))
+      .build()
+
+    val TEST_INSETS_WITH_KEYBOARD: WindowInsetsCompat = WindowInsetsCompat.Builder(TEST_INSETS)
+      .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 300))
       .build()
   }
 }
