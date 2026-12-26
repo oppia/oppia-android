@@ -22,8 +22,7 @@ object EventProfileContextPolicy {
   ): Boolean {
     val learnerDetails = with(context) {
       when (activityContextCase) {
-        ActivityContextCase.ACTIVITY_CONTEXT_NOT_SET,
-        ActivityContextCase.UNRECOGNIZED,
+        ActivityContextCase.ACTIVITYCONTEXT_NOT_SET,
         ActivityContextCase.OPEN_PROFILE_CHOOSER,
         ActivityContextCase.INSTALL_ID_FOR_FAILED_ANALYTICS_LOG,
         ActivityContextCase.SUBMIT_ANSWER_CONTEXT,

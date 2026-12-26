@@ -15,7 +15,7 @@ class EventProfileContextPolicyTest {
     assertThat(cases.map { it.activityContextCase })
       .containsExactlyElementsIn(
         EventLog.Context.ActivityContextCase.values()
-          .filter { it != EventLog.Context.ActivityContextCase.UNRECOGNIZED }
+          .toList()
       )
   }
 
