@@ -4,8 +4,8 @@ This page covers what to do when an automated release workflow fails or needs to
 manually outside of its normal trigger.
 
 For the standard step-by-step coordinator guide see the
-[Release Playbook](Release-Playbook.md). For conceptual background see the
-[App and Feature Release Process](app-and-feature-release-process.md).
+[Release Playbook](https://github.com/oppia/oppia-android/wiki/Release-Playbook). For conceptual background see the
+[App and Feature Release Process](https://github.com/oppia/oppia-android/wiki/app-and-feature-release-process).
 
 ---
 
