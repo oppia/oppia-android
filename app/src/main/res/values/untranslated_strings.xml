@@ -88,6 +88,9 @@
   <string name="math_expression_human_readable_string" translatable="false">Human-readable string</string>
   <string name="math_expression_allowed_variables_input_hint" translatable="false">Allowed variables (comma-separated)</string>
   <string name="math_expression_treat_divisions_as_fractions_label" translatable="false">Treat divisions as fractions</string>
+  <!-- Test Image Rendering Activity -->
+  <string name="image_rendering_test_activity_title" translatable="false">Image Rendering Test</string>
+  <string name="developer_options_test_image_rendering" translatable="false">Test Image Rendering</string>
   <!-- Accessibility string generation for math expressions. Note that these are in lowercase on purpose. -->
   <string name="math_accessibility_part_zed" translatable="false">zed</string>
   <string name="math_accessibility_part_one_half" translatable="false">one half</string>

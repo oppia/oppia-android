@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:app="http://schemas.android.com/apk/res-auto"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical">
+
+  <androidx.appcompat.widget.Toolbar
+    android:id="@+id/image_rendering_toolbar"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/component_color_shared_activity_toolbar_color"
+    android:minHeight="?attr/actionBarSize"
+    android:theme="@style/ThemeOverlay.AppCompat.Dark.ActionBar"
+    app:navigationContentDescription="@string/navigate_up"
+    app:popupTheme="@style/ThemeOverlay.AppCompat.Light"
+    app:title="@string/image_rendering_test_activity_title"
+    app:titleTextAppearance="@style/ToolbarTextAppearance" />
+
+  <androidx.fragment.app.FragmentContainerView
+    android:id="@+id/image_rendering_fragment_container"
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1" />
+</LinearLayout>
