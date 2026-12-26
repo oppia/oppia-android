@@ -664,9 +664,10 @@ class BazelClientTest {
 
     val bazelClient = BazelClient(tempFolder.root, longCommandExecutor)
     val dependencies = bazelClient.retrieveTargetModuleDependencies(libB.first)
+    val bazelBinPath = getBazelBinPath(bazelClient)
 
     assertThat(dependencies).contains(
-      "bazel-out/k8-fastbuild/bin/LibA_lib.jar",
+      "$bazelBinPath/LibA_lib.jar",
     )
   }
 
@@ -685,11 +686,12 @@ class BazelClientTest {
 
     val bazelClient = BazelClient(tempFolder.root, longCommandExecutor)
     val dependencies = bazelClient.retrieveTargetModuleDependencies(libC.first)
+    val bazelBinPath = getBazelBinPath(bazelClient)
 
     assertThat(dependencies).containsAtLeast(
-      "bazel-out/k8-fastbuild/bin/LibA_lib.jar",
-      "bazel-out/k8-fastbuild/bin/LibB_lib.jar",
-      "bazel-out/k8-fastbuild/bin/LibC_lib.jar",
+      "$bazelBinPath/LibA_lib.jar",
+      "$bazelBinPath/LibB_lib.jar",
+      "$bazelBinPath/LibC_lib.jar",
     )
   }
 
@@ -700,9 +702,10 @@ class BazelClientTest {
 
     val bazelClient = BazelClient(tempFolder.root, longCommandExecutor)
     val dependencies = bazelClient.retrieveTargetModuleDependencies(libA.first)
+    val bazelBinPath = getBazelBinPath(bazelClient)
 
     assertThat(dependencies).containsAtLeast(
-      "bazel-out/k8-fastbuild/bin/LibA_lib.jar",
+      "$bazelBinPath/LibA_lib.jar",
       "LibA.kt"
     )
   }
@@ -751,9 +754,10 @@ class BazelClientTest {
 
     val bazelClient = BazelClient(tempFolder.root, longCommandExecutor)
     val dependencies = bazelClient.retrieveTargetModuleDependencies("//:mixed_deps_lib")
+    val bazelBinPath = getBazelBinPath(bazelClient)
 
     assertThat(dependencies).containsAtLeast(
-      "bazel-out/k8-fastbuild/bin/LibA_lib.jar",
+      "$bazelBinPath/LibA_lib.jar",
       "LibA.kt",
       "MixedDepsLib.kt",
     )
@@ -796,12 +800,13 @@ class BazelClientTest {
 
     val bazelClient = BazelClient(tempFolder.root, longCommandExecutor)
     val dependencies = bazelClient.retrieveTargetModuleDependencies("//:LibD_lib")
+    val bazelBinPath = getBazelBinPath(bazelClient)
 
     assertThat(dependencies).containsAtLeast(
-      "bazel-out/k8-fastbuild/bin/LibA_lib.jar",
-      "bazel-out/k8-fastbuild/bin/LibB_lib.jar",
-      "bazel-out/k8-fastbuild/bin/LibC_lib.jar",
-      "bazel-out/k8-fastbuild/bin/LibD_lib.jar",
+      "$bazelBinPath/LibA_lib.jar",
+      "$bazelBinPath/LibB_lib.jar",
+      "$bazelBinPath/LibC_lib.jar",
+      "$bazelBinPath/LibD_lib.jar",
       "LibA.kt",
       "LibB.kt",
       "LibC.kt",
@@ -835,12 +840,13 @@ class BazelClientTest {
 
     val bazelClient = BazelClient(tempFolder.root, longCommandExecutor)
     val dependencies = bazelClient.retrieveTargetModuleDependencies("//subpackage:sub_lib")
+    val bazelBinPath = getBazelBinPath(bazelClient)
 
     assertThat(dependencies).containsAtLeast(
       "subpackage/SubLib.kt",
       "LibA.kt",
-      "bazel-out/k8-fastbuild/bin/LibA_lib.jar",
-      "bazel-out/k8-fastbuild/bin/subpackage/sub_lib.jar"
+      "$bazelBinPath/LibA_lib.jar",
+      "$bazelBinPath/subpackage/sub_lib.jar"
     )
   }
 
@@ -893,6 +899,13 @@ class BazelClientTest {
     val dependencies = bazelClient.retrieveTargetModuleDependencies("//:empty_target")
 
     assertThat(dependencies).isEmpty()
+  }
+
+  private fun getBazelBinPath(bazelClient: BazelClient): String {
+    val bazelInfo = bazelClient.retrieveBazelInfo()
+    val bazelBin = File(bazelInfo.getValue("bazel-bin"))
+    val executionRoot = File(bazelInfo.getValue("execution_root"))
+    return bazelBin.relativeTo(executionRoot).invariantSeparatorsPath
   }
 
   private fun fakeCommandExecutorWithResult(singleLine: String) {
