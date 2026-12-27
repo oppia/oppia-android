@@ -1,14 +1,18 @@
 package org.oppia.android.app.translation
 
+import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Observer
 import org.oppia.android.app.model.ForcedActivityLanguageMode
+import org.oppia.android.app.model.ProfileId
 import org.oppia.android.domain.locale.LocaleController
 import org.oppia.android.domain.oppialogger.OppiaLogger
 import org.oppia.android.domain.profile.ProfileManagementController
 import org.oppia.android.domain.translation.TranslationController
 import org.oppia.android.util.data.AsyncResult
 import org.oppia.android.util.data.DataProviders.Companion.toLiveData
+import org.oppia.android.util.extensions.getProto
+import org.oppia.android.util.extensions.putProto
 import org.oppia.android.util.locale.OppiaLocale
 import javax.inject.Inject
 
@@ -28,6 +32,7 @@ class AppLanguageWatcherMixin @Inject constructor(
   private val profileManagementController: ProfileManagementController,
   private val activityLanguageLocaleHandler: ActivityLanguageLocaleHandler
 ) {
+  private var usesAppLanguage = false
 
   /**
    * Initializes this mixin by starting language monitoring. This method should only ever be called
@@ -78,6 +83,7 @@ class AppLanguageWatcherMixin @Inject constructor(
       ForcedActivityLanguageMode.USE_APP_LANGUAGE,
       ForcedActivityLanguageMode.FORCED_ACTIVITY_LANGUAGE_MODE_UNSPECIFIED,
       ForcedActivityLanguageMode.UNRECOGNIZED -> {
+        usesAppLanguage = true
         if (currentUserProfileId == null) {
           translationController.getSystemLanguageLocale()
         } else {
@@ -123,5 +129,58 @@ class AppLanguageWatcherMixin @Inject constructor(
         }
       }
     )
+  }
+
+  /**
+   * Saves the current profile ID (if any) to [outState] so that [restoreCurrentProfile] can restore
+   * it if the app's process is recreated, such as after a low-memory process death.
+   */
+  fun saveCurrentProfile(outState: Bundle) {
+    profileManagementController.getCurrentProfileId()?.let { profileId ->
+      outState.putProto(CURRENT_PROFILE_ID_KEY, profileId)
+    }
+  }
+
+  /**
+   * Restores the current profile saved by [saveCurrentProfile] if it was lost (such as after a
+   * process death), then recreates the activity if it uses the app language so that the profile's
+   * app language is applied.
+   *
+   * This must be called after [initialize].
+   */
+  fun restoreCurrentProfile(savedInstanceState: Bundle?) {
+    val savedState = savedInstanceState ?: return
+    // Check for the key first since getProto() returns a default profile ID (with an internal ID of
+    // 0, which can be a valid profile) when no profile ID was saved.
+    if (!savedState.containsKey(CURRENT_PROFILE_ID_KEY)) return
+    if (profileManagementController.getCurrentProfileId() != null) return
+    val profileId = savedState.getProto(CURRENT_PROFILE_ID_KEY, ProfileId.getDefaultInstance())
+    val restoreLiveData = profileManagementController.restoreCurrentProfile(profileId).toLiveData()
+    restoreLiveData.observe(
+      activity,
+      object : Observer<AsyncResult<Any?>> {
+        override fun onChanged(restoreResult: AsyncResult<Any?>) {
+          when (restoreResult) {
+            is AsyncResult.Success -> {
+              restoreLiveData.removeObserver(this)
+              if (usesAppLanguage) activityRecreator.recreate(activity)
+            }
+            is AsyncResult.Failure -> {
+              oppiaLogger.e(
+                "AppLanguageWatcherMixin",
+                "Failed to restore the current profile.",
+                restoreResult.error
+              )
+            }
+            is AsyncResult.Pending -> {} // Wait for an actual result.
+          }
+        }
+      }
+    )
+  }
+
+  companion object {
+    /** The saved instance state key used to store the current profile ID. */
+    const val CURRENT_PROFILE_ID_KEY = "AppLanguageWatcherMixin.current_profile_id"
   }
 }

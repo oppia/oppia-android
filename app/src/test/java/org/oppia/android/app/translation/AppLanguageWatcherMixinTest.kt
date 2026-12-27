@@ -2,6 +2,7 @@ package org.oppia.android.app.translation
 
 import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -37,6 +38,7 @@ import org.oppia.android.app.model.ProfileId
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
 import org.oppia.android.app.shim.ViewBindingShimModule
 import org.oppia.android.app.testing.activity.TestActivity
+import org.oppia.android.app.translation.AppLanguageWatcherMixin.Companion.CURRENT_PROFILE_ID_KEY
 import org.oppia.android.app.translation.testing.ActivityRecreatorTestModule
 import org.oppia.android.app.translation.testing.TestActivityRecreator
 import org.oppia.android.data.backends.gae.NetworkConfigProdModule
@@ -68,6 +70,7 @@ import org.oppia.android.domain.oppialogger.analytics.CpuPerformanceSnapshotterM
 import org.oppia.android.domain.oppialogger.logscheduler.MetricLogSchedulerModule
 import org.oppia.android.domain.oppialogger.loguploader.LogReportWorkerModule
 import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModule
+import org.oppia.android.domain.profile.ProfileManagementController
 import org.oppia.android.domain.question.QuestionModule
 import org.oppia.android.domain.translation.TranslationController
 import org.oppia.android.domain.workmanager.WorkManagerConfigurationModule
@@ -84,6 +87,8 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
+import org.oppia.android.util.extensions.putProto
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.testing.LocaleTestModule
 import org.oppia.android.util.logging.LoggerModule
@@ -135,6 +140,7 @@ class AppLanguageWatcherMixinTest {
   @Inject lateinit var translationController: TranslationController
   @Inject lateinit var profileTestHelper: ProfileTestHelper
   @Inject lateinit var monitorFactory: DataProviderTestMonitor.Factory
+  @Inject lateinit var profileManagementController: ProfileManagementController
 
   @Before
   fun setUp() {
@@ -270,6 +276,125 @@ class AppLanguageWatcherMixinTest {
     )
   }
 
+  @Test
+  fun testMixin_saveCurrentProfile_profileLoggedIn_savesProfileId() {
+    profileTestHelper.initializeProfiles() // Logs into the admin profile (ID 0).
+    runAlongsideTestActivity { mixin ->
+      val outState = Bundle()
+
+      mixin.saveCurrentProfile(outState)
+
+      assertThat(outState.getProto(CURRENT_PROFILE_ID_KEY, ProfileId.getDefaultInstance()))
+        .isEqualTo(ProfileId.newBuilder().setInternalId(0).build())
+    }
+  }
+
+  @Test
+  fun testMixin_saveCurrentProfile_noProfileLoggedIn_savesNothing() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      val outState = Bundle()
+
+      mixin.saveCurrentProfile(outState)
+
+      assertThat(outState.containsKey(CURRENT_PROFILE_ID_KEY)).isFalse()
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_noSavedState_doesNotRestoreProfile() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(savedInstanceState = null)
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId()).isNull()
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_savedStateWithoutProfileId_doesNotRestoreProfile() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(Bundle())
+      testCoroutineDispatchers.runCurrent()
+
+      // An empty bundle shouldn't result in the default profile ID (0) being restored.
+      assertThat(profileManagementController.getCurrentProfileId()).isNull()
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileLost_appLanguage_restoresProfileAndRecreates() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId())
+        .isEqualTo(ProfileId.newBuilder().setInternalId(1).build())
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileLost_systemLanguage_restoresWithoutRecreating() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_SYSTEM_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId())
+        .isEqualTo(ProfileId.newBuilder().setInternalId(1).build())
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileAlreadySet_doesNotChangeProfile() {
+    profileTestHelper.initializeProfiles() // Logs into the admin profile (ID 0).
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId())
+        .isEqualTo(ProfileId.newBuilder().setInternalId(0).build())
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_nonExistentProfile_doesNotRestoreProfile() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 99))
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId()).isNull()
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
   private fun updateAppLanguageTo(language: OppiaLanguage) {
     val updateLanguageSelection = AppLanguageSelection.newBuilder().apply {
       selectedLanguage = language
@@ -294,6 +419,11 @@ class AppLanguageWatcherMixinTest {
       scenario.onActivity { activity -> mixin = activity.appLanguageWatcherMixin }
       block(mixin)
     }
+  }
+
+  private fun createSavedStateWithProfileId(internalProfileId: Int): Bundle {
+    val profileId = ProfileId.newBuilder().setInternalId(internalProfileId).build()
+    return Bundle().apply { putProto(CURRENT_PROFILE_ID_KEY, profileId) }
   }
 
   private fun setUpTestApplicationComponent() {

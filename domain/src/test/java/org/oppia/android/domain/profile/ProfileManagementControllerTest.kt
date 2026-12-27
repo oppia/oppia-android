@@ -1210,6 +1210,60 @@ class ProfileManagementControllerTest {
   }
 
   @Test
+  fun testRestoreCurrentProfile_existingProfile_setsCurrentProfileId() {
+    setUpTestApplicationComponent()
+    addTestProfiles()
+
+    monitorFactory.ensureDataProviderExecutes(
+      profileManagementController.restoreCurrentProfile(PROFILE_ID_1)
+    )
+
+    assertThat(profileManagementController.getCurrentProfileId()).isEqualTo(PROFILE_ID_1)
+  }
+
+  @Test
+  fun testRestoreCurrentProfile_nonExistentProfile_fails() {
+    setUpTestApplicationComponent()
+    addTestProfiles()
+
+    val restoreProvider = profileManagementController.restoreCurrentProfile(PROFILE_ID_6)
+
+    val error = monitorFactory.waitForNextFailureResult(restoreProvider)
+    assertThat(error)
+      .hasMessageThat()
+      .contains("Profile ID 6 is not associated with an existing profile")
+    assertThat(profileManagementController.getCurrentProfileId()).isNull()
+  }
+
+  @Test
+  fun testRestoreCurrentProfile_doesNotChangeNumberOfLogins() {
+    setUpTestApplicationComponent()
+    addTestProfiles()
+
+    monitorFactory.ensureDataProviderExecutes(
+      profileManagementController.restoreCurrentProfile(PROFILE_ID_2)
+    )
+
+    val profileProvider = profileManagementController.getProfile(PROFILE_ID_2)
+    val profile = monitorFactory.waitForNextSuccessfulResult(profileProvider)
+    assertThat(profile.numberOfLogins).isEqualTo(0)
+  }
+
+  @Test
+  fun testRestoreCurrentProfile_doesNotChangeSessionId() {
+    setUpTestApplicationComponent()
+    addTestProfiles()
+    val previousSessionId = retrieveCurrentSessionId()
+
+    monitorFactory.ensureDataProviderExecutes(
+      profileManagementController.restoreCurrentProfile(PROFILE_ID_1)
+    )
+
+    // Restoring a profile isn't a new login, so the session ID shouldn't change.
+    assertThat(retrieveCurrentSessionId()).isEqualTo(previousSessionId)
+  }
+
+  @Test
   fun testWasProfileEverAdded_addAdminProfile_checkIfProfileEverAdded() {
     setUpTestApplicationComponent()
     val addProvider = addAdminProfile(name = "James", pin = "123")
