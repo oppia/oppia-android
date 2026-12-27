@@ -1,9 +1,14 @@
 package org.oppia.android.util.parser.image
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
 import android.os.Looper
+import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -12,6 +17,7 @@ import dagger.Binds
 import dagger.BindsInstance
 import dagger.Component
 import dagger.Module
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -25,12 +31,15 @@ import org.oppia.android.testing.platformparameter.TestPlatformParameterModule
 import org.oppia.android.testing.robolectric.RobolectricModule
 import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
+import org.oppia.android.util.R
 import org.oppia.android.util.caching.AssetModule
 import org.oppia.android.util.locale.LocaleProdModule
 import org.oppia.android.util.logging.LoggerModule
 import org.oppia.android.util.parser.html.CustomHtmlContentHandler.ImageRetriever.Type.BLOCK_IMAGE
 import org.oppia.android.util.parser.html.CustomHtmlContentHandler.ImageRetriever.Type.INLINE_TEXT_IMAGE
+import org.robolectric.Robolectric
 import org.robolectric.Shadows
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.LooperMode
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -49,6 +58,7 @@ class UrlImageParserTest {
 
   private lateinit var testView: TextView
   private lateinit var urlImageParser: UrlImageParser
+  private var activityController: ActivityController<Activity>? = null
 
   @Before
   fun setUp() {
@@ -63,8 +73,10 @@ class UrlImageParserTest {
     )
   }
 
-  // TODO(#277): Add more test cases for loading images. The below doesn't include layout or
-  //  sizing/positioning.
+  @After
+  fun tearDown() {
+    activityController?.pause()?.stop()?.destroy()
+  }
 
   @Test
   fun testGetDrawable_bitmap_loadsBitmapImage() {
@@ -300,6 +312,119 @@ class UrlImageParserTest {
 
     val mathDrawables = testGlideImageLoader.getLoadedMathDrawables()
     assertThat(mathDrawables).hasSize(4)
+  }
+
+  @Test
+  fun testLoadDrawable_bitmap_blockType_beforeImageLoads_hasEmptyBounds() {
+    val drawable = urlImageParser.loadDrawable("test_image.png", BLOCK_IMAGE)
+
+    // The returned drawable is only sized once the image finishes loading.
+    assertThat(drawable.bounds).isEqualTo(Rect())
+  }
+
+  @Test
+  fun testLoadDrawable_smallBitmap_blockType_scalesUpToMinimumImageSize() {
+    val textView = createAttachedTextView(widthPx = 600)
+
+    val drawable = loadArrangedBitmap(textView, imageCenterAlign = true, width = 10, height = 10)
+
+    val minimumImageSize = context.resources.getDimensionPixelSize(R.dimen.minimum_image_size)
+    assertThat(drawable.bounds.width().toFloat()).isWithin(1f).of(minimumImageSize.toFloat())
+    assertThat(drawable.bounds.height().toFloat()).isWithin(1f).of(minimumImageSize.toFloat())
+  }
+
+  @Test
+  fun testLoadDrawable_smallNonSquareBitmap_blockType_keepsAspectRatioWhenScaledUp() {
+    val textView = createAttachedTextView(widthPx = 600)
+
+    val drawable = loadArrangedBitmap(textView, imageCenterAlign = true, width = 10, height = 20)
+
+    // The shorter side (width) is scaled up to the minimum size, and the height scales with it.
+    val minimumImageSize = context.resources.getDimensionPixelSize(R.dimen.minimum_image_size)
+    assertThat(drawable.bounds.width().toFloat()).isWithin(1f).of(minimumImageSize.toFloat())
+    assertThat(drawable.bounds.height().toFloat()).isWithin(1f).of(minimumImageSize * 2f)
+  }
+
+  @Test
+  fun testLoadDrawable_largeBitmap_blockType_fitsWithinViewWidth() {
+    val viewWidth = 600
+    val textView = createAttachedTextView(widthPx = viewWidth)
+
+    val drawable =
+      loadArrangedBitmap(textView, imageCenterAlign = true, width = 10_000, height = 5_000)
+
+    val maxContentItemPadding =
+      context.resources.getDimensionPixelSize(R.dimen.maximum_content_item_padding)
+    assertThat(drawable.bounds.width()).isAtMost(viewWidth - maxContentItemPadding)
+    assertThat(drawable.bounds.right).isAtMost(viewWidth)
+    assertThat(drawable.bounds.height()).isLessThan(drawable.bounds.width())
+  }
+
+  @Test
+  fun testLoadDrawable_bitmap_blockType_centerAligned_isHorizontallyCentered() {
+    val viewWidth = 600
+    val textView = createAttachedTextView(widthPx = viewWidth)
+
+    val drawable = loadArrangedBitmap(textView, imageCenterAlign = true, width = 10, height = 10)
+
+    val expectedLeft = (viewWidth - drawable.bounds.width()) / 2f
+    assertThat(drawable.bounds.left.toFloat()).isWithin(1f).of(expectedLeft)
+    assertThat(drawable.bounds.top).isEqualTo(0)
+  }
+
+  @Test
+  fun testLoadDrawable_bitmap_blockType_notCenterAligned_isLeftAligned() {
+    val textView = createAttachedTextView(widthPx = 600)
+
+    val drawable = loadArrangedBitmap(textView, imageCenterAlign = false, width = 10, height = 10)
+
+    assertThat(drawable.bounds.left).isEqualTo(0)
+    assertThat(drawable.bounds.top).isEqualTo(0)
+  }
+
+  /**
+   * Returns a new [TextView] with a fixed width of [widthPx] pixels that's attached to a visible
+   * activity, so that images loaded into it can be laid out.
+   */
+  private fun createAttachedTextView(widthPx: Int): TextView {
+    val controller = Robolectric.buildActivity(Activity::class.java).create()
+    activityController = controller
+    val activity = controller.get()
+    val textView = TextView(activity)
+    val container = FrameLayout(activity)
+    container.addView(
+      textView, FrameLayout.LayoutParams(widthPx, FrameLayout.LayoutParams.WRAP_CONTENT)
+    )
+    activity.setContentView(container)
+    controller.start().resume().visible()
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+    return textView
+  }
+
+  /**
+   * Loads a block bitmap image of the specified pixel [width] and [height] into [textView], and
+   * returns the drawable once it has been laid out.
+   */
+  private fun loadArrangedBitmap(
+    textView: TextView,
+    imageCenterAlign: Boolean,
+    width: Int,
+    height: Int
+  ): Drawable {
+    val filename = "test_image_${width}x$height.png"
+    testGlideImageLoader.arrangeCustomTargetBitmap(
+      filename, Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    )
+    val parser = urlImageParserFactory.create(
+      textView,
+      gcsResourceName = "test_gcs_bucket",
+      entityType = "test_entity_type",
+      entityId = "test_entity_id",
+      imageCenterAlign = imageCenterAlign
+    )
+    val drawable = parser.loadDrawable(filename, BLOCK_IMAGE)
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+    return drawable
   }
 
   private fun setUpTestApplicationComponent() {

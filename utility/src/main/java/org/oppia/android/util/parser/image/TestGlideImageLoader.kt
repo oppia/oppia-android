@@ -18,6 +18,7 @@ class TestGlideImageLoader @Inject constructor(
   private val glideImageLoader: GlideImageLoader
 ) : ImageLoader {
   private val availableBitmaps = mutableMapOf<String, Int>()
+  private val availableCustomTargetBitmaps = mutableMapOf<String, Bitmap>()
   private val loadedBitmaps = mutableListOf<String>()
   private val loadedBlockSvgs = mutableListOf<String>()
   private val loadedBlockSvgsPreservingAspectRatio = mutableListOf<String>()
@@ -36,6 +37,10 @@ class TestGlideImageLoader @Inject constructor(
         "Only ImageViewTarget-type loads are supported to be overwritten in TestGlideImageLoader."
       }
       target.imageView.setImageResource(availableBitmaps.getValue(filename))
+    } else if (target is CustomImageTarget && filename in availableCustomTargetBitmaps) {
+      target.customTarget.onResourceReady(
+        availableCustomTargetBitmaps.getValue(filename), /* transition= */ null
+      )
     } else glideImageLoader.loadBitmap(imageUrl, target, transformations)
   }
 
@@ -101,6 +106,18 @@ class TestGlideImageLoader @Inject constructor(
    */
   fun arrangeBitmap(filename: String, @DrawableRes imageDrawableResId: Int) {
     availableBitmaps[filename] = imageDrawableResId
+  }
+
+  /**
+   * Sets a test [Bitmap] to be delivered directly to [CustomImageTarget]s when [loadBitmap] is
+   * called for the specified filename, instead of loading the image through Glide.
+   *
+   * This allows tests to verify how a loaded image is handled by the target (such as how it's
+   * sized and positioned). Subsequent calls to this method will override any previous
+   * arrangements for the same filename.
+   */
+  fun arrangeCustomTargetBitmap(filename: String, bitmap: Bitmap) {
+    availableCustomTargetBitmaps[filename] = bitmap
   }
 
   /**
