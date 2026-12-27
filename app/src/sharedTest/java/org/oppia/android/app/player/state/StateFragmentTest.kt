@@ -389,6 +389,31 @@ class StateFragmentTest {
   }
 
   @Test
+  fun testStateFragment_textInputInteraction_submitButtonVisibility_basedOnTextPresence() {
+    setUpTestWithLanguageSwitchingFeatureOff()
+    launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use {
+      startPlayingExploration()
+      playThroughPrototypeState1()
+      playThroughPrototypeState2()
+      playThroughPrototypeState3()
+      playThroughPrototypeState4()
+      playThroughPrototypeState5()
+      playThroughPrototypeState6()
+      playThroughPrototypeState7()
+
+      verifySubmitAnswerButtonIsEnabled()
+
+      clickSubmitAnswerButton()
+      scrollToViewType(TEXT_INPUT_INTERACTION)
+      onView(withId(R.id.text_input_error)).check(matches(isDisplayed()))
+      verifySubmitAnswerButtonIsDisabled()
+
+      typeTextInput("finnish")
+      verifySubmitAnswerButtonIsEnabled()
+    }
+  }
+
+  @Test
   fun testStateFragment_numericInputInteraction_submitButtonVisibility_basedOnTextPresence() {
     setUpTestWithLanguageSwitchingFeatureOff()
     launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use {
