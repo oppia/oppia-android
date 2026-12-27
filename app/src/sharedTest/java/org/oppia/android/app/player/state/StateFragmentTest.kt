@@ -389,6 +389,30 @@ class StateFragmentTest {
   }
 
   @Test
+  fun testStateFragment_numericInputInteraction_submitButtonVisibility_basedOnTextPresence() {
+    setUpTestWithLanguageSwitchingFeatureOff()
+    launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use {
+      startPlayingExploration()
+      playThroughPrototypeState1()
+      playThroughPrototypeState2()
+      playThroughPrototypeState3()
+      playThroughPrototypeState4()
+      playThroughPrototypeState5()
+
+      verifySubmitAnswerButtonIsEnabled()
+
+      clickSubmitAnswerButton()
+      scrollToViewType(NUMERIC_INPUT_INTERACTION)
+      onView(withId(R.id.numeric_input_interaction_text_view))
+        .check(matches(isDisplayed()))
+      verifySubmitAnswerButtonIsDisabled()
+
+      typeNumericInput("121")
+      verifySubmitAnswerButtonIsEnabled()
+    }
+  }
+
+  @Test
   fun testStateFragment_loadExp_secondState_submitAnswer_clickSubmit_continueButtonIsVisible() {
     setUpTestWithLanguageSwitchingFeatureOff()
     launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use {
