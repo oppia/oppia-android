@@ -267,6 +267,16 @@ class GaeAndroidEndpointJsonImpl(
   fun getQuestionVersions(): Map<String, Int> =
     contentCache.questions.mapValues { it.value.version }
 
+  /** Returns default-language question prompt text for captured question versions. */
+  fun getQuestionTitles(): Map<String, String> =
+    contentCache.questions.mapValues { it.value.questionStateData.content.text }
+
+  /** Returns default-language subtopic titles keyed by topic ID and subtopic index. */
+  fun getSubtopicTitles(): Map<Pair<String, Int>, String> =
+    contentCache.subtopics.map { (pageId, subtopicAndPage) ->
+      (pageId.topicId to pageId.subtopicIndex) to subtopicAndPage.first.title
+    }.toMap()
+
   /** Returns solution exclusivity, which the intermediate API DTO does not represent. */
   fun getQuestionSolutionExclusivity(): Map<String, Boolean> =
     contentCache.questions.values.mapNotNull { question ->

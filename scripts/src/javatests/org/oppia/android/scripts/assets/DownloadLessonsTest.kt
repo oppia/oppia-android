@@ -440,6 +440,20 @@ class DownloadLessonsTest {
   fun testDownloadLessonList_thenPinnedDownload_preservesExactQuestionVersions() = runBlocking {
     val cache = temporaryFolder.newFolder()
     val pins = capturePins(cache)
+    val topic = pins.trackedTopicInfoList.single()
+    assertThat(topic.title).isEqualTo("Test topic")
+    assertThat(topic.subtopicInfoList.single().title).isEqualTo("Practice")
+    // Skills currently use this generated default because they do not define a separate name.
+    assertThat(pins.trackedSkillInfoList.single().title).isEqualTo("<auto_skill_name_skill_0>")
+    val story = topic.storyInfoList.single()
+    assertThat(story.title).isEqualTo("Test story")
+    assertThat(story.chapterInfoList.single().title).isEqualTo("Chapter")
+    assertThat(pins.trackedQuestionInfoList.map { it.title })
+      .containsExactlyElementsIn(questions.map { question ->
+        val state = question["question_state_data"] as Map<*, *>
+        val content = state["content"] as Map<*, *>
+        content["html"]
+      })
     assertThat(pins.trackedQuestionInfoList.associate { it.id to it.contentVersion })
       .containsExactlyEntriesIn(
         questions.associate { it["id"] to (it["version"] as Double).toInt() }
