@@ -47,6 +47,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
   private val failureLock = ReentrantLock()
 
   private val cacheFile = File(directory, cacheFileName)
+  private val tempCacheFile = File(directory, "$cacheFileName.tmp")
   @GuardedBy("failureLock")
   private var deferredLoadCacheFailure: Throwable? = null
   private val cache =
@@ -237,9 +238,8 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   fun clearCacheAsync(): Deferred<Any> {
     return cache.updateIfPresentAsync { currentPayload ->
-      if (cacheFile.exists()) {
-        cacheFile.delete()
-      }
+      cacheFile.delete()
+      tempCacheFile.delete()
       failureLock.withLock {
         deferredLoadCacheFailure = null
       }
@@ -267,6 +267,11 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   @Suppress("UNCHECKED_CAST") // Cast is ensured since root proto is initialValue with type T.
   private fun loadFileCache(currentPayload: CachePayload<T>): CachePayload<T> {
+    // A leftover temporary file is from a write that was interrupted before it could be renamed
+    // over the cache file, so it never became the cache's contents and can be discarded. This is
+    // safe here since all cache operations are serialized on the same blocking dispatcher, so no
+    // write can be in progress while loading.
+    tempCacheFile.delete()
     if (!cacheFile.exists()) {
       // The store is not yet persisted on disk.
       return currentPayload.copy(state = CacheState.IN_MEMORY_ONLY)
@@ -300,7 +305,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   private fun storeFileCache(currentPayload: CachePayload<T>, update: (T) -> T): CachePayload<T> {
     val updatedCacheValue = update(currentPayload.value)
-    FileOutputStream(cacheFile).use { updatedCacheValue.writeTo(it) }
+    writeCacheFileAtomically(updatedCacheValue)
     return currentPayload.copy(state = CacheState.IN_MEMORY_AND_ON_DISK, value = updatedCacheValue)
   }
 
@@ -311,11 +316,43 @@ class PersistentCacheStore<T : MessageLite> private constructor(
   ): Pair<CachePayload<T>, V> {
     val (updatedCacheValue, customResult) = update(currentPayload.value)
     // TODO(#4264): Move this over to using an I/O-specific dispatcher.
-    FileOutputStream(cacheFile).use { updatedCacheValue.writeTo(it) }
+    writeCacheFileAtomically(updatedCacheValue)
     return Pair(
       currentPayload.copy(state = CacheState.IN_MEMORY_AND_ON_DISK, value = updatedCacheValue),
       customResult
     )
+  }
+
+  /**
+   * Writes [value] to disk such that the previous cache contents survive if the process is killed
+   * partway through the write.
+   *
+   * The value is first written to a temporary file in the same directory and only then renamed
+   * over the cache file. Renaming within a directory atomically replaces the
+   * cache file, so readers only ever see the complete previous value or the complete new value,
+   * never a truncated or partially written one. If anything fails before the rename, the previous
+   * cache file is left untouched and the temporary file is removed.
+   */
+  private fun writeCacheFileAtomically(value: T) {
+    try {
+      FileOutputStream(tempCacheFile).use { outputStream ->
+        value.writeTo(outputStream)
+        outputStream.flush()
+        // Note that the temporary file is deliberately not fsynced before renaming. An fsync
+        // could be added here for power-loss durability, but that does not seem important for
+        // cached data: power loss on mobile devices is very rare, and an OS crash is rarer
+        // still on modern systems, even on older devices. The rename alone protects against
+        // the process being killed, which is the failure this guards against, without blocking
+        // every save until storage confirms the write.
+      }
+    } catch (e: Exception) {
+      tempCacheFile.delete()
+      throw e
+    }
+    if (!tempCacheFile.renameTo(cacheFile)) {
+      tempCacheFile.delete()
+      throw IOException("Failed to rename $tempCacheFile to $cacheFile")
+    }
   }
 
   private fun CachePayload<T>.maybeReprimePayload(

@@ -443,6 +443,77 @@ class PersistentCacheStoreTest {
   }
 
   @Test
+  fun testCache_update_leavesNoTempFileOnDisk() {
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore.storeDataAsync { TEST_INT_MESSAGE_V1 }
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    // The temporary file used during the write should have been renamed over the cache file.
+    assertThat(storeOp.isCompleted).isTrue()
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isTrue()
+    assertThat(getTempCacheFile(CACHE_NAME_1).exists()).isFalse()
+    verifyDiskCacheHasValue(CACHE_NAME_1, TEST_INT_MESSAGE_V1)
+  }
+
+  @Test
+  fun testCache_updateWithCustomChannel_leavesNoTempFileOnDisk() {
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore.storeDataWithCustomChannelAsync {
+      Pair(TEST_INT_MESSAGE_V1, TEST_INT_V1)
+    }
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    assertThat(storeOp.waitForSuccessfulResult()).isEqualTo(TEST_INT_V1)
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isTrue()
+    assertThat(getTempCacheFile(CACHE_NAME_1).exists()).isFalse()
+    verifyDiskCacheHasValue(CACHE_NAME_1, TEST_INT_MESSAGE_V1)
+  }
+
+  @Test
+  fun testNewCache_leftoverTempFile_readsPreviousDiskValueAndDeletesTempFile() {
+    val cacheStore1 = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore1.storeDataAsync { TEST_INT_MESSAGE_V1 }
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    // Simulate the app being killed while saving a new value: a partially written temporary file
+    // is left behind, but the previous cache file should be untouched.
+    getTempCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
+    val cacheStore2 = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+
+    assertThat(storeOp.isCompleted).isTrue()
+    assertThat(monitorFactory.waitForNextSuccessfulResult(cacheStore2))
+      .isEqualTo(TEST_INT_MESSAGE_V1)
+    assertThat(getTempCacheFile(CACHE_NAME_1).exists()).isFalse()
+  }
+
+  @Test
+  fun testNewCache_onlyLeftoverTempFile_providesInitialValueAndDeletesTempFile() {
+    // Simulate the app being killed during the very first save, before any cache file existed.
+    getTempCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+
+    assertThat(monitorFactory.waitForNextSuccessfulResult(cacheStore)).isEqualToDefaultInstance()
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isFalse()
+    assertThat(getTempCacheFile(CACHE_NAME_1).exists()).isFalse()
+  }
+
+  @Test
+  fun testCache_update_clear_removesCacheAndTempFiles() {
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore.storeDataAsync { TEST_INT_MESSAGE_V1 }
+    testCoroutineDispatchers.advanceUntilIdle()
+    getTempCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
+
+    val clearOp = cacheStore.clearCacheAsync()
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    assertThat(storeOp.isCompleted).isTrue()
+    assertThat(clearOp.isCompleted).isTrue()
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isFalse()
+    assertThat(getTempCacheFile(CACHE_NAME_1).exists()).isFalse()
+  }
+
+  @Test
   fun testNoPrime_noDiskCache_unloadedCache_noNotifyOrLoadedOrDisk() {
     val cacheStore = cacheFactory.create(CACHE_NAME_1, DEFAULT_TEST_MESSAGE)
     subscribeToCacheStoreChanges(cacheStore)
@@ -1618,6 +1689,8 @@ class PersistentCacheStoreTest {
   }
 
   private fun getCacheFile(cacheName: String) = File(context.filesDir, "$cacheName.cache")
+
+  private fun getTempCacheFile(cacheName: String) = File(context.filesDir, "$cacheName.cache.tmp")
 
   private fun deleteCacheFile(cacheName: String) = getCacheFile(cacheName).delete()
 
