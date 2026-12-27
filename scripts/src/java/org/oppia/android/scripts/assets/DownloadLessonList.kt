@@ -129,14 +129,22 @@ class LessonListDownloader(
       println(lessonListOutputFile.path)
       withContext(Dispatchers.IO) {
         lessonListOutputFile.outputStream().bufferedWriter().use {
-          val versions = listResponse.captureVersions().toBuilder().apply {
-            questionsPinned = downloadQuestions
-            addAllTrackedQuestionInfo(
-              androidEndpoint.getQuestionVersions().toSortedMap().map { (id, version) ->
-                QuestionInfo.newBuilder().setId(id).setContentVersion(version).build()
-              }
-            )
-          }.build()
+          val questionTitles = androidEndpoint.getQuestionTitles()
+          val questionVersions = androidEndpoint.getQuestionVersions()
+          val versions = listResponse.captureVersions(androidEndpoint.getSubtopicTitles())
+            .toBuilder()
+            .apply {
+              questionsPinned = downloadQuestions
+              addAllTrackedQuestionInfo(
+                questionVersions.toSortedMap().map { (id, version) ->
+                  QuestionInfo.newBuilder().apply {
+                    this.id = id
+                    this.contentVersion = version
+                    this.title = questionTitles.getValue(id)
+                  }.build()
+                }
+              )
+            }.build()
           TextFormat.printer().print(versions, it)
         }
       }
@@ -186,11 +194,15 @@ class LessonListDownloader(
     }.build()
     private const val CONSOLE_COLUMN_COUNT = 80
 
-    private fun TopicListResponseDto.captureVersions(): DownloadListVersions {
+    private fun TopicListResponseDto.captureVersions(
+      subtopicTitles: Map<Pair<String, Int>, String>
+    ): DownloadListVersions {
       val downloadableTopics = availableTopicsList.filter { availableTopic ->
         availableTopic.availabilityTypeCase == DOWNLOADABLE_TOPIC
       }.map { it.downloadableTopic.topicSummary }
-      val topicInfos = downloadableTopics.map { it.captureVersions() }
+      val topicInfos = downloadableTopics.map { topic ->
+        topic.captureVersions(subtopicTitles)
+      }
 
       // Ensure that duplicate skill structures are actually the same for a given ID.
       val allReferencedSkills =
@@ -207,6 +219,7 @@ class LessonListDownloader(
         SkillInfo.newBuilder().apply {
           this.id = skillId
           this.contentVersion = skillSummary.contentVersion
+          this.title = skillSummary.localizations.resolveTitle(skillSummary.name)
         }.build()
       }
       return DownloadListVersions.newBuilder().apply {
@@ -215,13 +228,21 @@ class LessonListDownloader(
       }.build()
     }
 
-    private fun DownloadableTopicSummaryDto.captureVersions(): TopicInfo {
+    private fun DownloadableTopicSummaryDto.captureVersions(
+      subtopicTitles: Map<Pair<String, Int>, String>
+    ): TopicInfo {
       return TopicInfo.newBuilder().apply {
         this.id = this@captureVersions.id
         this.contentVersion = this@captureVersions.contentVersion
         this.title = this@captureVersions.localizations.resolveTitle(this@captureVersions.name)
         addAllStoryInfo(this@captureVersions.storySummariesList.map { it.captureVersions() })
-        addAllSubtopicInfo(this@captureVersions.subtopicSummariesList.map { it.captureVersion() })
+        addAllSubtopicInfo(
+          this@captureVersions.subtopicSummariesList.map { subtopic ->
+            subtopic.captureVersion(
+              subtopicTitles.getValue(this@captureVersions.id to subtopic.index)
+            )
+          }
+        )
       }.build()
     }
 
@@ -246,10 +267,11 @@ class LessonListDownloader(
       defaultMapping.localizableTextContentMappingMap.getValue(title.contentId)
         .singleLocalizableText.text
 
-    private fun SubtopicSummaryDto.captureVersion(): SubtopicInfo {
+    private fun SubtopicSummaryDto.captureVersion(title: String): SubtopicInfo {
       return SubtopicInfo.newBuilder().apply {
         this.index = this@captureVersion.index
         this.contentVersion = this@captureVersion.contentVersion
+        this.title = title
       }.build()
     }
   }
