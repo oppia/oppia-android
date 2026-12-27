@@ -49,7 +49,7 @@ class TestPlatformParameterConfigRetriever @Inject constructor(
     isFrozen.set(true)
     val baseFlags = prodImpl.loadSupportedFeatureFlags()
     val overrides = computeFlagOverrideProto(baseFlags)
-    return baseFlags.toBuilder().mergeFrom(overrides).build()
+    return PlatformParameterConfigRetrieverProdImpl.applyFeatureFlagOverrides(baseFlags, overrides)
   }
 
   companion object {
