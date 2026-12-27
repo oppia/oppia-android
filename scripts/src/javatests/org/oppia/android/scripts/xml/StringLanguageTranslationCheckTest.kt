@@ -228,6 +228,10 @@ class StringLanguageTranslationCheckTest {
       - shared_string
       - english_only_string
       
+      HINDI (2/10):
+      - shared_string
+      - english_only_string
+
       BRAZILIAN_PORTUGUESE (2/10):
       - shared_string
       - english_only_string
@@ -237,10 +241,6 @@ class StringLanguageTranslationCheckTest {
       - english_only_string
       
       NIGERIAN_PIDGIN (2/10):
-      - shared_string
-      - english_only_string
-
-      HINDI (2/10):
       - shared_string
       - english_only_string
       """.trimIndent().trim()
@@ -270,6 +270,9 @@ class StringLanguageTranslationCheckTest {
       ARABIC (1/5):
       - english_only_string
       
+      HINDI (1/5):
+      - english_only_string
+
       BRAZILIAN_PORTUGUESE (1/5):
       - english_only_string
       
@@ -277,9 +280,6 @@ class StringLanguageTranslationCheckTest {
       - english_only_string
       
       NIGERIAN_PIDGIN (1/5):
-      - english_only_string
-
-      HINDI (1/5):
       - english_only_string
       """.trimIndent().trim()
     )

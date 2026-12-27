@@ -1,5 +1,8 @@
 package org.oppia.android.scripts.xml
 
+import org.oppia.android.app.model.LanguageSupportDefinition
+import org.oppia.android.app.model.OppiaLanguage
+import org.oppia.android.app.model.SupportedLanguages
 import org.oppia.android.scripts.common.RepositoryFile
 import org.w3c.dom.Node
 import org.w3c.dom.NodeList
@@ -17,7 +20,7 @@ class StringResourceParser(private val repoRoot: File) {
   private val documentBuilderFactory by lazy { DocumentBuilderFactory.newInstance() }
 
   /** Returns the [StringFile] corresponding to the base (i.e. untranslated English) strings. */
-  fun retrieveBaseStringFile(): StringFile = translations.getValue(TranslationLanguage.ENGLISH)
+  fun retrieveBaseStringFile(): StringFile = translations.getValue(OppiaLanguage.ENGLISH)
 
   /** Returns the [Set] of all string keys contained within the base strings file. */
   fun retrieveBaseStringNames(): Set<String> = retrieveBaseStringFile().strings.keys
@@ -27,10 +30,15 @@ class StringResourceParser(private val repoRoot: File) {
    * actual translations (i.e. all non-base files--see [retrieveBaseStringFile] for the base
    * strings).
    */
-  fun retrieveAllNonEnglishTranslations(): Map<TranslationLanguage, StringFile> =
-    translations.filter { (language, _) -> language != TranslationLanguage.ENGLISH }
+  fun retrieveAllNonEnglishTranslations(): Map<OppiaLanguage, StringFile> =
+    translations.filter { (language, _) -> language != OppiaLanguage.ENGLISH }
 
-  private fun parseTranslations(): Map<TranslationLanguage, StringFile> {
+  private fun parseTranslations(): Map<OppiaLanguage, StringFile> {
+    val languagesByDirectoryName =
+      loadSupportedLanguages().languageDefinitionsList.filter {
+        it.appStringId.hasAndroidResourcesLanguageId()
+      }.associate { it.computeValuesDirectoryName() to it.language }
+
     // A list of all XML files in the repo to be analyzed.
     val stringFiles = RepositoryFile.collectSearchFiles(
       repoPath = repoRoot.absolutePath,
@@ -38,12 +46,12 @@ class StringResourceParser(private val repoRoot: File) {
     ).filter {
       it.toRelativeString(repoRoot).startsWith("app/") && it.nameWithoutExtension == "strings"
     }.associateBy {
-      checkNotNull(it.parentFile?.name?.let(::findTranslationLanguage)) {
+      checkNotNull(languagesByDirectoryName[it.parentFile?.name]) {
         "Strings file '${it.toRelativeString(repoRoot)}' does not correspond to a known language:" +
           " ${it.parentFile?.name}"
       }
     }.toSortedMap() // Sorted for consistent output.
-    val expectedLanguages = TranslationLanguage.values().toSet()
+    val expectedLanguages = languagesByDirectoryName.values.toSet()
     check(expectedLanguages == stringFiles.keys) {
       "Missing translation strings for language(s):" +
         " ${(expectedLanguages - stringFiles.keys).joinToString() }"
@@ -63,32 +71,6 @@ class StringResourceParser(private val repoRoot: File) {
   }
 
   /**
-   * The language given strings have been translated to/are being represented in.
-   *
-   * @property valuesDirectoryName the name of the resource values directory that is expected to
-   *     contain a strings.xml file for strings related to this language
-   */
-  enum class TranslationLanguage(val valuesDirectoryName: String) {
-    /** Corresponds to Arabic (ar) translations. */
-    ARABIC(valuesDirectoryName = "values-ar"),
-
-    /** Corresponds to Brazilian Portuguese (pt-rBR) translations. */
-    BRAZILIAN_PORTUGUESE(valuesDirectoryName = "values-pt-rBR"),
-
-    /** Corresponds to English (en) translations. */
-    ENGLISH(valuesDirectoryName = "values"),
-
-    /** Corresponds to Swahili (sw) translations. */
-    SWAHILI(valuesDirectoryName = "values-sw"),
-
-    /** Corresponds to Nigerian Pidgin (pcm) translations. */
-    NIGERIAN_PIDGIN(valuesDirectoryName = "values-pcm-rNG"),
-
-    /** Corresponds to Hindi (hi) translations. */
-    HINDI(valuesDirectoryName = "values-hi")
-  }
-
-  /**
    * A record of a specific set of translations corresponding to one language.
    *
    * @property language the language of this string file
@@ -97,19 +79,36 @@ class StringResourceParser(private val repoRoot: File) {
    *     from the strings.xml file
    */
   data class StringFile(
-    val language: TranslationLanguage,
+    val language: OppiaLanguage,
     val file: File,
     val strings: Map<String, String>
   )
 
   private companion object {
+    private const val SUPPORTED_LANGUAGES_PATH =
+      "/org/oppia/android/config/alllanguages/supported_languages.pb"
+
+    private fun loadSupportedLanguages(): SupportedLanguages {
+      val resource = checkNotNull(
+        StringResourceParser::class.java.getResourceAsStream(SUPPORTED_LANGUAGES_PATH)
+      ) { "Failed to find resource: $SUPPORTED_LANGUAGES_PATH." }
+      return resource.use(SupportedLanguages::parseFrom)
+    }
+
+    private fun LanguageSupportDefinition.computeValuesDirectoryName(): String {
+      val languageCode = appStringId.androidResourcesLanguageId.languageCode
+      val regionCode = appStringId.androidResourcesLanguageId.regionCode
+      return when {
+        language == OppiaLanguage.ENGLISH -> "values" // English strings are the app's defaults.
+        regionCode.isEmpty() -> "values-$languageCode"
+        else -> "values-$languageCode-r$regionCode"
+      }
+    }
+
     private fun DocumentBuilderFactory.parseXmlFile(file: File) = newDocumentBuilder().parse(file)
 
     private fun Node.getChildSequence() = childNodes.asSequence()
 
     private fun NodeList.asSequence() = (0 until length).asSequence().map(this::item)
-
-    private fun findTranslationLanguage(valuesDirectoryName: String) =
-      TranslationLanguage.values().find { it.valuesDirectoryName == valuesDirectoryName }
   }
 }

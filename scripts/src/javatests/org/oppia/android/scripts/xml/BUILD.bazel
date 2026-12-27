@@ -20,6 +20,7 @@ kt_jvm_test(
     name = "StringResourceParserTest",
     srcs = ["StringResourceParserTest.kt"],
     deps = [
+        "//model/src/main/proto:languages_java_proto",
         "//scripts/src/java/org/oppia/android/scripts/xml:string_resource_parser",
         "//testing:assertion_helpers",
         "//third_party:com_google_truth_truth",

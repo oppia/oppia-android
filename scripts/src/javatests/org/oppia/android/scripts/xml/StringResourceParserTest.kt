@@ -5,12 +5,12 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import org.oppia.android.scripts.xml.StringResourceParser.TranslationLanguage.ARABIC
-import org.oppia.android.scripts.xml.StringResourceParser.TranslationLanguage.BRAZILIAN_PORTUGUESE
-import org.oppia.android.scripts.xml.StringResourceParser.TranslationLanguage.ENGLISH
-import org.oppia.android.scripts.xml.StringResourceParser.TranslationLanguage.HINDI
-import org.oppia.android.scripts.xml.StringResourceParser.TranslationLanguage.NIGERIAN_PIDGIN
-import org.oppia.android.scripts.xml.StringResourceParser.TranslationLanguage.SWAHILI
+import org.oppia.android.app.model.OppiaLanguage.ARABIC
+import org.oppia.android.app.model.OppiaLanguage.BRAZILIAN_PORTUGUESE
+import org.oppia.android.app.model.OppiaLanguage.ENGLISH
+import org.oppia.android.app.model.OppiaLanguage.HINDI
+import org.oppia.android.app.model.OppiaLanguage.NIGERIAN_PIDGIN
+import org.oppia.android.app.model.OppiaLanguage.SWAHILI
 import org.oppia.android.testing.assertThrows
 import org.w3c.dom.Document
 import org.xml.sax.SAXParseException
@@ -81,8 +81,8 @@ class StringResourceParserTest {
     assertThat(exception)
       .hasMessageThat()
       .contains(
-        "Missing translation strings for language(s): ARABIC, BRAZILIAN_PORTUGUESE, ENGLISH," +
-          " SWAHILI, NIGERIAN_PIDGIN, HINDI"
+        "Missing translation strings for language(s): ARABIC, ENGLISH, HINDI," +
+          " BRAZILIAN_PORTUGUESE, SWAHILI, NIGERIAN_PIDGIN"
       )
   }
 
