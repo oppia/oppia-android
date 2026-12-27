@@ -342,7 +342,7 @@ class DownloadLessonsTest {
     assertThat(topic.title).isEqualTo("Test topic")
     assertThat(topic.subtopicInfoList.single().title).isEqualTo("Practice")
     // Skills currently use this generated default because they do not define a separate name.
-    assertThat(pins.trackedSkillInfoList.single().title).isEqualTo("auto_skill_name_skill_0")
+    assertThat(pins.trackedSkillInfoList.single().title).isEqualTo("<auto_skill_name_skill_0>")
     val story = topic.storyInfoList.single()
     assertThat(story.title).isEqualTo("Test story")
     assertThat(story.chapterInfoList.single().title).isEqualTo("Chapter")
