@@ -50,7 +50,7 @@ runs:
         if [[ ! -f "$ANDROID_HOME/platforms/android-$SDK_VERSION/android.jar" ]]; then
           MISSING_PACKAGES+=("platforms;android-$SDK_VERSION")
         fi
-        if ! grep -qx "Pkg.Revision=$BUILD_TOOLS_VERSION" "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/source.properties" 2>/dev/null; then
+        if ! grep -qFx "Pkg.Revision=$BUILD_TOOLS_VERSION" "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/source.properties" 2>/dev/null; then
           MISSING_PACKAGES+=("build-tools;$BUILD_TOOLS_VERSION")
         fi
         if [[ ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then
