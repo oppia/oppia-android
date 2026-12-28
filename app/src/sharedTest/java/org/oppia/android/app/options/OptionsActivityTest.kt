@@ -3,6 +3,8 @@ package org.oppia.android.app.options
 import android.app.Application
 import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +26,7 @@ import org.oppia.android.app.application.testing.TestingBuildFlavorModule
 import org.oppia.android.app.devoptions.DeveloperOptionsModule
 import org.oppia.android.app.devoptions.DeveloperOptionsStarterModule
 import org.oppia.android.app.model.LegacyProfileId
+import org.oppia.android.app.model.OptionsActivityParams
 import org.oppia.android.app.model.ScreenName
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
 import org.oppia.android.app.shim.ViewBindingShimModule
@@ -61,7 +64,9 @@ import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModu
 import org.oppia.android.domain.question.QuestionModule
 import org.oppia.android.domain.workmanager.WorkManagerConfigurationModule
 import org.oppia.android.testing.OppiaTestRule
+import org.oppia.android.testing.RunOn
 import org.oppia.android.testing.TestLogReportingModule
+import org.oppia.android.testing.TestPlatform
 import org.oppia.android.testing.firebase.TestAuthenticationModule
 import org.oppia.android.testing.junit.InitializeDefaultLocaleRule
 import org.oppia.android.testing.platformparameter.TestPlatformParameterModule
@@ -71,6 +76,7 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProtoExtra
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.LocaleProdModule
 import org.oppia.android.util.logging.CurrentAppScreenNameIntentDecorator.extractCurrentAppScreenName
@@ -85,6 +91,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import javax.inject.Inject
 import javax.inject.Singleton
+
+/** An upper bound on how long the navigation drawer takes to slide open or closed. */
+private const val MAX_DRAWER_ANIMATION_DURATION_MILLIS = 1_000L
 
 /** Tests for [OptionsActivity]. */
 @RunWith(AndroidJUnit4::class)
@@ -127,9 +136,103 @@ class OptionsActivityTest {
     }
   }
 
+  @Test
+  fun testActivity_createIntent_withoutOpenDrawerOnStart_doesNotOpenDrawerOnStart() {
+    val intent = OptionsActivity.createOptionsActivity(
+      context,
+      profileId = LegacyProfileId.newBuilder().setInternalId(0).build(),
+      isFromNavigationDrawer = true
+    )
+
+    val params = intent.getProtoExtra(
+      OptionsActivity.OPTIONS_ACTIVITY_PARAMS_KEY, OptionsActivityParams.getDefaultInstance()
+    )
+    assertThat(params.openDrawerOnStart).isFalse()
+  }
+
+  @Test
+  fun testOptionsActivity_fromNavDrawer_withoutOpenDrawerOnStart_navDrawerIsClosed() {
+    launchOptionsActivityFromNavDrawer(openDrawerOnStart = false).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+
+      scenario.onActivity { activity ->
+        assertThat(activity.getNavigationDrawerLayout().isDrawerVisible(GravityCompat.START))
+          .isFalse()
+      }
+    }
+  }
+
+  @RunOn(TestPlatform.ROBOLECTRIC) // On Espresso, the drawer may have already slid closed.
+  @Test
+  fun testOptionsActivity_fromNavDrawer_openDrawerOnStart_navDrawerIsOpenAfterFirstFrame() {
+    launchOptionsActivityFromNavDrawer(openDrawerOnStart = true).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+
+      scenario.onActivity { activity ->
+        assertThat(activity.getNavigationDrawerLayout().isDrawerOpen(GravityCompat.START)).isTrue()
+      }
+    }
+  }
+
+  @RunOn(TestPlatform.ROBOLECTRIC) // The drawer's animation can only be driven on Robolectric.
+  @Test
+  fun testOptionsActivity_fromNavDrawer_openDrawerOnStart_navDrawerSlidesClosed() {
+    launchOptionsActivityFromNavDrawer(openDrawerOnStart = true).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+
+      scenario.finishNavigationDrawerAnimation()
+
+      scenario.onActivity { activity ->
+        assertThat(activity.getNavigationDrawerLayout().isDrawerVisible(GravityCompat.START))
+          .isFalse()
+      }
+    }
+  }
+
+  @RunOn(TestPlatform.ROBOLECTRIC) // The drawer's animation can only be driven on Robolectric.
+  @Test
+  fun testOptionsActivity_fromNavDrawer_openDrawerOnStart_recreate_navDrawerStaysClosed() {
+    launchOptionsActivityFromNavDrawer(openDrawerOnStart = true).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.finishNavigationDrawerAnimation()
+
+      scenario.recreate()
+      testCoroutineDispatchers.runCurrent()
+
+      // The drawer opens and closes only when the activity is first created.
+      scenario.onActivity { activity ->
+        assertThat(activity.getNavigationDrawerLayout().isDrawerVisible(GravityCompat.START))
+          .isFalse()
+      }
+    }
+  }
+
   private fun setUpTestApplicationComponent() {
     ApplicationProvider.getApplicationContext<TestApplication>().inject(this)
   }
+
+  private fun launchOptionsActivityFromNavDrawer(
+    openDrawerOnStart: Boolean
+  ): ActivityScenario<OptionsActivity> {
+    val intent = OptionsActivity.createOptionsActivity(
+      context,
+      profileId = LegacyProfileId.newBuilder().setInternalId(0).build(),
+      isFromNavigationDrawer = true,
+      openDrawerOnStart = openDrawerOnStart
+    )
+    return ActivityScenario.launch(intent)
+  }
+
+  private fun ActivityScenario<OptionsActivity>.finishNavigationDrawerAnimation() {
+    // Robolectric doesn't run the drawer's animation frames by itself, so move the clock past the
+    // end of the animation, and then have the drawer compute its final position.
+    testCoroutineDispatchers.advanceTimeBy(MAX_DRAWER_ANIMATION_DURATION_MILLIS)
+    onActivity { activity -> activity.getNavigationDrawerLayout().computeScroll() }
+    testCoroutineDispatchers.runCurrent()
+  }
+
+  private fun OptionsActivity.getNavigationDrawerLayout(): DrawerLayout =
+    findViewById(R.id.options_activity_drawer_layout)
 
   private fun runWithLaunchedActivity(testBlock: ActivityScenario<OptionsActivity>.() -> Unit) {
     val intent = OptionsActivity.createOptionsActivity(

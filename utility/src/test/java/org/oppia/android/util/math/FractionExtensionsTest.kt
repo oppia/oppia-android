@@ -706,6 +706,36 @@ class FractionExtensionsTest {
   }
 
   @Test
+  fun testPlus_sameLargeDenominator_returnsReducedSum() {
+    val fraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 100_000
+    }.build()
+
+    val result = fraction + fraction
+
+    assertThat(result).hasNegativePropertyThat().isFalse()
+    assertThat(result).hasNumeratorThat().isEqualTo(1)
+    assertThat(result).hasDenominatorThat().isEqualTo(50_000)
+    assertThat(result).hasWholeNumberThat().isEqualTo(0)
+  }
+
+  @Test
+  fun testPlus_sameLargePowerOfTwoDenominator_returnsReducedSum() {
+    val fraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 65_536
+    }.build()
+
+    val result = fraction + fraction
+
+    assertThat(result).hasNegativePropertyThat().isFalse()
+    assertThat(result).hasNumeratorThat().isEqualTo(1)
+    assertThat(result).hasDenominatorThat().isEqualTo(32_768)
+    assertThat(result).hasWholeNumberThat().isEqualTo(0)
+  }
+
+  @Test
   fun testPlus_oneHalfAndNegativeOneHalf_returnsZero() {
     val lhsFraction = ONE_HALF_FRACTION
     val rhsFraction = NEGATIVE_ONE_HALF_FRACTION
@@ -713,6 +743,25 @@ class FractionExtensionsTest {
     val result = lhsFraction + rhsFraction
 
     assertThat(result).isEqualTo(ZERO_FRACTION)
+  }
+
+  @Test
+  fun testPlus_differentLargeDenominators_returnsExactSum() {
+    val lhsFraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 60_000
+    }.build()
+    val rhsFraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 70_000
+    }.build()
+
+    val result = lhsFraction + rhsFraction
+
+    assertThat(result).hasNegativePropertyThat().isFalse()
+    assertThat(result).hasNumeratorThat().isEqualTo(13)
+    assertThat(result).hasDenominatorThat().isEqualTo(420_000)
+    assertThat(result).hasWholeNumberThat().isEqualTo(0)
   }
 
   @Test
@@ -927,6 +976,25 @@ class FractionExtensionsTest {
     assertThat(result).hasNegativePropertyThat().isTrue()
     assertThat(result).hasNumeratorThat().isEqualTo(2)
     assertThat(result).hasDenominatorThat().isEqualTo(3)
+    assertThat(result).hasWholeNumberThat().isEqualTo(0)
+  }
+
+  @Test
+  fun testMinus_differentLargeDenominators_returnsExactDifference() {
+    val lhsFraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 60_000
+    }.build()
+    val rhsFraction = Fraction.newBuilder().apply {
+      numerator = 1
+      denominator = 70_000
+    }.build()
+
+    val result = lhsFraction - rhsFraction
+
+    assertThat(result).hasNegativePropertyThat().isFalse()
+    assertThat(result).hasNumeratorThat().isEqualTo(1)
+    assertThat(result).hasDenominatorThat().isEqualTo(420_000)
     assertThat(result).hasWholeNumberThat().isEqualTo(0)
   }
 
