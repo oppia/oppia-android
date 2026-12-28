@@ -10,7 +10,10 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.os.Looper
+import android.view.View
 import android.view.ViewGroup
+import android.widget.RadioButton
+import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -459,6 +462,87 @@ class UrlImageParserTest {
     assertThat(shadowCanvas.roundRectPaintHistoryCount).isEqualTo(0)
   }
 
+  @Test
+  @Config(qualifiers = "night")
+  fun testDraw_nightMode_wideSvgInAnswerChoiceNextToRadioButton_fitsWithoutClippingOrSqueezing() {
+    assertWideSvgFitsAnswerChoiceNextToRadioButton(View.LAYOUT_DIRECTION_LTR)
+  }
+
+  @Test
+  @Config(qualifiers = "night")
+  fun testDraw_nightMode_rtlWideSvgInAnswerChoiceNextToRadioButton_fitsWithoutClipping() {
+    assertWideSvgFitsAnswerChoiceNextToRadioButton(View.LAYOUT_DIRECTION_RTL)
+  }
+
+  private fun assertWideSvgFitsAnswerChoiceNextToRadioButton(textLayoutDirection: Int) {
+    val padding = context.resources.getDimensionPixelSize(R.dimen.block_image_background_padding)
+    val maxContentItemPadding =
+      context.resources.getDimensionPixelSize(R.dimen.maximum_content_item_padding)
+    val marginPx = (12 * context.resources.displayMetrics.density).toInt()
+    val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
+    val relativeLayout = RelativeLayout(activity).apply {
+      layoutDirection = textLayoutDirection
+      layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+    }
+    val radioButton = RadioButton(activity).apply {
+      id = View.generateViewId()
+      layoutDirection = textLayoutDirection
+      layoutParams = RelativeLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      )
+    }
+    val answerTextView = TextView(activity).apply {
+      layoutDirection = textLayoutDirection
+      layoutParams = RelativeLayout.LayoutParams(
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT
+      ).apply {
+        addRule(RelativeLayout.END_OF, radioButton.id)
+        marginStart = marginPx
+        marginEnd = marginPx
+      }
+    }
+    relativeLayout.addView(radioButton)
+    relativeLayout.addView(answerTextView)
+    activity.setContentView(relativeLayout)
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+    assertThat(radioButton.width).isGreaterThan(0)
+    val availableAnswerWidth = relativeLayout.width - radioButton.width - 2 * marginPx
+
+    val fakeImageLoader = FakeImageLoader(context, svgWidth = 800, svgHeight = 200)
+    val parser = createUrlImageParser(
+      fakeImageLoader,
+      htmlContentTextView = answerTextView,
+      imageCenterAlign = false
+    )
+    val drawable = parser.loadDrawable("wide_answer_choice.svg", BLOCK_IMAGE)
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+    val shadowCanvas = drawToCanvas(drawable)
+
+    assertThat(drawable.bounds.left).isEqualTo(0)
+    assertThat(drawable.bounds.right).isAtMost(availableAnswerWidth - maxContentItemPadding)
+    assertThat(shadowCanvas.roundRectPaintHistoryCount).isEqualTo(1)
+    assertThat(shadowCanvas.getDrawnRoundRect(0).rect).isEqualTo(RectF(drawable.bounds))
+
+    val innerBounds = fakeImageLoader.lastLoadedBlockDrawable?.bounds
+    assertThat(innerBounds).isEqualTo(
+      Rect(
+        drawable.bounds.left + padding,
+        drawable.bounds.top + padding,
+        drawable.bounds.right - padding,
+        drawable.bounds.bottom - padding
+      )
+    )
+    val aspectRatio = innerBounds!!.width().toFloat() / innerBounds.height().toFloat()
+    assertThat(aspectRatio).isWithin(0.1f).of(800f / 200f)
+  }
+
   private fun createUrlImageParser(imageLoader: ImageLoader): UrlImageParser {
     val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
     val laidOutView = TextView(activity).apply {
@@ -469,6 +553,14 @@ class UrlImageParserTest {
     }
     activity.setContentView(laidOutView)
     Shadows.shadowOf(Looper.getMainLooper()).idle()
+    return createUrlImageParser(imageLoader, laidOutView, imageCenterAlign = true)
+  }
+
+  private fun createUrlImageParser(
+    imageLoader: ImageLoader,
+    htmlContentTextView: TextView,
+    imageCenterAlign: Boolean
+  ): UrlImageParser {
     return UrlImageParser.Factory(
       context,
       gcsPrefix,
@@ -477,11 +569,11 @@ class UrlImageParserTest {
       consoleLogger,
       machineLocale
     ).create(
-      laidOutView,
+      htmlContentTextView,
       gcsResourceName = "test_gcs_bucket",
       entityType = "test_entity_type",
       entityId = "test_entity_id",
-      imageCenterAlign = true
+      imageCenterAlign = imageCenterAlign
     )
   }
 
@@ -492,10 +584,14 @@ class UrlImageParserTest {
     return Shadows.shadowOf(canvas)
   }
 
-  private class FakeImageLoader(private val context: Context) : ImageLoader {
+  private class FakeImageLoader(
+    private val context: Context,
+    svgWidth: Int = 100,
+    svgHeight: Int = 100
+  ) : ImageLoader {
     private val bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
     private val svg = ScalableVectorGraphic(
-      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\" " +
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"$svgWidth\" height=\"$svgHeight\" " +
         "style=\"vertical-align: 0px;\"></svg>"
     )
     var lastLoadedBlockDrawable: BlockPictureDrawable? = null
