@@ -741,6 +741,34 @@ class AndroidLintRunnerTest {
       writeBytes(externalJarBytes)
     }
     val builtInternalPath = "bazel-out/k8-fastbuild/bin/app/libapp.jar"
+    val internalJarBytes = compileJavaSourcesToJar(
+      mapOf(
+        "androidx/annotation/CheckResult.java" to
+          """
+          package androidx.annotation;
+          import java.lang.annotation.Retention;
+          import java.lang.annotation.RetentionPolicy;
+          @Retention(RetentionPolicy.CLASS)
+          public @interface CheckResult {}
+          """.trimIndent(),
+        "org/oppia/android/app/UnchangedInternalApi.java" to
+          """
+          package org.oppia.android.app;
+          import androidx.annotation.CheckResult;
+          public final class UnchangedInternalApi {
+            @CheckResult
+            public static String compute() {
+              return "ok";
+            }
+          }
+          """.trimIndent()
+      )
+    )
+    // Materialize libapp.jar on disk to simulate a warm workspace where the compiled class exists.
+    File(tempFolder.root, builtInternalPath).apply {
+      parentFile?.mkdirs()
+      writeBytes(internalJarBytes)
+    }
     registerCustomCqueryDependencies(
       appDeclaredPaths = listOf(externalJarPath, builtInternalPath)
     )
@@ -789,12 +817,14 @@ class AndroidLintRunnerTest {
 
     assertThrows<IllegalStateException> { analyzer.runAnalysis() }
     val report = File(workDir, "lint-report.xml").readText()
+    val projectDescription = File(workDir, "lint-project-description.xml").readText()
 
     // External dependency in the changed file still resolves and fires CheckResult.
     assertThat(report).contains("id=\"CheckResult\"")
     assertThat(report).contains("ExternalApi.fetch")
-    // In fast mode, unchanged internal sources are omitted from <src> and internal layer JARs
-    // under bazel-out/ are intentionally excluded, so CheckResult cannot resolve the annotation.
+    // Even though libapp.jar exists on disk with compiled UnchangedInternalApi bytecode,
+    // isLintClasspathArtifact() excludes bazel-out/ JARs and fast mode omits unchanged sources.
+    assertThat(projectDescription).doesNotContain("libapp.jar")
     assertThat(report).doesNotContain("UnchangedInternalApi.compute")
   }
 

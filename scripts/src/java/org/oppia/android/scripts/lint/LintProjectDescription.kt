@@ -637,7 +637,7 @@ private class DependencyResolver(
     if (!isFetchedExternalRepoFile(declaredPath)) return false
 
     // Bazel build-rule tool packages (io_bazel_rules_kotlin, remote_java_tools).
-    if (BUILD_TOOL_PACKAGE_FRAGMENTS.any { declaredPath.contains(it) }) return false
+    if (BUILD_TOOL_PACKAGE_FRAGMENTS.any { declaredPath.startsWith("external/$it") }) return false
 
     return true
   }
@@ -667,7 +667,7 @@ private class DependencyResolver(
    */
   fun verifyDeclaredDependencies(layers: List<LayerName>) {
     // Maps each missing declared path to its resolved location & the layers that declare it.
-    val missingArtifacts = linkedMapOf<String, Pair<String, MutableList<String>>>()
+    val missingArtifacts = linkedMapOf<String, Pair<String, MutableSet<String>>>()
     val artifactExtensions = listOf(".${SdkConstants.EXT_AAR}", ".${SdkConstants.EXT_JAR}")
     layers.forEach { layer ->
       getDependenciesWithCache(layer.layerName)
@@ -678,7 +678,7 @@ private class DependencyResolver(
         .forEach { declaredPath ->
           val resolvedPath = pathResolver.computeAbsolutePath(declaredPath)
           if (!File(resolvedPath).exists()) {
-            missingArtifacts.getOrPut(declaredPath) { resolvedPath to mutableListOf<String>() }
+            missingArtifacts.getOrPut(declaredPath) { resolvedPath to linkedSetOf<String>() }
               .second.add(layer.layerName)
           }
         }
@@ -705,7 +705,8 @@ private class DependencyResolver(
         "'bazel fetch' will not restore individual deleted files, so remove the affected " +
         "repository directories listed above from the Bazel output base (or run 'bazel clean " +
         "--expunge'), then re-run lint (affected layers: $affectedLayers). See " +
-        "https://github.com/oppia/oppia-android/wiki/Android-Lint-Check for details.\n" +
+        "https://github.com/oppia/oppia-android/wiki/Android-Lint-Check" +
+        "#dependency-resolution-and-prerequisites for details.\n" +
         "Note that built outputs (e.g. generated proto JARs) are intentionally never used, so " +
         "building targets beforehand does not change the lint classpath."
     )
