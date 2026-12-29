@@ -901,6 +901,9 @@ class BazelClientTest {
     assertThat(dependencies).isEmpty()
   }
 
+  /**
+   * Returns the bazel-bin path relative to the execution root to match `cquery --output=files`.
+   */
   private fun getBazelBinPath(bazelClient: BazelClient): String {
     val bazelInfo = bazelClient.retrieveBazelInfo()
     val bazelBin = File(bazelInfo.getValue("bazel-bin"))
