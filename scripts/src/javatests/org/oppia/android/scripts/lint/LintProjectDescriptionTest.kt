@@ -847,126 +847,13 @@ class LintProjectDescriptionTest {
   }
 
   @Test
-  fun testGenerateProjectDescriptionXml_missingCompileAvoidanceJars_doNotFailFast() {
-    // Compile-avoidance / annotation-processing JARs are build-system intermediates that are
-    // never placed on the Lint classpath; they may not exist even in a warm build.
-    registerCqueryResults(
-      appDeclaredPaths = listOf(
-        "bazel-out/k8-fastbuild/bin/app/app_kt-hjar.jar",
-        "bazel-out/k8-fastbuild/bin/app/app_kt-java-hjar.jar",
-        "bazel-out/k8-fastbuild/bin/app/app_kt.abi.jar",
-        "bazel-out/k8-fastbuild/bin/app/app_kt-native-header.jar",
-        "bazel-out/k8-fastbuild/bin/app/app_kt-kapt-generated-stub.jar",
-        "bazel-out/k8-fastbuild/bin/app/app_kt-gensrc.jar",
-        "bazel-out/k8-fastbuild/bin/app/app_kt-kapt-gensrc.jar",
-        "bazel-out/k8-fastbuild/bin/app/app_kt-java-gensrc.jar"
-      )
-    )
-
-    // None of these paths exist on disk; a broad check would throw IllegalStateException. The
-    // narrowed check must succeed because compile-avoidance JARs are never Lint classpath entries.
-    val xmlContent =
-      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
-
-    assertThat(xmlContent).doesNotContain("<classpath jar=")
-  }
-
-  @Test
-  fun testGenerateProjectDescriptionXml_missingExecConfigJars_doNotFailFast() {
-    // Outputs built in a Bazel exec configuration (k8-opt-exec-*, -exec-/) are build tools,
-    // not application code, and are never on the Lint classpath.
-    registerCqueryResults(
-      appDeclaredPaths = listOf(
-        "bazel-out/k8-opt-exec-2B5CBBC6/bin/external/rules_java/toolchains/platformclasspath.jar",
-        "bazel-out/k8-opt-exec-2B5CBBC6/bin/external/io_bazel_rules_kotlin/kotlin/compiler.jar"
-      )
-    )
-
-    val xmlContent =
-      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
-
-    assertThat(xmlContent).doesNotContain("<classpath jar=")
-  }
-
-  @Test
   fun testGenerateProjectDescriptionXml_missingBuildToolJars_doNotFailFast() {
-    // JARs from Bazel build-rule packages (rules_jvm_external, rules_java,
-    // io_bazel_rules_kotlin, remote_java_tools) are build-system internals that Lint never needs.
+    // JARs from fetched Bazel build-rule packages (io_bazel_rules_kotlin, remote_java_tools) are
+    // build-system internals that Lint never needs.
     registerCqueryResults(
       appDeclaredPaths = listOf(
-        "external/rules_jvm_external/coursier/cli.jar",
-        "external/rules_java/toolchains/java_toolchain.jar",
-        "external/io_bazel_rules_kotlin/kotlin/kotlin-stdlib.jar",
-        "external/remote_java_tools/java_tools.jar"
-      )
-    )
-
-    val xmlContent =
-      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
-
-    assertThat(xmlContent).doesNotContain("<classpath jar=")
-  }
-
-  @Test
-  fun testGenerateProjectDescriptionXml_missingInternalModuleAar_doesNotFailFast() {
-    // Internal module .aar outputs declared by kt_android_library are not external AAR
-    // dependencies and are not consumed by Lint (which models layers via <dep module="..."/>).
-    registerCqueryResults(
-      appDeclaredPaths = listOf(
-        "bazel-out/k8-fastbuild/bin/app/app.aar",
-        "bazel-out/k8-fastbuild/bin/domain/domain.aar"
-      )
-    )
-
-    val xmlContent =
-      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
-
-    assertThat(xmlContent).doesNotContain("<aar file=")
-  }
-
-  @Test
-  fun testGenerateProjectDescriptionXml_missingIntermediateAarJar_doesNotFailFast() {
-    // Intermediate AAR extraction outputs (classes_and_libs_merged.jar) are redundant with the
-    // retained AAR (which already exposes equivalent classes to Lint via its extracted directory).
-    registerCqueryResults(
-      appDeclaredPaths = listOf(
-        "bazel-out/k8-fastbuild/bin/external/maven/androidx/appcompat/appcompat/1.4.0/" +
-          "_aar/appcompat/classes_and_libs_merged.jar",
-        "bazel-out/k8-fastbuild/bin/external/maven/androidx/core/core/1.7.0/" +
-          "_aar/core/classes.jar"
-      )
-    )
-
-    val xmlContent =
-      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
-
-    assertThat(xmlContent).doesNotContain("<classpath jar=")
-  }
-
-  @Test
-  fun testGenerateProjectDescriptionXml_missingExternalAarResourcesJar_doesNotFailFast() {
-    // External AAR synthetic resource JARs are not needed since Lint extracts the AAR's res/ dir.
-    registerCqueryResults(
-      appDeclaredPaths = listOf(
-        "bazel-out/k8-fastbuild/bin/external/maven/androidx/appcompat/appcompat/1.4.0/" +
-          "appcompat-1.4.0_resources.jar"
-      )
-    )
-
-    val xmlContent =
-      lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
-
-    assertThat(xmlContent).doesNotContain("<classpath jar=")
-  }
-
-  @Test
-  fun testGenerateProjectDescriptionXml_missingTestRunnerBinaryJar_doesNotFailFast() {
-    // Test runner executable JARs (_test.jar, _deploy.jar) are terminal targets, not classpath
-    // JARs.
-    registerCqueryResults(
-      appDeclaredPaths = listOf(
-        "bazel-out/k8-fastbuild/bin/app/src_test_java_org_oppia_android_app_ActivityTest_test.jar",
-        "bazel-out/k8-fastbuild/bin/app/src_test_java_org_oppia_android_app_ActivityTest_deploy.jar"
+        "external/io_bazel_rules_kotlin/src/main/kotlin/io/bazel/kotlin/compiler/compiler.jar",
+        "external/remote_java_tools/java_tools/JavaBuilder_deploy.jar"
       )
     )
 
@@ -979,7 +866,7 @@ class LintProjectDescriptionTest {
   @Test
   fun testGenerateProjectDescriptionXml_externalDeployJar_isRetainedOnClasspath() {
     // External prebuilt deploy JARs (e.g. external/android_tools/all_android_tools_deploy.jar)
-    // must not be treated as internal test runner binaries; they are retained on the classpath.
+    // are retained on the classpath.
     val externalDeployJar = "external/android_tools/all_android_tools_deploy.jar"
     createExternalJar(externalDeployJar)
     registerCqueryResults(appDeclaredPaths = listOf(externalDeployJar))
@@ -994,15 +881,26 @@ class LintProjectDescriptionTest {
   @Test
   fun testGenerateProjectDescriptionXml_missingBuildOutputs_doNotFailFast() {
     // Outputs under bazel-out only exist once their specific producing target is built (and
-    // cquery deps(//app:*) declares them for every test target too), so they can't be a
-    // precondition for running Lint. Only fetched 'external/' repository files are verified.
+    // cquery deps(//app:*) declares them for every test target too), so they are never used or
+    // validated. Only fetched 'external/' repository files (excluding dummy.jar) are verified.
     registerCqueryResults(
       appDeclaredPaths = listOf(
-        "bazel-out/k8-fastbuild/bin/domain/domain_kt.jar",
+        "bazel-out/k8-fastbuild/bin/app/app_kt-hjar.jar",
+        "bazel-out/k8-fastbuild/bin/app/app_kt.abi.jar",
+        "bazel-out/k8-fastbuild/bin/app/app_kt-kapt-generated-stub.jar",
         "bazel-out/k8-fastbuild/bin/app/app_kt-kapt-generated-class.jar",
+        "bazel-out/k8-fastbuild/bin/app/app.aar",
+        "bazel-out/k8-fastbuild/bin/domain/domain_kt.jar",
         "bazel-out/k8-fastbuild/bin/app/src/test/java/org/oppia/android/app/FooTest_lib_kt.jar",
-        "bazel-out/k8-fastbuild/bin/app/libsrc/sharedTest/java/org/oppia/android/app/BarTest.jar",
+        "bazel-out/k8-fastbuild/bin/app/src_test_java_org_oppia_android_app_ActivityTest_test.jar",
+        "bazel-out/k8-fastbuild/bin/app/src_test_java_org_oppia_android_app_ActivityTest_" +
+          "deploy.jar",
+        "bazel-out/k8-fastbuild/bin/external/maven/androidx/appcompat/appcompat/1.4.0/" +
+          "_aar/appcompat/classes_and_libs_merged.jar",
+        "bazel-out/k8-fastbuild/bin/external/maven/androidx/appcompat/appcompat/1.4.0/" +
+          "appcompat-1.4.0_resources.jar",
         "bazel-out/k8-fastbuild/bin/external/maven/missing/missing-1.0.aar",
+        "bazel-out/k8-opt-exec-2B5CBBC6/bin/external/rules_java/toolchains/platformclasspath.jar",
         "external/androidsdk/dummy.jar"
       )
     )
@@ -1011,18 +909,19 @@ class LintProjectDescriptionTest {
       lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml().readText()
 
     assertThat(xmlContent).doesNotContain("<classpath jar=")
+    assertThat(xmlContent).doesNotContain("<aar file=")
   }
 
   @Test
   fun testGenerateProjectDescriptionXml_missingLintClasspathJar_stillFailsFast() {
-    // A regular application JAR (e.g. a generated proto JAR) is a Lint classpath entry and must
-    // trigger a fail-fast when it is missing, even if compile-avoidance JARs are also declared.
+    // A missing fetched external/ JAR is a required Lint classpath entry and must trigger a
+    // fail-fast, even when excluded bazel-out/ outputs are also declared.
     registerCqueryResults(
       appDeclaredPaths = listOf(
-        // These compile-avoidance JARs are excluded and must not trigger the check.
+        // These bazel-out/ outputs are excluded and must not trigger the check.
         "bazel-out/k8-fastbuild/bin/app/app_kt-hjar.jar",
         "bazel-out/k8-fastbuild/bin/app/app_kt.abi.jar",
-        // This is a genuine Lint classpath entry that is missing.
+        // This is a fetched external/ Lint classpath entry that is missing.
         "external/lib/missing-1.0.jar"
       )
     )
@@ -1035,7 +934,7 @@ class LintProjectDescriptionTest {
     assertThat(exception).hasMessageThat().contains("1 AAR/JAR artifact(s)")
     assertThat(exception).hasMessageThat()
       .contains("external/lib/missing-1.0.jar")
-    // The compile-avoidance JARs must not appear in the error message.
+    // The excluded bazel-out/ JARs must not appear in the error message.
     assertThat(exception).hasMessageThat().doesNotContain("app_kt-hjar.jar")
     assertThat(exception).hasMessageThat().doesNotContain("app_kt.abi.jar")
   }
@@ -1118,6 +1017,8 @@ class LintProjectDescriptionTest {
         return extractClasspathJars(description.generateProjectDescriptionXml().readText())
       }
 
+      // Ensure each iteration starts from a genuinely clean state without prior built outputs.
+      builtOutputs.forEach { File(tempFolder.root, it).delete() }
       val cleanClasspath = resolveClasspath("clean")
       // Simulate a previously built workspace: the declared build outputs now exist.
       builtOutputs.forEach { createJarAtRepoRelativePath(it) }
@@ -1131,27 +1032,68 @@ class LintProjectDescriptionTest {
   }
 
   @Test
-  fun testGenerateProjectDescriptionXml_dependencyBuiltAfterFailedRun_laterRunSucceeds() {
+  fun testGenerateProjectDescriptionXml_missingFetchedArtifactRestored_laterRunSucceeds() {
     val declaredJar = "external/lib/lib-1.0.jar"
     registerCqueryResults(appDeclaredPaths = listOf(declaredJar))
 
-    // Simulates a clean workspace: the declared artifact has not been built yet.
+    // Simulates a missing fetched external artifact.
     assertThrows<IllegalStateException> {
       lintProjectDescriptionWithFakeExecutor.generateProjectDescriptionXml()
     }
 
-    // Simulates a subsequent warm workspace: the artifact now exists. A fresh run (as happens for
+    // Simulates restoring the missing fetched artifact: it now exists. A fresh run (as happens for
     // each script invocation) must resolve it without relying on any state from the failed run.
     createExternalJar(declaredJar)
-    val warmDescription = LintProjectDescription(
+    val restoredDescription = LintProjectDescription(
       repoRoot = tempFolder.root,
-      workingDirectory = tempFolder.newFolder("warm-working-directory"),
+      workingDirectory = tempFolder.newFolder("restored-working-directory"),
       commandExecutor = fakeCommandExecutor
     )
-    val xmlContent = warmDescription.generateProjectDescriptionXml().readText()
+    val xmlContent = restoredDescription.generateProjectDescriptionXml().readText()
 
     val expectedJar = File(tempFolder.root, "bazel-out/$declaredJar").absolutePath
     assertThat(xmlContent).contains("<classpath jar=\"$expectedJar\"/>")
+  }
+
+  @Test
+  fun testGenerateProjectDescriptionXml_manyExternalDependencies_callsBazelInfoConstantTimes() {
+    fun countBazelInfoCalls(label: String, externalJars: List<String>): Int {
+      externalJars.forEach { createExternalJar(it) }
+      var infoCalls = 0
+      val countingExecutor = FakeCommandExecutor()
+      countingExecutor.registerHandler("bazel") { _, args, outputStream, _ ->
+        when {
+          args.contains("cquery") && args.any { it.startsWith("deps(//") } -> {
+            externalJars.forEach { outputStream.println(it) }
+            0
+          }
+          args.contains("info") -> {
+            infoCalls++
+            outputStream.println("output_base: ${tempFolder.root.absolutePath}/bazel-out")
+            outputStream.println("java-home: /usr/lib/jvm/java-11")
+            outputStream.println("java-runtime: OpenJDK Runtime Environment (build 11.0.16+8-post)")
+            0
+          }
+          else -> 0
+        }
+      }
+      val description = LintProjectDescription(
+        repoRoot = tempFolder.root,
+        workingDirectory = tempFolder.newFolder("info-count-$label"),
+        commandExecutor = countingExecutor
+      )
+      description.generateProjectDescriptionXml()
+      return infoCalls
+    }
+
+    val fewJars = (1..2).map { "external/lib_few/lib-few-$it.jar" }
+    val manyJars = (1..15).map { "external/lib_many/lib-many-$it.jar" }
+
+    val infoCallsForFew = countBazelInfoCalls("few", fewJars)
+    val infoCallsForMany = countBazelInfoCalls("many", manyJars)
+
+    assertThat(infoCallsForMany).isEqualTo(infoCallsForFew)
+    assertThat(infoCallsForMany).isAtMost(2)
   }
 
   /**

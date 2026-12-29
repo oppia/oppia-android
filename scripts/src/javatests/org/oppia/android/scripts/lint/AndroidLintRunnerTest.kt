@@ -698,9 +698,104 @@ class AndroidLintRunnerTest {
     // External symbol resolution must fire CheckResult in both clean and warm workspaces.
     assertThat(cleanReport).contains("id=\"CheckResult\"")
     assertThat(cleanReport).contains("ExternalApi.fetch")
-    // Clean and warm classpaths and lint findings must be identical.
+    // Generated proto JARs under bazel-out/ are intentionally excluded by the external-only
+    // policy so clean and warm classpaths stay deterministic. Assert this limitation explicitly so
+    // it is visible rather than silently passing with an incomplete classpath.
+    assertThat(cleanClasspath.none { it.contains("libgenerated_proto-lite.jar") }).isTrue()
+    assertThat(cleanReport).doesNotContain("GeneratedProto.getCode")
+    // Clean and warm classpaths and lint findings are identical by design because the bazel-out/
+    // outputs created in the warm step are excluded by isLintClasspathArtifact().
     assertThat(warmClasspath).containsExactlyElementsIn(cleanClasspath)
     assertThat(warmReport).isEqualTo(cleanReport)
+  }
+
+  @Test
+  fun testAndroidLintAnalyzer_fastMode_unchangedInternalDeclaration_documentsLimitation() {
+    setupProjectStructure()
+    val externalJarBytes = compileJavaSourcesToJar(
+      mapOf(
+        "androidx/annotation/CheckResult.java" to
+          """
+          package androidx.annotation;
+          import java.lang.annotation.Retention;
+          import java.lang.annotation.RetentionPolicy;
+          @Retention(RetentionPolicy.CLASS)
+          public @interface CheckResult {}
+          """.trimIndent(),
+        "com/example/extlib/ExternalApi.java" to
+          """
+          package com.example.extlib;
+          import androidx.annotation.CheckResult;
+          public final class ExternalApi {
+            @CheckResult
+            public static String fetch() {
+              return "ok";
+            }
+          }
+          """.trimIndent()
+      )
+    )
+    val externalJarPath = "external/ext_lib/ext-lib-1.0.jar"
+    File(File(tempFolder.root, "bazel-out"), externalJarPath).apply {
+      parentFile?.mkdirs()
+      writeBytes(externalJarBytes)
+    }
+    val builtInternalPath = "bazel-out/k8-fastbuild/bin/app/libapp.jar"
+    registerCustomCqueryDependencies(
+      appDeclaredPaths = listOf(externalJarPath, builtInternalPath)
+    )
+    // Annotated declaration lives in an unchanged internal file (not in changedFiles).
+    createFileWithContent(
+      "app/src/main/java/org/oppia/android/app/UnchangedInternalApi.kt",
+      """
+      package org.oppia.android.app
+
+      import androidx.annotation.CheckResult
+
+      object UnchangedInternalApi {
+        @CheckResult
+        fun compute(): String = "ok"
+      }
+      """
+    )
+    val changedFile = "app/src/main/java/org/oppia/android/app/ChangedCaller.kt"
+    createFileWithContent(
+      changedFile,
+      """
+      package org.oppia.android.app
+
+      import com.example.extlib.ExternalApi
+
+      class ChangedCaller {
+        fun trigger() {
+          ExternalApi.fetch()
+          UnchangedInternalApi.compute()
+        }
+      }
+      """
+    )
+
+    val workDir = tempFolder.newFolder("fast-unchanged-workdir")
+    val analyzer = AndroidLintAnalyzer(
+      commandExecutor = fakeCommandExecutor,
+      workingDirectory = workDir,
+      exemptionProtoPath = "${tempFolder.root}/$pathToProtoBinary",
+      repoRoot = tempFolder.root,
+      reportUnusedEnum = false,
+      checks = listOf("CheckResult"),
+      changedFiles = setOf(changedFile),
+      additionalDisabledChecks = LintCheckCatalog.computeChecksToDisableInIncrementalRun()
+    )
+
+    assertThrows<IllegalStateException> { analyzer.runAnalysis() }
+    val report = File(workDir, "lint-report.xml").readText()
+
+    // External dependency in the changed file still resolves and fires CheckResult.
+    assertThat(report).contains("id=\"CheckResult\"")
+    assertThat(report).contains("ExternalApi.fetch")
+    // In fast mode, unchanged internal sources are omitted from <src> and internal layer JARs
+    // under bazel-out/ are intentionally excluded, so CheckResult cannot resolve the annotation.
+    assertThat(report).doesNotContain("UnchangedInternalApi.compute")
   }
 
   private fun registerCustomCqueryDependencies(appDeclaredPaths: List<String>) {
