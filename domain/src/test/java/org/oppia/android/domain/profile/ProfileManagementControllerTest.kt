@@ -748,10 +748,8 @@ class ProfileManagementControllerTest {
     setUpTestApplicationComponent()
     addTestProfiles()
 
-    val pngBytes = createTestAvatarPngBytes()
     val testUri = Uri.parse("content://org.oppia.android.test.avatar/null-exif.png")
     NullableOpenInputStreamShadowContentResolver.nullExifTestUri = testUri
-    NullableOpenInputStreamShadowContentResolver.firstCallBytes = pngBytes
     NullableOpenInputStreamShadowContentResolver.callCount = 0
 
     try {
@@ -765,10 +763,9 @@ class ProfileManagementControllerTest {
       monitorFactory.waitForNextSuccessfulResult(updateProvider)
       val profile = monitorFactory.waitForNextSuccessfulResult(profileProvider)
       assertThat(profile.avatar.avatarImageUri).isNotEmpty()
-      assertThat(context.contentResolver.openInputStream(testUri)).isNull()
+      assertThat(NullableOpenInputStreamShadowContentResolver.callCount).isEqualTo(1)
     } finally {
       NullableOpenInputStreamShadowContentResolver.nullExifTestUri = null
-      NullableOpenInputStreamShadowContentResolver.firstCallBytes = null
       NullableOpenInputStreamShadowContentResolver.callCount = 0
     }
   }
@@ -2460,17 +2457,15 @@ class ProfileManagementControllerTest {
   class NullableOpenInputStreamShadowContentResolver {
     companion object {
       var nullExifTestUri: Uri? = null
-      var firstCallBytes: ByteArray? = null
       var callCount = 0
     }
 
     @Implementation
     fun openInputStream(uri: Uri): InputStream? {
-      return if (uri == nullExifTestUri && callCount++ == 0) {
-        firstCallBytes?.let(::ByteArrayInputStream)
-      } else {
-        null
+      if (uri == nullExifTestUri) {
+        callCount++
       }
+      return null
     }
   }
 }
