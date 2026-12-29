@@ -5,7 +5,7 @@ a feature behind a feature flag, how the feature moves through the release pipel
 request that it be enabled in production.
 
 **For the technical mechanics of creating a flag** (constants, Dagger wiring, analytics logging),
-see the [Platform Parameters & Feature Flags](Platform-Parameters-&-Feature-Flags.md) wiki.
+see the [Platform Parameters & Feature Flags](https://github.com/oppia/oppia-android/wiki/Platform-Parameters-&-Feature-Flags) wiki.
 
 ---
 
@@ -32,7 +32,7 @@ Use a feature flag when your change:
 
 ### Gating code behind a flag
 
-After [creating the flag constant and Dagger binding](Platform-Parameters-&-Feature-Flags.md#how-to-create-a-feature-flag),
+After [creating the flag constant and Dagger binding](https://github.com/oppia/oppia-android/wiki/Platform-Parameters-&-Feature-Flags#how-to-create-a-feature-flag),
 inject the flag into any class that has a guarded entry point and check it before executing
 feature-specific logic:
 
@@ -60,7 +60,7 @@ class SomeController @Inject constructor(
 ### Writing tests
 
 Test both states of the flag. See
-[How to write tests related to Platform Parameters](Platform-Parameters-&-Feature-Flags.md#how-to-write-tests-related-to-platform-parameters)
+[How to write tests related to Platform Parameters](https://github.com/oppia/oppia-android/wiki/Platform-Parameters-&-Feature-Flags#how-to-write-tests-related-to-platform-parameters)
 for the full test setup patterns. At minimum:
 
 ```kotlin
@@ -155,7 +155,7 @@ modifying the corresponding override file and shipping a new binary for that fla
 - **Production (GA)**: [`ga/feature_flags_overrides.textproto`](../config/src/java/org/oppia/android/config/platform/featureoverrides/ga/feature_flags_overrides.textproto)
 
 This means flag enablement is tied to the binary release cycle. For the binary release timeline
-(branch cut dates, alpha/beta/GA dates), refer to the [Release Playbook](Release-Playbook.md).
+(branch cut dates, alpha/beta/GA dates), refer to the [Release Playbook](https://github.com/oppia/oppia-android/wiki/Release-Playbook).
 
 ---
 
@@ -188,7 +188,7 @@ Production enablement happens as part of the monthly release cycle. If your requ
 **before the GA rollout step**, the coordinator will enable your flag during that cycle's GA
 rollout. If it arrives after, it targets the next release.
 
-Check the [Release Playbook](Release-Playbook.md) for the current cycle's GA date.
+Check the [Release Playbook](https://github.com/oppia/oppia-android/wiki/Release-Playbook) for the current cycle's GA date.
 
 ### After production enablement
 
