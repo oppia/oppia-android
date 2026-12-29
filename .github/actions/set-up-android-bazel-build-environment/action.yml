@@ -50,8 +50,19 @@ runs:
         if [[ ! -f "$ANDROID_HOME/platforms/android-$SDK_VERSION/android.jar" ]]; then
           MISSING_PACKAGES+=("platforms;android-$SDK_VERSION")
         fi
-        if ! grep -qFx "Pkg.Revision=$BUILD_TOOLS_VERSION" "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/source.properties" 2>/dev/null; then
+        BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
+        # Bazel's android_sdk_repository uses these files from the build tools, so also check that
+        # they exist in case the build tools are only partly installed.
+        MISSING_BUILD_TOOLS_FILES=()
+        for file in aapt aapt2 aidl zipalign lib/apksigner.jar; do
+          if [[ ! -f "$BUILD_TOOLS_DIR/$file" ]]; then
+            MISSING_BUILD_TOOLS_FILES+=("$file")
+          fi
+        done
+        if ! grep -qFx "Pkg.Revision=$BUILD_TOOLS_VERSION" "$BUILD_TOOLS_DIR/source.properties" 2>/dev/null; then
           MISSING_PACKAGES+=("build-tools;$BUILD_TOOLS_VERSION")
+        elif [[ ${#MISSING_BUILD_TOOLS_FILES[@]} -gt 0 ]]; then
+          MISSING_PACKAGES+=("build-tools;$BUILD_TOOLS_VERSION (missing ${MISSING_BUILD_TOOLS_FILES[*]})")
         fi
         if [[ ! -x "$ANDROID_HOME/platform-tools/adb" ]]; then
           MISSING_PACKAGES+=("platform-tools")
