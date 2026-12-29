@@ -3,6 +3,7 @@ package org.oppia.android.app.player.exploration
 import android.app.Application
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
+import android.os.Looper
 import android.text.Spannable
 import android.text.TextUtils
 import android.text.style.ClickableSpan
@@ -174,6 +175,7 @@ import org.oppia.android.util.parser.html.HtmlParserEntityTypeModule
 import org.oppia.android.util.parser.image.GlideImageLoaderModule
 import org.oppia.android.util.parser.image.ImageParsingModule
 import org.oppia.android.util.profile.toProfileIdPreservingZero
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import java.io.IOException
@@ -1790,6 +1792,52 @@ class ExplorationActivityTest {
       pressRevealHintButton(hintPosition = 0)
       // Check whether expand list icon is clickable or not.
       onView(withId(R.id.expand_hint_list_icon)).check(matches(not(isClickable())))
+    }
+    explorationDataController.stopPlayingExploration(isCompletion = false)
+  }
+
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC) // TODO(#3858): Enable for Espresso.
+  fun testExpActivity_wrongAnswer_announcesFeedbackForAccessibility() {
+    markAllSpotlightsSeen()
+    runWithLaunchedActivityAndStartedExploration(
+      TEST_CLASSROOM_ID_0,
+      TEST_TOPIC_ID_0,
+      TEST_STORY_ID_0,
+      TEST_EXPLORATION_ID_2,
+      shouldSavePartialProgress = false
+    ) {
+      clickContinueButton()
+      fakeAccessibilityService.setScreenReaderEnabled(true)
+      fakeAccessibilityService.resetLatestAnnouncement()
+
+      submitFractionAnswer(answerText = "1/3")
+      shadowOf(Looper.getMainLooper()).idleFor(1_000L, TimeUnit.MILLISECONDS)
+
+      val announcement = fakeAccessibilityService.getLatestAnnouncement()?.toString()
+      assertThat(announcement).isNotEmpty()
+      assertThat(announcement).doesNotContain("<")
+      assertThat(announcement).doesNotContain(">")
+    }
+    explorationDataController.stopPlayingExploration(isCompletion = false)
+  }
+
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC) // TODO(#3858): Enable for Espresso.
+  fun testExpActivity_fractionInputErrorView_hasPoliteAccessibilityLiveRegion() {
+    markAllSpotlightsSeen()
+    runWithLaunchedActivityAndStartedExploration(
+      TEST_CLASSROOM_ID_0,
+      TEST_TOPIC_ID_0,
+      TEST_STORY_ID_0,
+      TEST_EXPLORATION_ID_2,
+      shouldSavePartialProgress = false
+    ) {
+      clickContinueButton()
+
+      onView(withId(R.id.fraction_input_error)).check { view, _ ->
+        assertThat(view.accessibilityLiveRegion).isEqualTo(View.ACCESSIBILITY_LIVE_REGION_POLITE)
+      }
     }
     explorationDataController.stopPlayingExploration(isCompletion = false)
   }

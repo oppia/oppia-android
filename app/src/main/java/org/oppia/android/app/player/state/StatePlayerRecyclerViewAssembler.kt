@@ -3,6 +3,7 @@ package org.oppia.android.app.player.state
 import android.app.Application
 import android.content.Context
 import android.graphics.Typeface
+import android.text.Editable
 import android.view.View
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.AlphaAnimation
@@ -111,20 +112,24 @@ import org.oppia.android.domain.translation.TranslationController
 import org.oppia.android.util.accessibility.AccessibilityService
 import org.oppia.android.util.logging.ConsoleLogger
 import org.oppia.android.util.parser.html.CUSTOM_CONCEPT_CARD_TAG
+import org.oppia.android.util.parser.html.CUSTOM_CONCEPT_CARD_TEXT_VALUE
 import org.oppia.android.util.parser.html.CUSTOM_IMG_TAG
 import org.oppia.android.util.parser.html.CUSTOM_LIST_LI_TAG
 import org.oppia.android.util.parser.html.CUSTOM_LIST_OL_TAG
 import org.oppia.android.util.parser.html.CUSTOM_LIST_UL_TAG
 import org.oppia.android.util.parser.html.CUSTOM_MATH_TAG
 import org.oppia.android.util.parser.html.ConceptCardTagHandler
+import org.oppia.android.util.parser.html.CustomHtmlContentHandler
 import org.oppia.android.util.parser.html.HtmlParser
 import org.oppia.android.util.parser.html.ImageTagHandler
 import org.oppia.android.util.parser.html.LiTagHandler
 import org.oppia.android.util.parser.html.MathTagHandler
+import org.oppia.android.util.parser.html.getJsonStringValue
 import org.oppia.android.util.platformparameter.EnableFlashbackSupport
 import org.oppia.android.util.platformparameter.EnableLessonProgressVisualization
 import org.oppia.android.util.platformparameter.PlatformParameterValue
 import org.oppia.android.util.threading.BackgroundDispatcher
+import org.xml.sax.Attributes
 import javax.inject.Inject
 
 private typealias AudioUiManagerRetriever = () -> AudioUiManager?
@@ -250,7 +255,29 @@ class StatePlayerRecyclerViewAssembler private constructor(
       context.applicationContext as Application,
     )
   )
+  // For spoken feedback announcements, read the concept card's visible link text (e.g.
+  // "refresher lesson") rather than its internal skill ID.
+  private val feedbackAnnouncementTagHandlers = customTagHandlers + (
+    CUSTOM_CONCEPT_CARD_TAG to object :
+      CustomHtmlContentHandler.CustomTagHandler,
+      CustomHtmlContentHandler.ContentDescriptionProvider {
+      override fun handleTag(
+        attributes: Attributes,
+        openIndex: Int,
+        closeIndex: Int,
+        output: Editable,
+        imageRetriever: CustomHtmlContentHandler.ImageRetriever?
+      ) {}
+
+      override fun getContentDescription(attributes: Attributes): String {
+        return attributes.getJsonStringValue(CUSTOM_CONCEPT_CARD_TEXT_VALUE).orEmpty()
+      }
+    }
+    )
   private val isSplitView = ObservableField<Boolean>(false)
+  private var currentWrittenTranslationContext: WrittenTranslationContext =
+    WrittenTranslationContext.getDefaultInstance()
+  private var pendingFeedbackAnnouncement: Runnable? = null
 
   override fun onConceptCardLinkClicked(view: View, skillId: String) {
     ConceptCardFragment.bringToFrontOrCreateIfNew(skillId, profileId, fragment.childFragmentManager)
@@ -267,6 +294,7 @@ class StatePlayerRecyclerViewAssembler private constructor(
     isSplitView: Boolean
   ): Pair<List<StateItemViewModel>, List<StateItemViewModel>> {
     this.isSplitView.set(isSplitView)
+    currentWrittenTranslationContext = ephemeralState.writtenTranslationContext
     updatePendingLessonProgressAnimation(ephemeralState)
 
     val hasPreviousState = ephemeralState.hasPreviousState
@@ -769,6 +797,39 @@ class StatePlayerRecyclerViewAssembler private constructor(
         resourceHandler.getStringInLocale(R.string.correct)
       )
     }
+  }
+
+  /**
+   * Announces the specified answer feedback to screen readers (such as TalkBack) if it contains
+   * non-blank text.
+   *
+   * HTML tags are stripped so the screen reader speaks plain text. The announcement is slightly
+   * delayed so it is not interrupted by the RecyclerView focus/content events emitted right after
+   * answer submission (such as "Incorrect submitted answer" or "Submit"). Call this immediately
+   * after an answer submission so old feedback is not re-announced on scroll or configuration
+   * change.
+   */
+  fun announceAnswerFeedback(feedback: SubtitledHtml) {
+    val feedbackHtml =
+      translationController.extractString(feedback, currentWrittenTranslationContext)
+    if (feedbackHtml.isBlank()) return
+    val targetView = congratulationsTextView ?: fragment.view ?: return
+    val plainTextFeedback =
+      CustomHtmlContentHandler.getContentDescription(
+        feedbackHtml,
+        feedbackAnnouncementTagHandlers
+      ).trim()
+    if (plainTextFeedback.isEmpty()) return
+
+    pendingFeedbackAnnouncement?.let(targetView::removeCallbacks)
+    val runnable = Runnable {
+      pendingFeedbackAnnouncement = null
+      if (fragment.isAdded && targetView.isAttachedToWindow) {
+        accessibilityService.announceForAccessibilityForView(targetView, plainTextFeedback)
+      }
+    }
+    pendingFeedbackAnnouncement = runnable
+    targetView.postDelayed(runnable, FEEDBACK_ANNOUNCEMENT_DELAY_MS)
   }
 
   /** Shows confetti when the learner reaches the end of an exploration session. */
@@ -2154,6 +2215,10 @@ class StatePlayerRecyclerViewAssembler private constructor(
   }
 
   private companion object {
+    // Delay slightly so TalkBack finishes announcing the submitted answer / submit button events
+    // before reading the feedback, preventing the feedback announcement from being cut off.
+    private const val FEEDBACK_ANNOUNCEMENT_DELAY_MS = 800L
+
     private fun UserAnswer.hasAnswerToDisplayToUser(): Boolean {
       return when (textualAnswerCase) {
         UserAnswer.TextualAnswerCase.HTML_ANSWER -> htmlAnswer.isNotEmpty()

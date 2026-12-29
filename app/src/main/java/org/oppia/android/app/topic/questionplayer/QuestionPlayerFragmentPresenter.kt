@@ -304,6 +304,7 @@ class QuestionPlayerFragmentPresenter @Inject constructor(
           recyclerViewAssembler.showCelebrationOnCorrectAnswer(result.feedback)
         } else {
           questionViewModel.setCanSubmitAnswer(canSubmitAnswer = false)
+          recyclerViewAssembler.announceAnswerFeedback(result.feedback)
         }
       }
     )

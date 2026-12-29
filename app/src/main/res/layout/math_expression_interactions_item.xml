@@ -37,6 +37,7 @@
     <TextView
       android:id="@+id/math_expression_input_error"
       style="@style/InputInteractionErrorTextView"
+      android:accessibilityLiveRegion="polite"
       android:text="@{viewModel.errorMessage}"
       android:textColor="@color/component_color_shared_input_error_color"
       android:visibility="@{viewModel.errorMessage.length()>0? View.VISIBLE : View.GONE}"
