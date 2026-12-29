@@ -32,10 +32,6 @@ android_lint_exemption: {
   lint_issue_id: NOTIFY_DATA_SET_CHANGED
 }
 android_lint_exemption: {
-  exempted_file_path: "app/src/main/java/org/oppia/android/app/profile/ProfileChooserFragmentPresenter.kt"
-  lint_issue_id: SWITCH_INT_DEF
-}
-android_lint_exemption: {
   exempted_file_path: "app/src/main/java/org/oppia/android/app/recyclerview/BindableAdapter.kt"
   lint_issue_id: NOTIFY_DATA_SET_CHANGED
 }
