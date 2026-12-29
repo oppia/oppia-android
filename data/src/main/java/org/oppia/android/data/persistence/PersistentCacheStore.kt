@@ -2,6 +2,7 @@ package org.oppia.android.data.persistence
 
 import android.app.Application
 import androidx.annotation.GuardedBy
+import androidx.core.util.AtomicFile
 import com.google.protobuf.MessageLite
 import kotlinx.coroutines.Deferred
 import org.oppia.android.app.model.LegacyProfileId
@@ -11,8 +12,6 @@ import org.oppia.android.util.data.DataProvider
 import org.oppia.android.util.data.InMemoryBlockingCache
 import org.oppia.android.util.profile.DirectoryManagementUtil
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.locks.ReentrantLock
 import javax.inject.Inject
@@ -47,7 +46,9 @@ class PersistentCacheStore<T : MessageLite> private constructor(
   private val failureLock = ReentrantLock()
 
   private val cacheFile = File(directory, cacheFileName)
-  private val tempCacheFile = File(directory, "$cacheFileName.tmp")
+  private val atomicCacheFile = AtomicFile(cacheFile)
+  private val legacyBackupFile = File(directory, "$cacheFileName.bak")
+
   @GuardedBy("failureLock")
   private var deferredLoadCacheFailure: Throwable? = null
   private val cache =
@@ -238,8 +239,8 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   fun clearCacheAsync(): Deferred<Any> {
     return cache.updateIfPresentAsync { currentPayload ->
-      cacheFile.delete()
-      tempCacheFile.delete()
+      atomicCacheFile.delete()
+      legacyBackupFile.delete()
       failureLock.withLock {
         deferredLoadCacheFailure = null
       }
@@ -267,12 +268,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   @Suppress("UNCHECKED_CAST") // Cast is ensured since root proto is initialValue with type T.
   private fun loadFileCache(currentPayload: CachePayload<T>): CachePayload<T> {
-    // A leftover temporary file is from a write that was interrupted before it could be renamed
-    // over the cache file, so it never became the cache's contents and can be discarded. This is
-    // safe here since all cache operations are serialized on the same blocking dispatcher, so no
-    // write can be in progress while loading.
-    tempCacheFile.delete()
-    if (!cacheFile.exists()) {
+    if (!cacheFile.exists() && !legacyBackupFile.exists()) {
       // The store is not yet persisted on disk.
       return currentPayload.copy(state = CacheState.IN_MEMORY_ONLY)
     }
@@ -287,7 +283,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
     return try {
       currentPayload.copy(
         state = CacheState.IN_MEMORY_AND_ON_DISK,
-        value = FileInputStream(cacheFile).use { cacheBuilder.mergeFrom(it) }.build() as T
+        value = atomicCacheFile.openRead().use { cacheBuilder.mergeFrom(it) }.build() as T
       )
     } catch (e: IOException) {
       failureLock.withLock {
@@ -327,31 +323,19 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    * Writes [value] to disk such that the previous cache contents survive if the process is killed
    * partway through the write.
    *
-   * The value is first written to a temporary file in the same directory and only then renamed
-   * over the cache file. Renaming within a directory atomically replaces the
-   * cache file, so readers only ever see the complete previous value or the complete new value,
-   * never a truncated or partially written one. If anything fails before the rename, the previous
-   * cache file is left untouched and the temporary file is removed.
+   * [AtomicFile] writes the value to a new file and only renames it over the cache file once the
+   * write has completed and been synced to disk, so readers only ever see the complete previous
+   * value or the complete new value, never a truncated or partially written one. If anything
+   * fails before the rename, the previous cache file is left untouched.
    */
   private fun writeCacheFileAtomically(value: T) {
+    val outputStream = atomicCacheFile.startWrite()
     try {
-      FileOutputStream(tempCacheFile).use { outputStream ->
-        value.writeTo(outputStream)
-        outputStream.flush()
-        // Note that the temporary file is deliberately not fsynced before renaming. An fsync
-        // could be added here for power-loss durability, but that does not seem important for
-        // cached data: power loss on mobile devices is very rare, and an OS crash is rarer
-        // still on modern systems, even on older devices. The rename alone protects against
-        // the process being killed, which is the failure this guards against, without blocking
-        // every save until storage confirms the write.
-      }
+      value.writeTo(outputStream)
+      atomicCacheFile.finishWrite(outputStream)
     } catch (e: Exception) {
-      tempCacheFile.delete()
+      atomicCacheFile.failWrite(outputStream)
       throw e
-    }
-    if (!tempCacheFile.renameTo(cacheFile)) {
-      tempCacheFile.delete()
-      throw IOException("Failed to rename $tempCacheFile to $cacheFile")
     }
   }
 
