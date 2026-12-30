@@ -588,10 +588,11 @@ class ExplorationActiveTimeControllerTest {
     val profileDirectory =
       context.getDir(firstTestProfile.internalId.toString(), Context.MODE_PRIVATE)
     val cacheFile = File(profileDirectory, "topic_learning_time_database.cache")
+    val newCacheFile = File(profileDirectory, "topic_learning_time_database.cache.new")
     val backupFile = File(profileDirectory, "topic_learning_time_database.cache.backup")
     assertThat(cacheFile.renameTo(backupFile)).isTrue()
     try {
-      assertThat(cacheFile.mkdir()).isTrue()
+      assertThat(newCacheFile.mkdir()).isTrue()
       fakeExceptionLogger.clearAllExceptions()
       explorationActiveTimeController.onAppInBackground()
       testCoroutineDispatchers.runCurrent()
@@ -608,7 +609,7 @@ class ExplorationActiveTimeControllerTest {
         .waitForNextSuccessfulResult(explorationActiveTimeController.flushLearningTime())
       assertThat(fakeExceptionLogger.noExceptionsPresent()).isTrue()
     } finally {
-      assertThat(cacheFile.delete()).isTrue()
+      assertThat(newCacheFile.delete()).isTrue()
       assertThat(backupFile.renameTo(cacheFile)).isTrue()
     }
   }

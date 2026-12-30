@@ -497,12 +497,11 @@ class PersistentCacheStoreTest {
   }
 
   @Test
-  fun testCache_update_clear_removesCacheNewAndLegacyBackupFiles() {
+  fun testCache_update_clear_removesCacheAndNewFile() {
     val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
     val storeOp = cacheStore.storeDataAsync { TEST_INT_MESSAGE_V1 }
     testCoroutineDispatchers.advanceUntilIdle()
     getNewCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
-    getLegacyBackupCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
 
     val clearOp = cacheStore.clearCacheAsync()
     testCoroutineDispatchers.advanceUntilIdle()
@@ -511,7 +510,6 @@ class PersistentCacheStoreTest {
     assertThat(clearOp.isCompleted).isTrue()
     assertThat(getCacheFile(CACHE_NAME_1).exists()).isFalse()
     assertThat(getNewCacheFile(CACHE_NAME_1).exists()).isFalse()
-    assertThat(getLegacyBackupCacheFile(CACHE_NAME_1).exists()).isFalse()
   }
 
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -1713,9 +1711,6 @@ class PersistentCacheStoreTest {
   private fun getCacheFile(cacheName: String) = File(context.filesDir, "$cacheName.cache")
 
   private fun getNewCacheFile(cacheName: String) = File(context.filesDir, "$cacheName.cache.new")
-
-  private fun getLegacyBackupCacheFile(cacheName: String) =
-    File(context.filesDir, "$cacheName.cache.bak")
 
   private fun deleteCacheFile(cacheName: String) = getCacheFile(cacheName).delete()
 

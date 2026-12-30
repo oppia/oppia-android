@@ -47,7 +47,6 @@ class PersistentCacheStore<T : MessageLite> private constructor(
 
   private val cacheFile = File(directory, cacheFileName)
   private val atomicCacheFile = AtomicFile(cacheFile)
-  private val legacyBackupFile = File(directory, "$cacheFileName.bak")
 
   @GuardedBy("failureLock")
   private var deferredLoadCacheFailure: Throwable? = null
@@ -240,7 +239,6 @@ class PersistentCacheStore<T : MessageLite> private constructor(
   fun clearCacheAsync(): Deferred<Any> {
     return cache.updateIfPresentAsync { currentPayload ->
       atomicCacheFile.delete()
-      legacyBackupFile.delete()
       failureLock.withLock {
         deferredLoadCacheFailure = null
       }
@@ -268,7 +266,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   @Suppress("UNCHECKED_CAST") // Cast is ensured since root proto is initialValue with type T.
   private fun loadFileCache(currentPayload: CachePayload<T>): CachePayload<T> {
-    if (!cacheFile.exists() && !legacyBackupFile.exists()) {
+    if (!cacheFile.exists()) {
       // The store is not yet persisted on disk.
       return currentPayload.copy(state = CacheState.IN_MEMORY_ONLY)
     }
