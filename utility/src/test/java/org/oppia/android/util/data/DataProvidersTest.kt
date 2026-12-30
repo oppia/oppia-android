@@ -10,6 +10,8 @@ import dagger.BindsInstance
 import dagger.Component
 import dagger.Module
 import dagger.Provides
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -570,6 +572,88 @@ class DataProvidersTest {
     assertThat(stringResultCaptor.value)
       .isFailureThat()
       .isInstanceOf(IllegalStateException::class.java)
+  }
+
+  @Test
+  fun testAsyncInMemoryDataProvider_toLiveData_throwsException_deliversFailure() {
+    val dataProvider = dataProviders.createInMemoryDataProviderAsync<String>(BASE_PROVIDER_ID_0) {
+      throw IllegalStateException("Failed")
+    }
+
+    dataProvider.toLiveData().observeForever(mockStringLiveDataObserver)
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    verify(mockStringLiveDataObserver).onChanged(stringResultCaptor.capture())
+    assertThat(stringResultCaptor.value)
+      .isFailureThat()
+      .isInstanceOf(IllegalStateException::class.java)
+  }
+
+  @Test
+  fun testAsyncInMemoryDataProvider_toLiveData_throwsExceptionOnNotify_deliversFailure() {
+    var shouldThrow = false
+    val dataProvider = dataProviders.createInMemoryDataProviderAsync(BASE_PROVIDER_ID_0) {
+      if (shouldThrow) throw IllegalStateException("Failed")
+      AsyncResult.Success(STR_VALUE_0)
+    }
+    dataProvider.toLiveData().observeForever(mockStringLiveDataObserver)
+    testCoroutineDispatchers.advanceUntilIdle()
+    reset(mockStringLiveDataObserver)
+
+    shouldThrow = true
+    asyncDataSubscriptionManager.notifyChangeAsync(BASE_PROVIDER_ID_0)
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    verify(mockStringLiveDataObserver).onChanged(stringResultCaptor.capture())
+    assertThat(stringResultCaptor.value)
+      .isFailureThat()
+      .isInstanceOf(IllegalStateException::class.java)
+  }
+
+  @Test
+  fun testAsyncInMemoryDataProvider_toLiveData_throwsException_logsException() {
+    val dataProvider = dataProviders.createInMemoryDataProviderAsync<String>(BASE_PROVIDER_ID_0) {
+      throw IllegalStateException("Failed")
+    }
+
+    dataProvider.toLiveData().observeForever(mockStringLiveDataObserver)
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    val exception = fakeExceptionLogger.getMostRecentException()
+    assertThat(exception).isInstanceOf(IllegalStateException::class.java)
+    assertThat(exception).hasMessageThat().isEqualTo("Failed")
+  }
+
+  @Test
+  fun testAsyncInMemoryDataProvider_toLiveData_awaitsCancelledDeferred_deliversFailure() {
+    val dataProvider = dataProviders.createInMemoryDataProviderAsync(BASE_PROVIDER_ID_0) {
+      AsyncResult.Success(CompletableDeferred<String>().apply { cancel() }.await())
+    }
+
+    dataProvider.toLiveData().observeForever(mockStringLiveDataObserver)
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    verify(mockStringLiveDataObserver).onChanged(stringResultCaptor.capture())
+    assertThat(stringResultCaptor.value)
+      .isFailureThat()
+      .isInstanceOf(CancellationException::class.java)
+  }
+
+  @Test
+  fun testAsyncInMemoryDataProvider_toLiveData_removeObserverWhileLoading_doesNotDeliverFailure() {
+    val dataProvider = dataProviders.createInMemoryDataProviderAsync(BASE_PROVIDER_ID_0) {
+      AsyncResult.Success(CompletableDeferred<String>().await())
+    }
+    val liveData = dataProvider.toLiveData()
+    liveData.observeForever(mockStringLiveDataObserver)
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    liveData.removeObserver(mockStringLiveDataObserver)
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    // Cancelling the retrieval when the live data becomes inactive is not a failure.
+    assertThat(liveData.value).isNull()
+    assertThat(fakeExceptionLogger.noExceptionsPresent()).isTrue()
   }
 
   @Test

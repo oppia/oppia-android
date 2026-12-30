@@ -116,6 +116,7 @@ kt_android_library(
         "//domain/src/main/java/org/oppia/android/domain/oppialogger/analytics:performance_metrics_logger",
         "//domain/src/main/java/org/oppia/android/domain/profile:profile_management_controller",
         "//model/src/main/proto:screens_java_proto_lite",
+        "//utility/src/main/java/org/oppia/android/util/threading:background_task_runner",
     ],
 )
 
@@ -167,6 +168,7 @@ kt_android_library(
         "//utility/src/main/java/org/oppia/android/util/logging:current_app_screen_name_intent_decorator",
         "//utility/src/main/java/org/oppia/android/util/logging/performancemetrics:performance_metrics_assessor",
         "//utility/src/main/java/org/oppia/android/util/system:oppia_clock",
+        "//utility/src/main/java/org/oppia/android/util/threading:background_task_runner",
     ],
 )
 

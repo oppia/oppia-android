@@ -6,6 +6,8 @@ import dagger.Reusable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -168,7 +170,10 @@ class DataProviders @Inject constructor(
     fun <T> DataProvider<T>.toLiveData(): LiveData<AsyncResult<T>> {
       val dataProviders = getDataProviders()
       return NotifiableAsyncLiveData(
-        dataProviders.backgroundDispatcher, dataProviders.asyncDataSubscriptionManager, this
+        dataProviders.backgroundDispatcher,
+        dataProviders.asyncDataSubscriptionManager,
+        dataProviders.exceptionLogger,
+        this
       )
     }
 
@@ -350,10 +355,15 @@ class DataProviders @Inject constructor(
    * (including new ones) will receive an eventually consistent state of the data provider. It also
    * will not deliver the same value more than once in a row to avoid over-alerting observers of
    * changes.
+   *
+   * Exceptions thrown by the [DataProvider] are logged and delivered to observers as an
+   * [AsyncResult.Failure] rather than escaping the coroutine that retrieved the data, since an
+   * uncaught exception there would crash the app.
    */
   private class NotifiableAsyncLiveData<T>(
     private val dispatcher: CoroutineDispatcher,
     private val asyncDataSubscriptionManager: AsyncDataSubscriptionManager,
+    private val exceptionLogger: ExceptionLogger,
     private val dataProvider: DataProvider<T>
   ) : LiveData<AsyncResult<T>>() {
     private val asyncSubscriber: ObserveAsyncChange = this::handleDataProviderUpdate
@@ -426,7 +436,17 @@ class DataProviders @Inject constructor(
         // follows the expected contract of the data provider (it may have its data retrieved and
         // not delivered), and it guarantees eventual consistency since the class still caches the
         // results in case a new observer is added later.
-        dataProvider.retrieveData()
+        try {
+          dataProvider.retrieveData()
+        } catch (e: Exception) {
+          // If this coroutine was itself cancelled (such as when the live data becomes inactive),
+          // the cancellation is rethrown here rather than being delivered as a failure. Any other
+          // exception, including one from awaiting a cancelled Deferred created in a separate
+          // scope, means the data could not be retrieved.
+          currentCoroutineContext().ensureActive()
+          exceptionLogger.logException(e)
+          AsyncResult.Failure(e)
+        }
       } else null
     }
   }

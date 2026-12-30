@@ -22,6 +22,7 @@ import org.oppia.android.util.logging.performancemetrics.PerformanceMetricsAsses
 import org.oppia.android.util.logging.performancemetrics.PerformanceMetricsAssessor.CpuSnapshot
 import org.oppia.android.util.system.OppiaClock
 import org.oppia.android.util.threading.BackgroundDispatcher
+import org.oppia.android.util.threading.BackgroundTaskRunner
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -32,6 +33,7 @@ import javax.inject.Singleton
 @Singleton
 class CpuPerformanceSnapshotter @Inject constructor(
   @BackgroundDispatcher private val backgroundCoroutineDispatcher: CoroutineDispatcher,
+  private val backgroundTaskRunner: BackgroundTaskRunner,
   private val performanceMetricsLogger: PerformanceMetricsLogger,
   private val consoleLogger: ConsoleLogger,
   private val exceptionLogger: ExceptionLogger,
@@ -84,49 +86,60 @@ class CpuPerformanceSnapshotter @Inject constructor(
     val coroutineScope = CoroutineScope(backgroundCoroutineDispatcher)
     return coroutineScope.actor(capacity = Channel.UNLIMITED) {
       for (message in channel) {
-        when (message) {
-          is CommandMessage.SwitchIconification -> {
-            ++switchIconificationCount
-            if (currentIconification != UNINITIALIZED) {
-              // Since there's a switch in the current iconification of the app, we'd cut short the
-              // existing delay and log the current CPU usage relative to the previously logged one
-              // without this explicit log command.
-              performanceMetricsAssessor.getRelativeCpuUsage(
-                previousSnapshot,
-                performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
-              )?.let { relativeCpuUsage ->
-                sendLogSnapshotDiffCommand(relativeCpuUsage, currentIconification)
+        try {
+          when (message) {
+            is CommandMessage.SwitchIconification -> {
+              ++switchIconificationCount
+              if (currentIconification != UNINITIALIZED) {
+                // Since there's a switch in the current iconification of the app, we'd cut short
+                // the existing delay and log the current CPU usage relative to the previously
+                // logged one without this explicit log command.
+                performanceMetricsAssessor.getRelativeCpuUsage(
+                  previousSnapshot,
+                  performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
+                )?.let { relativeCpuUsage ->
+                  sendLogSnapshotDiffCommand(relativeCpuUsage, currentIconification)
+                }
               }
-            }
-            currentIconification = message.newIconification
-            previousSnapshot = performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
-            // Schedule CPU usage logging for the new app iconification.
-            sendScheduleTakeSnapshotCommand(currentIconification, switchIconificationCount)
-          }
-          is CommandMessage.ScheduleTakeSnapshot -> scheduleTakeSnapshot(
-            message.currentIconification,
-            switchIconificationCount
-          )
-          is CommandMessage.TakeSnapshot -> {
-            if (message.switchId == switchIconificationCount) {
-              val newSnapshot = performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
-              performanceMetricsAssessor.getRelativeCpuUsage(
-                previousSnapshot,
-                performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
-              )?.let { relativeCpuUsage ->
-                sendLogSnapshotDiffCommand(relativeCpuUsage, currentIconification)
-              }
-              previousSnapshot = newSnapshot
+              currentIconification = message.newIconification
+              previousSnapshot = performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
+              // Schedule CPU usage logging for the new app iconification.
               sendScheduleTakeSnapshotCommand(currentIconification, switchIconificationCount)
             }
-          }
-          is CommandMessage.LogSnapshotDiff -> {
-            performanceMetricsLogger.logCpuUsage(
-              message.screenName,
-              message.relativeCpuUsage,
-              oppiaClock.getCurrentTimeMs()
+            is CommandMessage.ScheduleTakeSnapshot -> scheduleTakeSnapshot(
+              message.currentIconification,
+              switchIconificationCount
             )
+            is CommandMessage.TakeSnapshot -> {
+              if (message.switchId == switchIconificationCount) {
+                val newSnapshot = performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
+                performanceMetricsAssessor.getRelativeCpuUsage(
+                  previousSnapshot,
+                  performanceMetricsAssessor.computeCpuSnapshotAtCurrentTime()
+                )?.let { relativeCpuUsage ->
+                  sendLogSnapshotDiffCommand(relativeCpuUsage, currentIconification)
+                }
+                previousSnapshot = newSnapshot
+                sendScheduleTakeSnapshotCommand(currentIconification, switchIconificationCount)
+              }
+            }
+            is CommandMessage.LogSnapshotDiff -> {
+              performanceMetricsLogger.logCpuUsage(
+                message.screenName,
+                message.relativeCpuUsage,
+                oppiaClock.getCurrentTimeMs()
+              )
+            }
           }
+        } catch (e: Exception) {
+          // A failure for one message should not crash the app or stop later messages from being
+          // processed.
+          consoleLogger.e(
+            "CpuPerformanceSnapshotter",
+            "Failure while processing command: $message.",
+            e
+          )
+          exceptionLogger.logException(e)
         }
       }
     }
@@ -172,17 +185,18 @@ class CpuPerformanceSnapshotter @Inject constructor(
    * for taking a [CpuSnapshot] that'll be used for logging the relative CPU usage of the application.
    */
   private fun scheduleTakeSnapshot(currentIconification: AppIconification, switchId: Int) {
-    CoroutineScope(backgroundCoroutineDispatcher).launch {
-      delay(currentIconification.getDelay())
-      sendTakeSnapshotCommand(switchId)
-    }.invokeOnCompletion {
-      it?.let {
+    backgroundTaskRunner.runInBackground(
+      taskName = "ScheduleTakeSnapshot",
+      onFailure = {
         consoleLogger.e(
           "PerformanceMetricsController",
           "Failed to schedule a delay and send CommandMessage to log CPU usage.",
           it
         )
       }
+    ) {
+      delay(currentIconification.getDelay())
+      sendTakeSnapshotCommand(switchId)
     }
   }
 

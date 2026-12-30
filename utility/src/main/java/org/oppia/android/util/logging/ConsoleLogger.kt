@@ -12,6 +12,7 @@ import org.oppia.android.util.locale.OppiaLocale
 import org.oppia.android.util.threading.BlockingDispatcher
 import java.io.File
 import java.io.FileWriter
+import java.io.IOException
 import java.io.PrintWriter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,6 +37,7 @@ class ConsoleLogger @Inject constructor(
   val logErrorMessagesFlow: SharedFlow<ConsoleLoggerContext> = _logErrorMessagesFlow
 
   private var printWriter: PrintWriter? = null
+  private var hasLoggedLogFileFailure = false
 
   /** Logs a verbose message with the specified tag. */
   fun v(tag: String, msg: String) {
@@ -135,7 +137,17 @@ class ConsoleLogger @Inject constructor(
   private fun logToFileInBackground(text: String) {
     blockingScope.launch {
       if (printWriter == null) {
-        printWriter = PrintWriter(FileWriter(logDirectory, true)) // Open in append mode.
+        try {
+          printWriter = PrintWriter(FileWriter(logDirectory, true)) // Open in append mode.
+        } catch (e: IOException) {
+          // This cannot be logged through this class since doing so would try to write to the same
+          // file again, so it is only logged to the console (and only once, since opening the file
+          // is retried for every later log).
+          if (enableConsoleLog && !hasLoggedLogFileFailure) {
+            Log.e("ConsoleLogger", "Failed to open the log file for writing.", e)
+            hasLoggedLogFileFailure = true
+          }
+        }
       }
       printWriter?.println(text)
       printWriter?.flush()

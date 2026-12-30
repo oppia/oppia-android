@@ -17,8 +17,13 @@ class FakePerformanceMetricAssessor @Inject constructor() : PerformanceMetricsAs
   private var testDeviceStorageTier = OppiaMetricLog.StorageTier.MEDIUM_STORAGE
   private var testDeviceMemoryTier = OppiaMetricLog.MemoryTier.MEDIUM_MEMORY_TIER
   private var testRelativeCpuUsage: Double? = 0.00
+  private var apkSizeFailureToThrow: Exception? = null
 
-  override fun getApkSize(): Long = testApkSize
+  override fun getApkSize(): Long {
+    val possibleFailure = apkSizeFailureToThrow
+    if (possibleFailure != null) throw possibleFailure
+    return testApkSize
+  }
 
   override fun getUsedStorage(): Long = testStorageUsage
 
@@ -45,6 +50,14 @@ class FakePerformanceMetricAssessor @Inject constructor() : PerformanceMetricsAs
   /** Sets [apkSize] as the value of [testApkSize]. */
   fun setApkSize(apkSize: Long) {
     testApkSize = apkSize
+  }
+
+  /**
+   * Sets an [Exception] to throw the next time(s) [getApkSize] is called, or `null` if the failure
+   * mode should be cleared.
+   */
+  fun setApkSizeFailure(failure: Exception?) {
+    apkSizeFailureToThrow = failure
   }
 
   /** Sets [storageUsage] as the value of [testStorageUsage]. */

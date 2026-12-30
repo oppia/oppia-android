@@ -17,6 +17,19 @@ kt_android_library(
 )
 
 kt_android_library(
+    name = "background_task_runner",
+    srcs = [
+        "BackgroundTaskRunner.kt",
+    ],
+    visibility = ["//:oppia_api_visibility"],
+    deps = [
+        ":annotations",
+        "//third_party:javax_inject_javax_inject",
+        "//third_party:org_jetbrains_kotlinx_kotlinx-coroutines-core",
+    ],
+)
+
+kt_android_library(
     name = "dispatcher_injector",
     srcs = [
         "DispatcherInjector.kt",

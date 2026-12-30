@@ -57,6 +57,26 @@ class FakePerformanceMetricAssessorTest {
   }
 
   @Test
+  fun testFakeMetricAssessor_setApkSizeFailure_getApkSize_throwsFailure() {
+    fakePerformanceMetricAssessor.setApkSizeFailure(IllegalStateException("Failure"))
+
+    val exception =
+      assertThrows<IllegalStateException> { fakePerformanceMetricAssessor.getApkSize() }
+
+    assertThat(exception).hasMessageThat().isEqualTo("Failure")
+  }
+
+  @Test
+  fun testFakeMetricAssessor_setApkSizeFailure_thenClear_returnsCorrectApkSize() {
+    fakePerformanceMetricAssessor.setApkSize(TEST_APK_SIZE)
+    fakePerformanceMetricAssessor.setApkSizeFailure(IllegalStateException("Failure"))
+
+    fakePerformanceMetricAssessor.setApkSizeFailure(null)
+
+    assertThat(fakePerformanceMetricAssessor.getApkSize()).isEqualTo(TEST_APK_SIZE)
+  }
+
+  @Test
   fun testFakeMetricAssessor_setStorageUsage_returnsCorrectStorageSize() {
     fakePerformanceMetricAssessor.setStorageUsage(TEST_STORAGE_USAGE)
 

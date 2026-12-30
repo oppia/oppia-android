@@ -20,6 +20,7 @@ import org.oppia.android.domain.oppialogger.ExceptionLogStorageCacheSize
 import org.oppia.android.domain.oppialogger.LoggingIdentifierModule
 import org.oppia.android.domain.oppialogger.PerformanceMetricsLogStorageCacheSize
 import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModule
+import org.oppia.android.testing.FakeExceptionLogger
 import org.oppia.android.testing.FakePerformanceMetricAssessor
 import org.oppia.android.testing.FakePerformanceMetricsEventLogger
 import org.oppia.android.testing.TestLogReportingModule
@@ -45,6 +46,8 @@ import org.oppia.android.util.logging.performancemetrics.PerformanceMetricsAsses
 import org.oppia.android.util.networking.NetworkConnectionUtilDebugModule
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowLog
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -70,6 +73,8 @@ class CpuPerformanceSnapshotterTest {
   lateinit var fakePerformanceMetricAssessor: FakePerformanceMetricAssessor
   @Inject
   lateinit var fakeOppiaClock: FakeOppiaClock
+  @Inject
+  lateinit var fakeExceptionLogger: FakeExceptionLogger
 
   @field:[JvmField Inject ForegroundCpuLoggingTimePeriodMillis]
   var foregroundCpuLoggingTimePeriodMillis: Long = Long.MIN_VALUE
@@ -80,14 +85,22 @@ class CpuPerformanceSnapshotterTest {
   @field:[JvmField Inject InitialIconificationCutOffTimePeriodMillis]
   var initialIconificationCutOffTimePeriodMillis: Long = Long.MIN_VALUE
 
+  private val uncaughtExceptions = CopyOnWriteArrayList<Throwable>()
+  private var previousUncaughtExceptionHandler: Thread.UncaughtExceptionHandler? = null
+
   @Before
   fun setUp() {
+    // Exceptions that escape a background coroutine would crash the app, but they do not fail tests
+    // on their own, so they are collected here to be verified explicitly.
+    previousUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { _, exception -> uncaughtExceptions += exception }
     TestPlatformParameterModule.forceEnablePerformanceMetricsCollection(true)
     setUpTestApplicationComponent()
   }
 
   @After
   fun tearDown() {
+    Thread.setDefaultUncaughtExceptionHandler(previousUncaughtExceptionHandler)
     TestPlatformParameterModule.reset()
   }
 
@@ -450,6 +463,39 @@ class CpuPerformanceSnapshotterTest {
 
     assertThat(exception).hasMessageThat()
       .contains("CpuPerformanceSnapshotter: Class has already been initialized.")
+  }
+
+  @Test
+  fun testSnapshotter_loggingCpuUsageFails_logsErrorWithoutCrashing() {
+    cpuPerformanceSnapshotter.initialiseSnapshotter()
+    fakePerformanceMetricAssessor.setRelativeCpuUsage(TEST_CPU_USAGE_ONE)
+    fakePerformanceMetricsEventLogger.setFailure(IllegalStateException("Failure"))
+
+    cpuPerformanceSnapshotter.updateAppIconification(APP_IN_FOREGROUND)
+    testCoroutineDispatchers.runCurrent()
+    testCoroutineDispatchers.advanceTimeBy(foregroundCpuLoggingTimePeriodMillis)
+
+    assertThat(uncaughtExceptions).isEmpty()
+    val errorLogs = ShadowLog.getLogsForTag("CpuPerformanceSnapshotter").map { it.msg }
+    assertThat(errorLogs.any { it.contains("Failure while processing command") }).isTrue()
+    assertThat(fakeExceptionLogger.getMostRecentException()).hasMessageThat().isEqualTo("Failure")
+  }
+
+  @Test
+  fun testSnapshotter_loggingCpuUsageFails_thenSucceeds_logsLaterCpuUsage() {
+    cpuPerformanceSnapshotter.initialiseSnapshotter()
+    fakePerformanceMetricAssessor.setRelativeCpuUsage(TEST_CPU_USAGE_ONE)
+    fakePerformanceMetricsEventLogger.setFailure(IllegalStateException("Failure"))
+    cpuPerformanceSnapshotter.updateAppIconification(APP_IN_FOREGROUND)
+    testCoroutineDispatchers.runCurrent()
+    testCoroutineDispatchers.advanceTimeBy(foregroundCpuLoggingTimePeriodMillis)
+
+    fakePerformanceMetricsEventLogger.setFailure(null)
+    fakePerformanceMetricAssessor.setRelativeCpuUsage(TEST_CPU_USAGE_TWO)
+    testCoroutineDispatchers.advanceTimeBy(foregroundCpuLoggingTimePeriodMillis)
+
+    val event = fakePerformanceMetricsEventLogger.getMostRecentPerformanceMetricsEvent()
+    assertThat(event.loggableMetric.cpuUsageMetric.cpuUsageMetric).isEqualTo(TEST_CPU_USAGE_TWO)
   }
 
   private fun setUpTestApplicationComponent() {

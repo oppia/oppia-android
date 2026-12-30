@@ -24,10 +24,10 @@ import io.github.karino2.kotlitex.view.DrawableSurface
 import io.github.karino2.kotlitex.view.MathExpressionSpan
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oppia.android.util.logging.ConsoleLogger
 import org.oppia.android.util.logging.ConsoleLoggerInjectorProvider
+import org.oppia.android.util.threading.BackgroundTaskRunner
 import org.oppia.android.util.threading.DispatcherInjectorProvider
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -50,10 +50,11 @@ class MathBitmapModelLoader private constructor(
 ) : ModelLoader<MathModel, ByteBuffer> {
   // Ref: https://bumptech.github.io/glide/tut/custom-modelloader.html#writing-the-modelloader.
 
-  private val backgroundDispatcher by lazy {
+  private val backgroundTaskRunner by lazy {
     val injectorProvider = application as DispatcherInjectorProvider
     val injector = injectorProvider.getDispatcherInjector()
-    injector.getBackgroundDispatcher()
+    // This loader is created by Glide rather than Dagger, so it uses its own runner.
+    BackgroundTaskRunner(injector.getBackgroundDispatcher())
   }
 
   private val blockingDispatcher by lazy {
@@ -81,7 +82,7 @@ class MathBitmapModelLoader private constructor(
         model,
         width,
         height,
-        backgroundDispatcher,
+        backgroundTaskRunner,
         blockingDispatcher,
         consoleLogger
       )
@@ -95,14 +96,20 @@ class MathBitmapModelLoader private constructor(
     private val model: MathModel,
     private val targetWidth: Int,
     private val targetHeight: Int,
-    private val backgroundDispatcher: CoroutineDispatcher,
+    private val backgroundTaskRunner: BackgroundTaskRunner,
     private val blockingDispatcher: CoroutineDispatcher,
     private val consoleLogger: ConsoleLogger
   ) : DataFetcher<ByteBuffer> {
     override fun loadData(priority: Priority, callback: DataFetcher.DataCallback<in ByteBuffer>) {
       // Defer execution to the app's dispatchers since synchronization is needed (and more
       // performant and easier to achieve with coroutines).
-      CoroutineScope(backgroundDispatcher).launch {
+      backgroundTaskRunner.runInBackground(
+        taskName = "LoadMathBitmap",
+        onFailure = {
+          consoleLogger.e("ImageLoading", "Failed to convert LaTeX to SVG (model: $model)", it)
+          callback.onLoadFailed(it)
+        }
+      ) {
         // KotliTeX drawable initialization loads shared static state that's susceptible to race
         // conditions. This synchronizes span creation so that the race condition can't happen,
         // though it will likely slow down LaTeX loading a bit. Fortunately, rendering & PNG
@@ -171,10 +178,6 @@ class MathBitmapModelLoader private constructor(
           bitmap.compress(Bitmap.CompressFormat.PNG, /* quality= */ 100, outputStream)
         }.toByteArray()
         callback.onDataReady(ByteBuffer.wrap(rawBitmap))
-      }.invokeOnCompletion {
-        if (it != null) {
-          consoleLogger.e("ImageLoading", "Failed to convert LaTeX to SVG (model: $model)", it)
-        }
       }
     }
 

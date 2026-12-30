@@ -32,7 +32,9 @@ import org.oppia.android.util.data.DataProvidersInjectorProvider
 import org.oppia.android.util.locale.testing.LocaleTestModule
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadows.ShadowLog
 import java.io.File
+import java.io.IOException
 import java.io.PrintWriter
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -68,7 +70,7 @@ class ConsoleLoggerTest {
 
   @After
   fun tearDown() {
-    logFile.delete()
+    logFile.deleteRecursively()
   }
 
   @Test
@@ -118,6 +120,45 @@ class ConsoleLoggerTest {
 
     val logContent = logFile.readText()
     assertThat(logContent).contains("first $testMessage")
+    assertThat(logContent).contains("second $testMessage")
+  }
+
+  @Test
+  fun testConsoleLogger_logFileCannotBeOpened_logsFailureToConsole() {
+    // A directory at the log file's path causes opening the file for writing to fail.
+    logFile.mkdir()
+
+    consoleLogger.e(testTag, testMessage)
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    val failureLog = ShadowLog.getLogsForTag("ConsoleLogger").single()
+    assertThat(failureLog.msg).isEqualTo("Failed to open the log file for writing.")
+    assertThat(failureLog.throwable).isInstanceOf(IOException::class.java)
+  }
+
+  @Test
+  fun testConsoleLogger_logFileCannotBeOpened_multipleLogCalls_logsFailureToConsoleOnce() {
+    logFile.mkdir()
+
+    consoleLogger.e(testTag, "first $testMessage")
+    consoleLogger.e(testTag, "second $testMessage")
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    assertThat(ShadowLog.getLogsForTag("ConsoleLogger")).hasSize(1)
+  }
+
+  @Test
+  fun testConsoleLogger_logFileCannotBeOpened_thenCanBeOpened_writesLaterLogsToFile() {
+    logFile.mkdir()
+    consoleLogger.e(testTag, "first $testMessage")
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    logFile.delete()
+    consoleLogger.e(testTag, "second $testMessage")
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    val logContent = logFile.readText()
+    assertThat(logContent).doesNotContain("first $testMessage")
     assertThat(logContent).contains("second $testMessage")
   }
 
