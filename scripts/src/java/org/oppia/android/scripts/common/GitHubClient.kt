@@ -74,7 +74,7 @@ class GitHubClient(
 
       check(response.isSuccessful()) {
         "Failed to fetch issues at page $pageNumber: ${response.code()}\n${call.request()}" +
-          "\n${response.errorBody()}."
+          "\n${response.errorBody()?.string()}."
       }
       return@async checkNotNull(response.body()) {
         "No issues response from GitHub for page: $pageNumber."
@@ -97,7 +97,7 @@ class GitHubClient(
       )
       return@async checkNotNull(data.repository?.pullRequests) {
         "No pull requests response from GitHub for branch: $branchName."
-      }.nodes
+      }.nodes.filterNotNull()
     }
   }
 
@@ -129,7 +129,7 @@ class GitHubClient(
     check(response.isSuccessful()) {
       // Only the URL is included since the request's headers contain the access token.
       "Failed to query pull requests: ${response.code()}\n${call.request().url}" +
-        "\n${response.errorBody()}."
+        "\n${response.errorBody()?.string()}."
     }
     val body = checkNotNull(response.body()) { "No response from GitHub for pull request query." }
     check(body.errors.isNullOrEmpty()) {
@@ -170,8 +170,9 @@ class GitHubClient(
 
     // The 'first: 100' limits below are far above what a real branch or pull request will need.
     private const val PULL_REQUEST_FIELDS =
-      "number headRepositoryOwner { login }" +
-        " closingIssuesReferences(first: 100) { nodes { number } }"
+      "number state repository { nameWithOwner } headRepositoryOwner { login }" +
+        " closingIssuesReferences(first: 100) {" +
+        " nodes { number repository { nameWithOwner } } }"
 
     private const val OPEN_PULL_REQUESTS_FOR_BRANCH_QUERY =
       "query(\$owner: String!, \$name: String!, \$branch: String!) {" +

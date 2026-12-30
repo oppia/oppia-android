@@ -263,7 +263,7 @@ The check can be run locally as follows:
 bazel run //scripts:todo_closing_issues_check -- $(pwd)
 ```
 
-It finds the open PR for the current branch using the remote branch that the current branch tracks, so the branch needs to be pushed to your fork first. If there's no open PR, the check is skipped. Like the [TODO open checks](#todo-open-checks), it needs the GitHub CLI to be installed and logged in.
+The branch needs to be pushed to your fork first. The check looks for an open PR from the remote branch that the current branch tracks, then from the branch with the same name on your fork (the `origin` remote). If neither has one, the check is skipped. Like the [TODO open checks](#todo-open-checks), it needs the GitHub CLI to be installed and logged in.
 
 In CI, the check is given the git ref being checked (e.g. ``refs/pull/123/merge``) and the repository owner instead, and in the merge queue it takes the PR number from the merge queue branch name.
 

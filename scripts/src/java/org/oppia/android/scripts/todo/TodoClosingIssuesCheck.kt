@@ -27,7 +27,8 @@ import java.io.File
  *     only if, git_ref is provided.
  *
  * When only the repository root is provided, the pull request is found by matching the current
- * local branch against the remote branch (and fork) that it tracks.
+ * local branch against the remote branch (and fork) that it tracks. If that branch doesn't have an
+ * open pull request, the branch with the same name on the 'origin' remote is checked instead.
  *
  * Example:
  *   bazel run //scripts:todo_closing_issues_check -- $(pwd)
@@ -109,9 +110,18 @@ class TodoClosingIssuesCheck(
    * @return whether any such TODOs were found
    */
   private fun checkPullRequest(pullRequest: GitHubPullRequest, todos: List<Todo>): Boolean {
-    val closingIssueNumbers = pullRequest.closingIssuesReferences.nodes.map { it.number }.toSet()
+    // Pull requests can also close issues in other repositories, but TODOs only refer to issues in
+    // this one.
+    val repository = pullRequest.repository
+    val closingIssueNumbers = pullRequest.closingIssuesReferences.nodes.filterNotNull()
+      .filter { it.repository == repository }
+      .map { it.number }
+      .toSet()
     if (closingIssueNumbers.isEmpty()) {
-      println("Pull request #${pullRequest.number} isn't set to close any issues.\n")
+      println(
+        "Pull request #${pullRequest.number} isn't set to close any issues in" +
+          " ${repository.nameWithOwner}.\n"
+      )
       return false
     }
 
@@ -143,7 +153,14 @@ class TodoClosingIssuesCheck(
       PULL_REQUEST_REF_REGEX.matchEntire(gitRef)?.groupValues?.get(1)?.toInt()
         ?: MERGE_QUEUE_REF_REGEX.matchEntire(gitRef)?.groupValues?.get(1)?.toInt()
     if (pullRequestNumber != null) {
-      return listOf(runBlocking { gitHubClient.fetchPullRequestAsync(pullRequestNumber).await() })
+      val pullRequest = runBlocking {
+        gitHubClient.fetchPullRequestAsync(pullRequestNumber).await()
+      }
+      if (pullRequest.state != OPEN_PULL_REQUEST_STATE) {
+        println("Pull request #$pullRequestNumber isn't open, so there's nothing to check.")
+        return listOf()
+      }
+      return listOf(pullRequest)
     }
 
     val branchName = BRANCH_REF_REGEX.matchEntire(gitRef)?.groupValues?.get(1)
@@ -161,22 +178,34 @@ class TodoClosingIssuesCheck(
       return listOf()
     }
 
-    val remoteName = runGitCommand("config", "branch.$localBranch.remote")
-    val remoteBranchRef = runGitCommand("config", "branch.$localBranch.merge")
-    if (remoteName == null || remoteBranchRef == null) {
-      println(
-        "Branch $localBranch isn't tracking a remote branch, so it has no pull request to check."
-      )
-      return listOf()
-    }
+    // A branch that's pushed without '-u' doesn't track the pushed branch. Instead, it tracks
+    // nothing or the branch that it was created from (e.g. upstream's develop), so the branch with
+    // the same name on origin is used when the tracked branch doesn't have an open pull request.
+    return listOfNotNull(findTrackedBranch(localBranch), RemoteBranch("origin", localBranch))
+      .distinct()
+      .asSequence()
+      .map { findOpenPullRequestsForRemoteBranch(it) }
+      .firstOrNull { it.isNotEmpty() }
+      ?: listOf()
+  }
 
+  private fun findTrackedBranch(localBranch: String): RemoteBranch? {
+    val remoteName = runGitCommand("config", "branch.$localBranch.remote") ?: return null
+    val remoteBranchRef = runGitCommand("config", "branch.$localBranch.merge") ?: return null
+    return RemoteBranch(remoteName, remoteBranchRef.removePrefix("refs/heads/"))
+  }
+
+  private fun findOpenPullRequestsForRemoteBranch(
+    remoteBranch: RemoteBranch
+  ): List<GitHubPullRequest> {
+    val (remoteName, branchName) = remoteBranch
     val remoteUrl = runGitCommand("remote", "get-url", remoteName)
     val remoteOwner = remoteUrl?.let { GITHUB_REMOTE_URL_REGEX.find(it) }?.groupValues?.get(1)
     if (remoteOwner == null) {
-      println("Remote $remoteName isn't a GitHub repository, so there's no pull request to check.")
+      println("Remote $remoteName isn't a GitHub repository, so it has no pull requests to check.")
       return listOf()
     }
-    return findOpenPullRequests(remoteBranchRef.removePrefix("refs/heads/"), remoteOwner)
+    return findOpenPullRequests(branchName, remoteOwner)
   }
 
   private fun findOpenPullRequests(branchName: String, owner: String): List<GitHubPullRequest> {
@@ -197,7 +226,10 @@ class TodoClosingIssuesCheck(
     return result.output.singleOrNull()?.trim()?.takeIf { result.exitCode == 0 && it.isNotEmpty() }
   }
 
+  private data class RemoteBranch(val remoteName: String, val branchName: String)
+
   private companion object {
+    private const val OPEN_PULL_REQUEST_STATE = "OPEN"
     private val PULL_REQUEST_REF_REGEX = Regex("refs/pull/(\\d+)/(?:merge|head)")
     // Merge queue branches look like 'gh-readonly-queue/<base_branch>/pr-<number>-<commit_sha>'.
     private val MERGE_QUEUE_REF_REGEX =

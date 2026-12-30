@@ -66,7 +66,8 @@ class GitHubClientTest {
   @Test
   fun testFetchAllOpenIssuesAsync_withInvalidAuthToken_throwsException() {
     setUpSupportForGhAuth(authToken = "Invalid")
-    setGitHubServiceNextResponseWithFailureCode(errorCode = 401) // Simulate invalid auth token.
+    // Simulate invalid auth token.
+    setGitHubServiceNextResponseWithFailureCode(errorCode = 401, body = "Bad credentials")
     val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
 
     val exception = assertThrows<IllegalStateException>() {
@@ -74,6 +75,7 @@ class GitHubClientTest {
     }
 
     assertThat(exception).hasMessageThat().contains("Failed to fetch issues at page")
+    assertThat(exception).hasMessageThat().contains("Bad credentials")
   }
 
   @Test
@@ -244,7 +246,8 @@ class GitHubClientTest {
   @Test
   fun testFetchOpenPullRequestsForBranchAsync_withInvalidAuthToken_throwsException() {
     setUpSupportForGhAuth(authToken = "Invalid")
-    setGitHubServiceNextResponseWithFailureCode(errorCode = 401) // Simulate invalid auth token.
+    // Simulate invalid auth token.
+    setGitHubServiceNextResponseWithFailureCode(errorCode = 401, body = "Bad credentials")
     val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
 
     val exception = assertThrows<IllegalStateException>() {
@@ -252,6 +255,7 @@ class GitHubClientTest {
     }
 
     assertThat(exception).hasMessageThat().contains("Failed to query pull requests")
+    assertThat(exception).hasMessageThat().contains("Bad credentials")
   }
 
   @Test
@@ -311,11 +315,26 @@ class GitHubClientTest {
     assertThat(pullRequests).hasSize(2)
     assertThat(pullRequests[0].number).isEqualTo(12)
     assertThat(pullRequests[0].headRepositoryOwner?.login).isEqualTo("first-user")
-    assertThat(pullRequests[0].closingIssuesReferences.nodes.map { it.number })
+    assertThat(pullRequests[0].closingIssuesReferences.nodes.map { it?.number })
       .containsExactly(3, 4)
     assertThat(pullRequests[1].number).isEqualTo(15)
     assertThat(pullRequests[1].headRepositoryOwner?.login).isEqualTo("second-user")
     assertThat(pullRequests[1].closingIssuesReferences.nodes).isEmpty()
+  }
+
+  @Test
+  fun testFetchOpenPullRequestsForBranchAsync_withAuthToken_nullPullRequest_returnsOthers() {
+    setUpSupportForGhAuth(authToken = TEST_AUTH_TOKEN)
+    setGitHubServiceNextResponseWithPullRequests(
+      "null", createPullRequestJson(number = 12, ownerLogin = "test-user", closingIssues = listOf())
+    )
+    val gitHubClient = GitHubClient(tempFolder.root, scriptBgDispatcher, fakeCommandExecutor)
+
+    val pullRequests = runBlocking {
+      gitHubClient.fetchOpenPullRequestsForBranchAsync("test-branch").await()
+    }
+
+    assertThat(pullRequests.map { it.number }).containsExactly(12)
   }
 
   @Test
@@ -360,8 +379,12 @@ class GitHubClientTest {
     val pullRequest = runBlocking { gitHubClient.fetchPullRequestAsync(12).await() }
 
     assertThat(pullRequest.number).isEqualTo(12)
+    assertThat(pullRequest.state).isEqualTo("OPEN")
+    assertThat(pullRequest.repository.nameWithOwner).isEqualTo("oppia/oppia-android")
     assertThat(pullRequest.headRepositoryOwner?.login).isEqualTo("test-user")
-    assertThat(pullRequest.closingIssuesReferences.nodes.map { it.number }).containsExactly(3, 4)
+    assertThat(pullRequest.closingIssuesReferences.nodes.map { it?.number }).containsExactly(3, 4)
+    assertThat(pullRequest.closingIssuesReferences.nodes.map { it?.repository?.nameWithOwner })
+      .containsExactly("oppia/oppia-android", "oppia/oppia-android")
   }
 
   private fun setUpSupportForGhAuthWithMissingToken() {
@@ -418,8 +441,10 @@ class GitHubClientTest {
     ownerLogin: String,
     closingIssues: List<Int>
   ): String {
-    val issueNodes = closingIssues.joinToString(separator = ",") { "{\"number\":$it}" }
-    return "{\"number\":$number,\"headRepositoryOwner\":{\"login\":\"$ownerLogin\"}," +
+    val repository = "\"repository\":{\"nameWithOwner\":\"oppia/oppia-android\"}"
+    val issueNodes = closingIssues.joinToString(separator = ",") { "{\"number\":$it,$repository}" }
+    return "{\"number\":$number,\"state\":\"OPEN\",$repository," +
+      "\"headRepositoryOwner\":{\"login\":\"$ownerLogin\"}," +
       "\"closingIssuesReferences\":{\"nodes\":[$issueNodes]}}"
   }
 
@@ -431,7 +456,7 @@ class GitHubClientTest {
     mockWebServer.enqueue(MockResponse().setBody(rawJson))
   }
 
-  private fun setGitHubServiceNextResponseWithFailureCode(errorCode: Int) {
-    mockWebServer.enqueue(MockResponse().setResponseCode(errorCode))
+  private fun setGitHubServiceNextResponseWithFailureCode(errorCode: Int, body: String = "") {
+    mockWebServer.enqueue(MockResponse().setResponseCode(errorCode).setBody(body))
   }
 }

@@ -71,7 +71,8 @@ class TodoClosingIssuesCheckTest {
 
     runScript(gitRef = "refs/pull/12/merge", repoOwner = "oppia")
 
-    assertThat(outContent.toString()).contains("Pull request #12 isn't set to close any issues.")
+    assertThat(outContent.toString())
+      .contains("Pull request #12 isn't set to close any issues in oppia/oppia-android.")
     assertThat(outContent.toString()).contains(CHECK_PASSED_OUTPUT_INDICATOR)
   }
 
@@ -108,6 +109,66 @@ class TodoClosingIssuesCheckTest {
       $wikiReferenceNote
       """.trimIndent()
     assertThat(outContent.toString().trim()).isEqualTo(failureMessage)
+  }
+
+  @Test
+  fun testCheck_pullRequestRef_closesOnlyIssueInOtherRepository_checkPasses() {
+    setUpPullRequestResponse(
+      createPullRequestJson(
+        number = 12,
+        closingIssueJsons = listOf(createIssueJson(number = 3, repository = "oppia/oppia"))
+      )
+    )
+    createFile("TempFile.kt", "// TODO(#3): Fix this.")
+
+    runScript(gitRef = "refs/pull/12/merge", repoOwner = "oppia")
+
+    assertThat(outContent.toString())
+      .contains("Pull request #12 isn't set to close any issues in oppia/oppia-android.")
+    assertThat(outContent.toString()).contains(CHECK_PASSED_OUTPUT_INDICATOR)
+  }
+
+  @Test
+  fun testCheck_pullRequestRef_nullClosingIssue_checksOtherIssues() {
+    setUpPullRequestResponse(
+      createPullRequestJson(
+        number = 12, closingIssueJsons = listOf("null", createIssueJson(number = 3))
+      )
+    )
+    createFile("TempFile.kt", "// TODO(#3): Fix this.")
+
+    val exception = assertThrows<Exception>() {
+      runScript(gitRef = "refs/pull/12/merge", repoOwner = "oppia")
+    }
+
+    assertThat(exception).hasMessageThat().contains(CHECK_FAILED_OUTPUT_INDICATOR)
+    assertThat(outContent.toString()).contains("- TempFile.kt:1 (#3)")
+  }
+
+  @Test
+  fun testCheck_pullRequestRef_closedPullRequestWithTodos_checkSkipped() {
+    setUpPullRequestResponse(
+      createPullRequestJson(number = 12, state = "CLOSED", closingIssues = listOf(3))
+    )
+    createFile("TempFile.kt", "// TODO(#3): Fix this.")
+
+    runScript(gitRef = "refs/pull/12/merge", repoOwner = "oppia")
+
+    assertThat(outContent.toString()).contains("Pull request #12 isn't open")
+    assertThat(outContent.toString()).contains(CHECK_SKIPPED_OUTPUT_INDICATOR)
+  }
+
+  @Test
+  fun testCheck_pullRequestRef_mergedPullRequestWithTodos_checkSkipped() {
+    setUpPullRequestResponse(
+      createPullRequestJson(number = 12, state = "MERGED", closingIssues = listOf(3))
+    )
+    createFile("TempFile.kt", "// TODO(#3): Fix this.")
+
+    runScript(gitRef = "refs/pull/12/merge", repoOwner = "oppia")
+
+    assertThat(outContent.toString()).contains("Pull request #12 isn't open")
+    assertThat(outContent.toString()).contains(CHECK_SKIPPED_OUTPUT_INDICATOR)
   }
 
   @Test
@@ -198,14 +259,54 @@ class TodoClosingIssuesCheckTest {
   }
 
   @Test
-  fun testCheck_localBranch_notTrackingRemoteBranch_checkSkipped() {
+  fun testCheck_localBranch_notTrackingRemoteBranch_noOrigin_checkSkipped() {
     setUpLocalGitRepository(localBranch = "feature-branch")
 
     runScript()
 
-    assertThat(outContent.toString())
-      .contains("Branch feature-branch isn't tracking a remote branch")
+    assertThat(outContent.toString()).contains("Remote origin isn't a GitHub repository")
     assertThat(outContent.toString()).contains(CHECK_SKIPPED_OUTPUT_INDICATOR)
+  }
+
+  @Test
+  fun testCheck_localBranch_notTrackingRemoteBranch_originPullRequestWithTodos_checkFails() {
+    setUpLocalGitRepository(
+      localBranch = "feature-branch",
+      originUrl = "https://github.com/test-user/oppia-android.git"
+    )
+    setUpBranchPullRequestsResponse(
+      createPullRequestJson(number = 12, ownerLogin = "test-user", closingIssues = listOf(3))
+    )
+    createFile("TempFile.kt", "// TODO(#3): Fix this.")
+
+    val exception = assertThrows<Exception>() { runScript() }
+
+    assertThat(exception).hasMessageThat().contains(CHECK_FAILED_OUTPUT_INDICATOR)
+    assertThat(outContent.toString()).contains("- TempFile.kt:1 (#3)")
+    assertThat(takeRequestBody()).contains("\"branch\":\"feature-branch\"")
+  }
+
+  @Test
+  fun testCheck_localBranch_tracksUpstreamDevelop_originPullRequestWithTodos_checkFails() {
+    setUpLocalGitRepository(
+      localBranch = "feature-branch",
+      remoteName = "upstream",
+      remoteBranchRef = "refs/heads/develop",
+      remoteUrl = "https://github.com/oppia/oppia-android.git",
+      originUrl = "https://github.com/test-user/oppia-android.git"
+    )
+    setUpBranchPullRequestsResponse(/* no pull requests */)
+    setUpBranchPullRequestsResponse(
+      createPullRequestJson(number = 12, ownerLogin = "test-user", closingIssues = listOf(3))
+    )
+    createFile("TempFile.kt", "// TODO(#3): Fix this.")
+
+    val exception = assertThrows<Exception>() { runScript() }
+
+    assertThat(exception).hasMessageThat().contains(CHECK_FAILED_OUTPUT_INDICATOR)
+    assertThat(outContent.toString()).contains("- TempFile.kt:1 (#3)")
+    assertThat(takeRequestBody()).contains("\"branch\":\"develop\"")
+    assertThat(takeRequestBody()).contains("\"branch\":\"feature-branch\"")
   }
 
   @Test
@@ -248,11 +349,12 @@ class TodoClosingIssuesCheckTest {
       remoteBranchRef = "refs/heads/remote-name",
       remoteUrl = "https://github.com/test-user/oppia-android.git"
     )
-    setUpBranchPullRequestsResponse(/* no pull requests */)
+    setUpBranchPullRequestsResponse(createPullRequestJson(number = 12, closingIssues = listOf()))
 
     runScript()
 
     assertThat(takeRequestBody()).contains("\"branch\":\"remote-name\"")
+    assertThat(mockWebServer.requestCount).isEqualTo(1)
   }
 
   @Test
@@ -315,9 +417,11 @@ class TodoClosingIssuesCheckTest {
     localBranch: String,
     remoteName: String? = null,
     remoteBranchRef: String? = null,
-    remoteUrl: String? = null
+    remoteUrl: String? = null,
+    originUrl: String? = null
   ) {
     val gitOutputs = mapOf(
+      listOf("remote", "get-url", "origin") to originUrl,
       listOf("rev-parse", "--abbrev-ref", "HEAD") to localBranch,
       listOf("config", "branch.$localBranch.remote") to remoteName,
       listOf("config", "branch.$localBranch.merge") to remoteBranchRef,
@@ -344,12 +448,18 @@ class TodoClosingIssuesCheckTest {
   private fun createPullRequestJson(
     number: Int,
     ownerLogin: String = "test-user",
-    closingIssues: List<Int>
+    state: String = "OPEN",
+    closingIssues: List<Int> = listOf(),
+    closingIssueJsons: List<String> = closingIssues.map { createIssueJson(it) }
   ): String {
-    val issueNodes = closingIssues.joinToString(separator = ",") { "{\"number\":$it}" }
-    return "{\"number\":$number,\"headRepositoryOwner\":{\"login\":\"$ownerLogin\"}," +
-      "\"closingIssuesReferences\":{\"nodes\":[$issueNodes]}}"
+    return "{\"number\":$number,\"state\":\"$state\"," +
+      "\"repository\":{\"nameWithOwner\":\"oppia/oppia-android\"}," +
+      "\"headRepositoryOwner\":{\"login\":\"$ownerLogin\"}," +
+      "\"closingIssuesReferences\":{\"nodes\":[${closingIssueJsons.joinToString(",")}]}}"
   }
+
+  private fun createIssueJson(number: Int, repository: String = "oppia/oppia-android"): String =
+    "{\"number\":$number,\"repository\":{\"nameWithOwner\":\"$repository\"}}"
 
   private fun runScript(gitRef: String? = null, repoOwner: String? = null) {
     val repoRoot = File(tempFolder.root, "testfiles")

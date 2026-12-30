@@ -8,17 +8,29 @@ import com.squareup.moshi.JsonClass
  *
  * @property number the unique number corresponding to this pull request (i.e. the number listed
  *     after 'pull/' in a pull request's GitHub URL)
+ * @property state whether the pull request is 'OPEN' (which includes drafts), 'CLOSED', or 'MERGED'
+ * @property repository the repository that the pull request was opened in
  * @property headRepositoryOwner the owner of the repository that the pull request's branch lives
  *     in, or null if that repository has been deleted
  * @property closingIssuesReferences the issues that GitHub will close when this pull request is
- *     merged
+ *     merged, which can include issues from other repositories
  */
 @JsonClass(generateAdapter = true)
 data class GitHubPullRequest(
   @Json(name = "number") val number: Int,
+  @Json(name = "state") val state: String,
+  @Json(name = "repository") val repository: GitHubRepository,
   @Json(name = "headRepositoryOwner") val headRepositoryOwner: GitHubRepositoryOwner? = null,
   @Json(name = "closingIssuesReferences") val closingIssuesReferences: GitHubIssueConnection
 )
+
+/**
+ * Moshi data structure representing a GitHub repository.
+ *
+ * @property nameWithOwner the full name of the repository (e.g. 'oppia/oppia-android')
+ */
+@JsonClass(generateAdapter = true)
+data class GitHubRepository(@Json(name = "nameWithOwner") val nameWithOwner: String)
 
 /**
  * Moshi data structure representing the owner (a user or an organization) of a GitHub repository.
@@ -31,26 +43,31 @@ data class GitHubRepositoryOwner(@Json(name = "login") val login: String)
 /**
  * Moshi data structure representing a list of issues returned by GitHub's GraphQL API.
  *
- * @property nodes the issues in the list
+ * @property nodes the issues in the list, where null is used for any that couldn't be retrieved
  */
 @JsonClass(generateAdapter = true)
-data class GitHubIssueConnection(@Json(name = "nodes") val nodes: List<GitHubIssueReference>)
+data class GitHubIssueConnection(@Json(name = "nodes") val nodes: List<GitHubIssueReference?>)
 
 /**
  * Moshi data structure representing a reference to an issue in GitHub's GraphQL API.
  *
  * @property number the unique number corresponding to the referenced issue
+ * @property repository the repository that the referenced issue belongs to
  */
 @JsonClass(generateAdapter = true)
-data class GitHubIssueReference(@Json(name = "number") val number: Int)
+data class GitHubIssueReference(
+  @Json(name = "number") val number: Int,
+  @Json(name = "repository") val repository: GitHubRepository
+)
 
 /**
  * Moshi data structure representing a list of pull requests returned by GitHub's GraphQL API.
  *
- * @property nodes the pull requests in the list
+ * @property nodes the pull requests in the list, where null is used for any that couldn't be
+ *     retrieved
  */
 @JsonClass(generateAdapter = true)
-data class GitHubPullRequestConnection(@Json(name = "nodes") val nodes: List<GitHubPullRequest>)
+data class GitHubPullRequestConnection(@Json(name = "nodes") val nodes: List<GitHubPullRequest?>)
 
 /**
  * Moshi data structure representing a request to GitHub's GraphQL API.

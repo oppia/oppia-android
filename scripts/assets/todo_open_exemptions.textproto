@@ -9,14 +9,20 @@ todo_open_exemption {
 todo_open_exemption {
   exempted_file_path: "scripts/src/javatests/org/oppia/android/scripts/todo/TodoClosingIssuesCheckTest.kt"
   line_number: 70
-  line_number: 81
-  line_number: 93
+  line_number: 82
   line_number: 94
-  line_number: 128
-  line_number: 155
-  line_number: 170
-  line_number: 269
-  line_number: 288
+  line_number: 95
+  line_number: 122
+  line_number: 138
+  line_number: 153
+  line_number: 166
+  line_number: 189
+  line_number: 216
+  line_number: 231
+  line_number: 280
+  line_number: 302
+  line_number: 371
+  line_number: 390
 }
 todo_open_exemption {
   exempted_file_path: "scripts/src/javatests/org/oppia/android/scripts/todo/TodoCollectorTest.kt"
