@@ -23,11 +23,55 @@ jobs:
     name: Check unit test completed
     runs-on: ubuntu-24.04
     steps:
+      # Polls until a unit_tests.yml run for this commit completes, and fails unless it succeeded.
+      # Keep in sync with the equivalent step in comment_coverage_report.yml.
       - name: Wait for unit tests to checks
-        uses: ArcticLampyrid/action-wait-for-workflow@v1.3.0
+        uses: actions/github-script@v8
+        env:
+          WORKFLOW: unit_tests.yml
+          ALLOWED_CONCLUSIONS: success
         with:
-          workflow: unit_tests.yml
-          sha: auto
+          script: |
+            const workflow = process.env.WORKFLOW;
+            const allowedConclusions = process.env.ALLOWED_CONCLUSIONS.split(/\s+/).filter(Boolean);
+            const headSha = context.payload.pull_request?.head?.sha || context.sha;
+            const pollIntervalMs = 30 * 1000;
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+            core.info(`Waiting for ${workflow} on ${headSha}.`);
+            for (;;) {
+              let waitMs = pollIntervalMs;
+              try {
+                const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                  ...context.repo,
+                  workflow_id: workflow,
+                  head_sha: headSha,
+                });
+                const completedRun = runs.find((run) => run.status === 'completed');
+                if (completedRun) {
+                  const conclusion = completedRun.conclusion;
+                  core.setOutput('run-conclusion', conclusion);
+                  if (!allowedConclusions.includes(conclusion)) {
+                    core.setFailed(`Run ${completedRun.html_url} completed with disallowed conclusion: ${conclusion}.`);
+                  } else {
+                    core.info(`Run ${completedRun.html_url} completed with conclusion: ${conclusion}.`);
+                  }
+                  return;
+                }
+                core.info(`Found ${runs.length} run(s), none completed yet.`);
+              } catch (error) {
+                const headers = error.response?.headers ?? {};
+                const isRateLimited =
+                  [403, 429].includes(error.status) && headers['x-ratelimit-remaining'] === '0';
+                if (!isRateLimited) throw error;
+                const resetEpochSeconds = Number(headers['x-ratelimit-reset']);
+                if (Number.isFinite(resetEpochSeconds)) {
+                  waitMs = Math.max(resetEpochSeconds * 1000 - Date.now(), pollIntervalMs);
+                }
+                core.info(`API rate limit reached; retrying in ${Math.ceil(waitMs / 1000)}s.`);
+              }
+              await sleep(waitMs);
+            }
 
   compute_changed_files:
     name: Compute changed files

@@ -20,16 +20,57 @@ jobs:
     outputs:
       conclusion: ${{ steps.wait-for-coverage.outputs.run-conclusion }}
     steps:
+      # Polls until a code_coverage.yml run for this PR's head commit completes. Failed runs are
+      # allowed so that the report job can still post a comment about the failure.
+      # Keep in sync with the equivalent step in code_coverage.yml.
       - name: Wait for code coverage to complete
         id: wait-for-coverage
-        uses: ArcticLampyrid/action-wait-for-workflow@v1.3.0
+        uses: actions/github-script@v8
+        env:
+          WORKFLOW: code_coverage.yml
+          ALLOWED_CONCLUSIONS: success failure action_required
         with:
-          workflow: code_coverage.yml
-          sha: auto
-          allowed-conclusions: |
-            success
-            failure
-            action_required
+          script: |
+            const workflow = process.env.WORKFLOW;
+            const allowedConclusions = process.env.ALLOWED_CONCLUSIONS.split(/\s+/).filter(Boolean);
+            const headSha = context.payload.pull_request?.head?.sha || context.sha;
+            const pollIntervalMs = 30 * 1000;
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+            core.info(`Waiting for ${workflow} on ${headSha}.`);
+            for (;;) {
+              let waitMs = pollIntervalMs;
+              try {
+                const runs = await github.paginate(github.rest.actions.listWorkflowRuns, {
+                  ...context.repo,
+                  workflow_id: workflow,
+                  head_sha: headSha,
+                });
+                const completedRun = runs.find((run) => run.status === 'completed');
+                if (completedRun) {
+                  const conclusion = completedRun.conclusion;
+                  core.setOutput('run-conclusion', conclusion);
+                  if (!allowedConclusions.includes(conclusion)) {
+                    core.setFailed(`Run ${completedRun.html_url} completed with disallowed conclusion: ${conclusion}.`);
+                  } else {
+                    core.info(`Run ${completedRun.html_url} completed with conclusion: ${conclusion}.`);
+                  }
+                  return;
+                }
+                core.info(`Found ${runs.length} run(s), none completed yet.`);
+              } catch (error) {
+                const headers = error.response?.headers ?? {};
+                const isRateLimited =
+                  [403, 429].includes(error.status) && headers['x-ratelimit-remaining'] === '0';
+                if (!isRateLimited) throw error;
+                const resetEpochSeconds = Number(headers['x-ratelimit-reset']);
+                if (Number.isFinite(resetEpochSeconds)) {
+                  waitMs = Math.max(resetEpochSeconds * 1000 - Date.now(), pollIntervalMs);
+                }
+                core.info(`API rate limit reached; retrying in ${Math.ceil(waitMs / 1000)}s.`);
+              }
+              await sleep(waitMs);
+            }
 
       - name: Conclusion Analysis
         if: steps.wait-for-coverage.outputs.run-conclusion == 'action_required'
