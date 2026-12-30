@@ -371,6 +371,16 @@ class AndroidLocaleProfileTest {
   }
 
   @Test
+  fun testCreateFromLanguageTag_uppercaseCombinedTag_lowercasesLanguageAndRegion() {
+    val profile = androidLocaleProfileFactory.createFromLanguageTag("PT-BR")
+
+    val languageAndRegionProfile = profile as? LanguageAndRegionProfile
+    assertThat(profile).isInstanceOf(LanguageAndRegionProfile::class.java)
+    assertThat(languageAndRegionProfile?.languageCode).isEqualTo("pt")
+    assertThat(languageAndRegionProfile?.regionCode).isEqualTo("br")
+  }
+
+  @Test
   fun testCreateFromLanguageTag_macaronicTag_returnsLanguageAndRegionProfile() {
     val profile = androidLocaleProfileFactory.createFromLanguageTag("hi-en")
 

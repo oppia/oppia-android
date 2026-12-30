@@ -193,11 +193,15 @@ class AppLanguageResourceHandler @Inject constructor(
    * Returns a human-readable, localized representation of the specified raw [languageCode] (such
    * as `"en"`, `"pt-br"`, or macaronic codes like `"hi-en"` and `"pcm-ng"`), falling back to
    * [languageCode] if a localized display name cannot be determined.
+   *
+   * Note that the returned string is not expected to be localized to the user's current locale.
+   * Instead, it will be localized for that specific language (i.e. each language will be
+   * represented within that language to make it easier to identify when choosing a language).
    */
   fun computeLocalizedDisplayName(languageCode: String): String {
     return when (languageCode.lowercase(Locale.ROOT)) {
-      "hi-en" -> getStringInLocale(R.string.hinglish_localized_language_name)
-      "pcm-ng" -> getStringInLocale(R.string.nigerian_pidgin_localized_language_name)
+      "hi-en" -> resources.getString(R.string.hinglish_localized_language_name)
+      "pcm-ng" -> resources.getString(R.string.nigerian_pidgin_localized_language_name)
       else -> {
         val locale = try {
           androidLocaleProfileFactory.createFromLanguageTag(languageCode)?.computeAndroidLocale()
