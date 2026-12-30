@@ -1,10 +1,14 @@
 package org.oppia.android.app.topic
 
+import android.text.Layout
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.children
+import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.Fragment
 import androidx.viewpager2.widget.ViewPager2
 import com.google.android.material.tabs.TabLayout
@@ -179,6 +183,7 @@ class TopicFragmentPresenter @Inject constructor(
       tab.icon = ContextCompat.getDrawable(activity, topicTab.tabIconResId)
       tab.contentDescription = resourceHandler.getStringInLocale(topicTab.contentDescriptionResId)
     }.attach()
+    tabLayout.doOnPreDraw { makeTabsScrollableIfLabelsAreCutOff() }
     if (!isConfigChanged && topicId.isNotEmpty()) {
       if (enableTopicInfoTab) {
         setCurrentTab(if (storyId.isNotEmpty()) TopicTab.LEARN else TopicTab.INFO)
@@ -197,6 +202,28 @@ class TopicFragmentPresenter @Inject constructor(
         )
       }
     })
+  }
+
+  private fun makeTabsScrollableIfLabelsAreCutOff() {
+    val tabViews = (0 until tabLayout.tabCount).mapNotNull { tabLayout.getTabAt(it)?.view }
+    val labels = tabViews.flatMap { it.children.filterIsInstance<TextView>().toList() }
+    if (labels.any { it.isCutOff() }) {
+      tabLayout.tabMode = TabLayout.MODE_AUTO
+      // The selected tab can be off-screen once the tabs are laid out at their full width.
+      tabLayout.doOnPreDraw {
+        tabLayout.setScrollPosition(
+          tabLayout.selectedTabPosition,
+          /* positionOffset= */ 0f,
+          /* updateSelectedText= */ true
+        )
+      }
+    }
+  }
+
+  private fun TextView.isCutOff(): Boolean {
+    // The transformed text is what's displayed (e.g. all caps), and it can be wider than the text.
+    val displayedText = transformationMethod?.getTransformation(text, this) ?: text
+    return Layout.getDesiredWidth(displayedText, paint) > width
   }
 
   private fun logTopicEvents(tab: TopicTab) {

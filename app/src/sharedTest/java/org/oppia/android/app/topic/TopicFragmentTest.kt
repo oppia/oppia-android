@@ -24,6 +24,7 @@ import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.android.material.tabs.TabLayout
 import com.google.common.truth.Truth.assertThat
 import dagger.Component
 import org.hamcrest.CoreMatchers.containsString
@@ -512,6 +513,45 @@ class TopicFragmentTest {
           enableTopicPracticeTab = true
         )
       onView(withText(practiceTab.name)).check(doesNotExist())
+    }
+  }
+
+  @Test
+  fun testTopicFragment_enableExtraTabs_labelsFit_tabsAreFixed() {
+    initializeApplicationComponent(enableTopicInfoTab = true, enableTopicPracticeTab = true)
+    runWithLaunchedActivityAndAddedFragment(
+      profileId, TEST_CLASSROOM_ID_1, FRACTIONS_TOPIC_ID, FRACTIONS_STORY_ID_0
+    ) {
+      testCoroutineDispatchers.runCurrent()
+
+      onActivity { activity ->
+        val tabLayout = activity.findViewById<TabLayout>(R.id.topic_tabs_container)
+        assertThat(tabLayout.tabCount).isEqualTo(4)
+        assertThat(tabLayout.tabMode).isEqualTo(TabLayout.MODE_FIXED)
+      }
+    }
+  }
+
+  @Test
+  fun testTopicFragment_enableExtraTabs_labelsDoNotFit_tabsAreScrollable() {
+    initializeApplicationComponent(enableTopicInfoTab = true, enableTopicPracticeTab = true)
+    runWithLaunchedActivityAndAddedFragment(
+      profileId, TEST_CLASSROOM_ID_1, FRACTIONS_TOPIC_ID, FRACTIONS_STORY_ID_0
+    ) {
+      onActivity { activity ->
+        // Robolectric measures each character as 1px wide, so the tabs need to be very narrow for
+        // their labels to be cut off.
+        val tabLayout = activity.findViewById<TabLayout>(R.id.topic_tabs_container)
+        tabLayout.layoutParams = tabLayout.layoutParams.apply { width = 200 }
+      }
+      testCoroutineDispatchers.runCurrent()
+
+      onActivity { activity ->
+        val tabLayout = activity.findViewById<TabLayout>(R.id.topic_tabs_container)
+        assertThat(tabLayout.tabCount).isEqualTo(4)
+        assertThat(tabLayout.tabMode).isEqualTo(TabLayout.MODE_AUTO)
+        assertThat(tabLayout.canScrollHorizontally(/* direction= */ 1)).isTrue()
+      }
     }
   }
 
