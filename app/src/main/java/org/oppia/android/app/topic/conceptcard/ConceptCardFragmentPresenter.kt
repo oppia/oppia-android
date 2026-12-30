@@ -100,7 +100,10 @@ class ConceptCardFragmentPresenter @Inject constructor(
           view,
           supportsLinks = true,
           supportsConceptCards = true,
-          workedExampleLabels = retrieveWorkedExampleLabels()
+          workedExampleLabels = retrieveWorkedExampleLabels(),
+          linkRoleDescription = appLanguageResourceHandler.getStringInLocale(
+            R.string.accessibility_link_role_description
+          )
         )
     }
 

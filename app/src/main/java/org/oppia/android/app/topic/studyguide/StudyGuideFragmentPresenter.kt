@@ -181,6 +181,9 @@ class StudyGuideFragmentPresenter @Inject constructor(
       contentViewModel.contentHtml,
       binding.studyGuideSectionContentText,
       supportsLinks = true,
+      linkRoleDescription = appLanguageResourceHandler.getStringInLocale(
+        R.string.accessibility_link_role_description
+      ),
       supportsConceptCards = true,
       workedExampleLabels = retrieveWorkedExampleLabels()
     )

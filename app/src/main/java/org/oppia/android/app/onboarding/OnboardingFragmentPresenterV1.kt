@@ -151,6 +151,9 @@ class OnboardingFragmentPresenterV1 @Inject constructor(
       completeString,
       binding.slideTermsOfServiceAndPrivacyPolicyLinksTextView,
       supportsLinks = true,
+      linkRoleDescription = resourceHandler.getStringInLocale(
+        R.string.accessibility_link_role_description
+      ),
       supportsConceptCards = false
     )
   }

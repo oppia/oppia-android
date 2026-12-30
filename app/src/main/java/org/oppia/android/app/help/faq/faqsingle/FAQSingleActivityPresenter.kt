@@ -71,7 +71,10 @@ class FAQSingleActivityPresenter @Inject constructor(
     ).parseOppiaHtml(
       answer,
       answerTextView,
-      supportsLinks = true
+      supportsLinks = true,
+      linkRoleDescription = resourceHandler.getStringInLocale(
+        R.string.accessibility_link_role_description
+      )
     )
   }
 }
