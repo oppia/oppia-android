@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
@@ -482,6 +483,41 @@ class EdgeToEdgeHelperTest {
   }
 
   @Test
+  fun testApplyToAppBarLayout_adjustResize_recreatedWithKeyboardOpen_padsContentByKeyboard() {
+    ActivityScenario.launch(AppCompatActivity::class.java).use { scenario ->
+      scenario.onActivity { it.setUpAppBarLayoutWithKeyboardAlreadyOpen() }
+
+      scenario.recreate()
+
+      scenario.onActivity { activity ->
+        val contentRoot = activity.setUpAppBarLayoutWithKeyboardAlreadyOpen()
+
+        // No insets are dispatched here since the padding must be right before the first dispatch.
+        assertThat(contentRoot.paddingBottom).isEqualTo(300)
+
+        dispatchInsets(contentRoot)
+
+        // The padding must still go away once the keyboard closes.
+        assertThat(contentRoot.paddingBottom).isEqualTo(40)
+      }
+    }
+  }
+
+  @Test
+  fun testApplyToRootView_adjustResize_keyboardAlreadyOpen_padsRootBeforeInsetsAreDispatched() {
+    launchTestActivity { activity ->
+      activity.window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      val root = createLayoutWithKeyboardAlreadyOpen(activity)
+      activity.setContentView(root)
+
+      EdgeToEdgeHelper.applyToRootView(activity, root, STATUS_BAR_COLOR)
+
+      assertThat(root.paddingTop).isEqualTo(25)
+      assertThat(root.paddingBottom).isEqualTo(300)
+    }
+  }
+
+  @Test
   fun testEnableEdgeToEdgeDispatch_doesNotCrash() {
     launchTestActivity(EdgeToEdgeHelper::enableEdgeToEdgeDispatch)
   }
@@ -505,6 +541,25 @@ class EdgeToEdgeHelperTest {
     dispatchInsets(contentRoot, TEST_INSETS_WITH_KEYBOARD)
     return contentRoot.paddingBottom
   }
+
+  /** Sets up an app bar in a window with the keyboard already open, returning the content root. */
+  private fun AppCompatActivity.setUpAppBarLayoutWithKeyboardAlreadyOpen(): View {
+    window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+    val toolbar = Toolbar(this)
+    val appBarLayout = createLayoutWithKeyboardAlreadyOpen(this).apply { addView(toolbar) }
+    setContentView(LinearLayout(this).apply { addView(appBarLayout) })
+    EdgeToEdgeHelper.applyToAppBarLayout(this, toolbar, STATUS_BAR_COLOR)
+    return findViewById(android.R.id.content)
+  }
+
+  /**
+   * Returns a layout that reports the keyboard as open in its root window insets. This is needed
+   * since Robolectric doesn't show a real keyboard.
+   */
+  private fun createLayoutWithKeyboardAlreadyOpen(context: Context): LinearLayout =
+    object : LinearLayout(context) {
+      override fun getRootWindowInsets(): WindowInsets? = TEST_INSETS_WITH_KEYBOARD.toWindowInsets()
+    }
 
   private fun expectedStatusBarColor(activity: AppCompatActivity): Int =
     ContextCompat.getColor(activity, STATUS_BAR_COLOR)
