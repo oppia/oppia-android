@@ -12,7 +12,6 @@ import android.view.ViewGroup.MarginLayoutParams
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ActivityScenario.launch
@@ -386,6 +385,55 @@ class StateFragmentTest {
 
       scrollToViewType(SUBMIT_ANSWER_BUTTON)
       onView(withId(R.id.submit_answer_button)).check(matches(isEnabled()))
+    }
+  }
+
+  @Test
+  fun testStateFragment_textInputInteraction_submitButtonVisibility_basedOnTextPresence() {
+    setUpTestWithLanguageSwitchingFeatureOff()
+    launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use {
+      startPlayingExploration()
+      playThroughPrototypeState1()
+      playThroughPrototypeState2()
+      playThroughPrototypeState3()
+      playThroughPrototypeState4()
+      playThroughPrototypeState5()
+      playThroughPrototypeState6()
+      playThroughPrototypeState7()
+
+      verifySubmitAnswerButtonIsEnabled()
+
+      clickSubmitAnswerButton()
+      scrollToViewType(TEXT_INPUT_INTERACTION)
+      onView(withId(R.id.text_input_error)).check(matches(isDisplayed()))
+      verifySubmitAnswerButtonIsDisabled()
+
+      typeTextInput("finnish")
+      verifySubmitAnswerButtonIsEnabled()
+    }
+  }
+
+  @Test
+  fun testStateFragment_numericInputInteraction_submitButtonVisibility_basedOnTextPresence() {
+    setUpTestWithLanguageSwitchingFeatureOff()
+    launchForExploration(TEST_EXPLORATION_ID_2, shouldSavePartialProgress = false).use {
+      startPlayingExploration()
+      playThroughPrototypeState1()
+      playThroughPrototypeState2()
+      playThroughPrototypeState3()
+      playThroughPrototypeState4()
+      playThroughPrototypeState5()
+
+      verifySubmitAnswerButtonIsEnabled()
+
+      clickSubmitAnswerButton()
+      scrollToViewType(NUMERIC_INPUT_INTERACTION)
+      onView(withId(R.id.numeric_input_interaction_text_view))
+        .check(matches(isDisplayed()))
+      verifySubmitAnswerButtonIsDisabled()
+
+      typeNumericInput("121")
+      verifySubmitAnswerButtonIsEnabled()
     }
   }
 
@@ -6494,7 +6542,7 @@ class StateFragmentTest {
       scrollToViewType(LESSON_PROGRESS_INDICATOR)
 
       scenario.onActivity { activity ->
-        activity.window.decorView.layoutDirection = ViewCompat.LAYOUT_DIRECTION_RTL
+        activity.window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
       }
       testCoroutineDispatchers.runCurrent()
 

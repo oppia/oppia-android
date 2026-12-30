@@ -2,7 +2,10 @@ package org.oppia.android.util.logging
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.DisplayMetrics
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.core.content.pm.ApplicationInfoBuilder
 import androidx.test.core.content.pm.PackageInfoBuilder
@@ -101,6 +104,7 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.caching.AssetModule
 import org.oppia.android.util.locale.testing.LocaleTestModule
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
@@ -177,6 +181,43 @@ class EventBundleCreatorTest {
   @After
   fun tearDown() {
     TestPlatformParameterModule.reset()
+  }
+
+  @Test
+  @Config(sdk = [23])
+  fun testFillEventBundle_api23_logsUndefinedScreenDensity() {
+    setUpTestApplicationComponent()
+    val bundle = Bundle()
+
+    eventBundleCreator.fillEventBundle(EventLog.getDefaultInstance(), bundle)
+
+    assertThat(bundle).integer("screen_density").isEqualTo(Configuration.DENSITY_DPI_UNDEFINED)
+  }
+
+  @Test
+  @Config(sdk = [24, 30])
+  fun testFillEventBundle_api24AndAbove_logsStableScreenDensity() {
+    setUpTestApplicationComponent()
+    val bundle = Bundle()
+
+    eventBundleCreator.fillEventBundle(EventLog.getDefaultInstance(), bundle)
+
+    assertThat(DisplayMetrics.DENSITY_DEVICE_STABLE).isGreaterThan(0)
+    assertThat(bundle).integer("screen_density").isEqualTo(DisplayMetrics.DENSITY_DEVICE_STABLE)
+  }
+
+  @Test
+  @Config(sdk = [24, 30])
+  fun testFillEventBundle_changedResourceDensity_logsStableScreenDensity() {
+    setUpTestApplicationComponent()
+    val changedDensity = DisplayMetrics.DENSITY_DEVICE_STABLE + 160
+    RuntimeEnvironment.setQualifiers("+${changedDensity}dpi")
+    val bundle = Bundle()
+
+    eventBundleCreator.fillEventBundle(EventLog.getDefaultInstance(), bundle)
+
+    assertThat(context.resources.displayMetrics.densityDpi).isEqualTo(changedDensity)
+    assertThat(bundle).integer("screen_density").isEqualTo(DisplayMetrics.DENSITY_DEVICE_STABLE)
   }
 
   @Test
@@ -2677,7 +2718,12 @@ class EventBundleCreatorTest {
         .setApplicationInfo(applicationInfo)
         .build()
     packageInfo.versionName = TEST_APP_VERSION_NAME
-    packageInfo.longVersionCode = TEST_APP_VERSION_CODE
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      packageInfo.longVersionCode = TEST_APP_VERSION_CODE
+    } else {
+      @Suppress("DEPRECATION")
+      packageInfo.versionCode = TEST_APP_VERSION_CODE.toInt()
+    }
     packageManager.installPackage(packageInfo)
   }
 

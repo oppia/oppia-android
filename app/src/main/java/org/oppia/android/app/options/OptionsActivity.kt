@@ -69,14 +69,23 @@ class OptionsActivity :
     /** Saved state key for OptionsActivity. */
     const val OPTIONS_ACTIVITY_STATE_KEY = "OptionsActivity.state"
 
-    /** Returns an [Intent] to start this activity. */
+    /**
+     * Returns an [Intent] to start this activity.
+     *
+     * @param openDrawerOnStart whether the activity should open with its navigation drawer shown,
+     *     and then slide the drawer closed. This should only be set when navigating from another
+     *     screen's open navigation drawer, and it only applies if [isFromNavigationDrawer] is true.
+     */
     fun createOptionsActivity(
       context: Context,
       profileId: LegacyProfileId?,
-      isFromNavigationDrawer: Boolean
+      isFromNavigationDrawer: Boolean,
+      openDrawerOnStart: Boolean = false
     ): Intent {
       val args =
-        OptionsActivityParams.newBuilder().setIsFromNavigationDrawer(isFromNavigationDrawer)
+        OptionsActivityParams.newBuilder()
+          .setIsFromNavigationDrawer(isFromNavigationDrawer)
+          .setOpenDrawerOnStart(openDrawerOnStart)
           .build()
       return Intent(context, OptionsActivity::class.java).apply {
         putProtoExtra(OPTIONS_ACTIVITY_PARAMS_KEY, args)
@@ -96,6 +105,9 @@ class OptionsActivity :
       OptionsActivityParams.getDefaultInstance()
     )
     val isFromNavigationDrawer = args?.isFromNavigationDrawer ?: false
+    // The drawer only opens and closes when the activity is first created, and not when it's
+    // recreated (such as after a configuration change).
+    val openDrawerOnStart = savedInstanceState == null && (args?.openDrawerOnStart ?: false)
     profileId = intent.extractCurrentUserProfileId()
     internalProfileId = profileId.internalId
     if (savedInstanceState != null) {
@@ -116,6 +128,7 @@ class OptionsActivity :
       stateArgs?.selectedOptionsTitle
     optionActivityPresenter.handleOnCreate(
       isFromNavigationDrawer,
+      openDrawerOnStart,
       extraOptionsTitle,
       isFirstOpen,
       selectedFragment,
