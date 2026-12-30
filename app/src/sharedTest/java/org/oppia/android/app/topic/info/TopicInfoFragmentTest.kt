@@ -2,7 +2,9 @@ package org.oppia.android.app.topic.info
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Rect
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -440,6 +442,98 @@ class TopicInfoFragmentTest {
   }
 
   @Test
+  @RunOn(TestPlatform.ROBOLECTRIC) // Relies on how Robolectric measures text.
+  fun testTopicInfoFragment_phonePortrait_longDownloadText_downloadSizeWrapsToNextLine() {
+    checkLongDownloadTextWraps()
+  }
+
+  @Test
+  @Config(qualifiers = "land")
+  @RunOn(TestPlatform.ROBOLECTRIC) // Relies on how Robolectric measures text.
+  fun testTopicInfoFragment_phoneLandscape_longDownloadText_downloadSizeWrapsToNextLine() {
+    checkLongDownloadTextWraps()
+  }
+
+  @Test
+  @Config(qualifiers = "sw600dp-w600dp-h960dp-port")
+  @RunOn(TestPlatform.ROBOLECTRIC) // Relies on how Robolectric measures text.
+  fun testTopicInfoFragment_tabletPortrait_longDownloadText_downloadSizeWrapsToNextLine() {
+    checkLongDownloadTextWraps()
+  }
+
+  @Test
+  @Config(qualifiers = "sw600dp-w960dp-h600dp-land")
+  @RunOn(TestPlatform.ROBOLECTRIC) // Relies on how Robolectric measures text.
+  fun testTopicInfoFragment_tabletLandscape_longDownloadText_downloadSizeWrapsToNextLine() {
+    checkLongDownloadTextWraps()
+  }
+
+  @Test
+  @Config(qualifiers = "sw600dp-w600dp-h960dp-port")
+  @RunOn(TestPlatform.ROBOLECTRIC) // Relies on how Robolectric measures text.
+  fun testTopicInfoFragment_tabletPortrait_longTopicName_topicNameStaysOnScreen() {
+    checkLongTopicNameStaysOnScreen()
+  }
+
+  @Test
+  @Config(qualifiers = "sw600dp-w960dp-h600dp-land")
+  @RunOn(TestPlatform.ROBOLECTRIC) // Relies on how Robolectric measures text.
+  fun testTopicInfoFragment_tabletLandscape_longTopicName_topicNameStaysOnScreen() {
+    checkLongTopicNameStaysOnScreen()
+  }
+
+  @Test
+  @Config(qualifiers = "sw600dp-w960dp-h600dp-land")
+  @RunOn(TestPlatform.ROBOLECTRIC) // Espresso doesn't select the tablet layout.
+  fun testTopicInfoFragment_tabletLandscape_contentTallerThanScreen_canScrollToTop() {
+    launchTopicActivityIntent(
+      profileId = profileId,
+      classroomId = TEST_CLASSROOM_ID,
+      topicId = TEST_TOPIC_ID
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      clickInfoTab()
+
+      scenario.onActivity { activity ->
+        val scrollView = activity.findInfoContentView().parent as ViewGroup
+        activity.findViewById<TextView>(R.id.topic_name_text_view).minHeight = scrollView.height
+      }
+      testCoroutineDispatchers.runCurrent()
+
+      scenario.onActivity { activity ->
+        val contentView = activity.findInfoContentView()
+        val scrollView = contentView.parent as ViewGroup
+        assertThat(contentView.height).isGreaterThan(scrollView.height)
+        // A scroll view can't scroll to content that's positioned above its top edge.
+        assertThat(scrollView.getBoundsOf(R.id.topic_name_text_view).top).isAtLeast(0)
+      }
+    }
+  }
+
+  @Test
+  @Config(qualifiers = "sw600dp-w960dp-h600dp-land")
+  @RunOn(TestPlatform.ROBOLECTRIC) // Espresso doesn't select the tablet layout.
+  fun testTopicInfoFragment_tabletLandscape_contentFitsOnScreen_isVerticallyCentered() {
+    launchTopicActivityIntent(
+      profileId = profileId,
+      classroomId = TEST_CLASSROOM_ID,
+      topicId = TEST_TOPIC_ID
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      clickInfoTab()
+
+      scenario.onActivity { activity ->
+        val scrollView = activity.findInfoContentView().parent as ViewGroup
+        val spaceAbove = scrollView.getBoundsOf(R.id.topic_name_text_view).top
+        val spaceBelow =
+          scrollView.height - scrollView.getBoundsOf(R.id.download_size_text_view).bottom
+        assertThat(spaceAbove).isGreaterThan(0)
+        assertThat(spaceAbove.toFloat()).isWithin(1f).of(spaceBelow.toFloat())
+      }
+    }
+  }
+
+  @Test
   fun testFragment_argumentsAreCorrect() {
     launchTopicActivityIntent(
       profileId = profileId,
@@ -487,6 +581,70 @@ class TopicInfoFragmentTest {
         topicId
       )
     return ActivityScenario.launch(intent)
+  }
+
+  private fun checkLongDownloadTextWraps() {
+    launchTopicActivityIntent(
+      profileId = profileId,
+      classroomId = TEST_CLASSROOM_ID,
+      topicId = TEST_TOPIC_ID
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      clickInfoTab()
+
+      scenario.onActivity { activity ->
+        val labelView = activity.findViewById<TextView>(R.id.download_story_count_text_view)
+        val sizeView = activity.findViewById<TextView>(R.id.download_size_text_view)
+        // Robolectric measures each character as 1px wide, so together these can't fit on one line.
+        val halfOfContentWidth = activity.findInfoContentView().width / 2
+        labelView.text = "a".repeat(halfOfContentWidth)
+        sizeView.text = "b".repeat(halfOfContentWidth)
+      }
+      testCoroutineDispatchers.runCurrent()
+
+      scenario.onActivity { activity ->
+        val contentView = activity.findInfoContentView()
+        val labelBounds = contentView.getBoundsOf(R.id.download_story_count_text_view)
+        val sizeBounds = contentView.getBoundsOf(R.id.download_size_text_view)
+        assertThat(sizeBounds.top).isAtLeast(labelBounds.bottom)
+        assertThat(sizeBounds.right).isAtMost(contentView.width)
+      }
+    }
+  }
+
+  private fun checkLongTopicNameStaysOnScreen() {
+    launchTopicActivityIntent(
+      profileId = profileId,
+      classroomId = TEST_CLASSROOM_ID,
+      topicId = TEST_TOPIC_ID
+    ).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      clickInfoTab()
+
+      scenario.onActivity { activity ->
+        // Robolectric measures each character as 1px wide, so this is as wide as the whole page.
+        activity.findViewById<TextView>(R.id.topic_name_text_view).text =
+          "word ".repeat(activity.findInfoContentView().width / 5)
+      }
+      testCoroutineDispatchers.runCurrent()
+
+      scenario.onActivity { activity ->
+        val contentView = activity.findInfoContentView()
+        val nameBounds = contentView.getBoundsOf(R.id.topic_name_text_view)
+        assertThat(nameBounds.right).isAtMost(contentView.width)
+      }
+    }
+  }
+
+  private fun AppCompatActivity.findInfoContentView(): ViewGroup =
+    findViewById<View>(R.id.see_more_text_view).parent as ViewGroup
+
+  private fun ViewGroup.getBoundsOf(viewId: Int): Rect {
+    val view = findViewById<View>(viewId)
+    return Rect().also {
+      view.getDrawingRect(it)
+      offsetDescendantRectToMyCoords(view, it)
+    }
   }
 
   private fun clickInfoTab() {
