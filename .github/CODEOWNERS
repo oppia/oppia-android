@@ -170,7 +170,7 @@
 ################################################################################
 
 # Wiki pages are shared among all owners.
-/wiki/ @oppia/owners @oppia/android-app-infrastructure-reviewers @oppia/android-dev-workflow-reviewers @oppia/android-frontend-reviewers
+/wiki/ @oppia/android-app-infrastructure-reviewers @oppia/android-dev-workflow-reviewers @oppia/android-frontend-reviewers
 
 
 
@@ -184,13 +184,13 @@
 
 # Top-level Git configuration files that should only be changed after careful
 # consideration.
-/.gitignore @oppia/owners
+/.gitignore @oppia/android-app-infrastructure-reviewers
 
 # Repository-wide configurations and documentation that should only be changed
 # after careful consideration.
 /.github/CODE_OF_CONDUCT.md @oppia/owners
-/.github/CONTRIBUTING.md @oppia/owners
-/.github/README.md @oppia/owners
+/.github/CONTRIBUTING.md @oppia/android-tech-leads
+/.github/README.md @oppia/android-tech-leads
 
 # Top-level GitHub configuration files.
 /.github/PULL_REQUEST_TEMPLATE.md @oppia/android-dev-workflow-reviewers
@@ -210,10 +210,10 @@
 ################################################################################
 
 # The list of third-party dependencies needed by Bazel.
-/third_party/versions.bzl @oppia/owners
+/third_party/versions.bzl @oppia/android-tech-leads
 
 # The list of recorded licenses for all distributed third-party dependencies.
-/scripts/assets/maven_dependencies.textproto @oppia/owners
+/scripts/assets/maven_dependencies.textproto @oppia/android-tech-leads
 
 # Configuration and developer-only resources related to third-party licenses.
 /app/src/main/java/org/oppia/android/app/thirdparty/ @oppia/android-app-infrastructure-reviewers
@@ -290,31 +290,31 @@ oppia-android.bazelproject @oppia/android-app-infrastructure-reviewers
 /.github/CODEOWNERS @oppia/owners
 
 # Git secret files & related configurations.
-/.gitsecret/ @oppia/owners
-*.secret @oppia/owners
+/.gitsecret/ @oppia/android-app-infrastructure-reviewers
+*.secret @oppia/android-app-infrastructure-reviewers
 
 # Code license & notice.
 /LICENSE @oppia/owners
 /NOTICE @oppia/owners
 
 # Binary files (which should rarely be introduced to help minimize repo size).
-*.png @oppia/owners
+*.png @oppia/android-app-infrastructure-reviewers
 
 # Firebase project integration details (that should generally never change).
-/app/google-services.json @oppia/owners
+/app/google-services.json @oppia/android-app-infrastructure-reviewers
 
 # Configurations for the languages supported by the app.
-/config/**/alllanguages/*.textproto @oppia/owners
-/config/**/productionlanguages/*.textproto @oppia/owners
+/config/**/alllanguages/*.textproto @oppia/android-tech-leads
+/config/**/productionlanguages/*.textproto @oppia/android-tech-leads
 
 # Configurations for the lists of feature flags and platform parameters supported by the app.
-/config/**/platform/*.textproto @oppia/owners
-/config/**/platform/featureoverrides/**/*.textproto @oppia/owners
+/config/**/platform/*.textproto @oppia/android-tech-leads
+/config/**/platform/featureoverrides/**/*.textproto @oppia/android-tech-leads
 
 # Primary app manifest. Eventually, this will be split up so that only the
-# sensitive portions require owners approval.
-/app/src/main/AndroidManifest.xml @oppia/owners
+# sensitive portions require special approval.
+/app/src/main/AndroidManifest.xml @oppia/android-tech-leads
 
 # Top-level user-facing major/minor versions, and the version codes used to
 # ensure users receive the correct build when installing it from Play Store.
-/version.bzl @oppia/owners
+/version.bzl @oppia/android-tech-leads
