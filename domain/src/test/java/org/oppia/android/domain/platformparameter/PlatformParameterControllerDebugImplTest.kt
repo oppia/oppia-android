@@ -292,6 +292,36 @@ class PlatformParameterControllerDebugImplTest {
   }
 
   @Test
+  fun testLoadEphemeralFeatureFlags_withTestFlagOverride_returnsOverriddenFlagOnce() {
+    TestPlatformParameterModule.forceEnableDownloadsSupport(true)
+    setUpTestApplicationComponent()
+    val ephemeralFeatureFlagsProvider =
+      platformParameterControllerDebugImpl.loadEphemeralFeatureFlags()
+    val ephemeralFeatureFlags =
+      monitorFactory.waitForNextSuccessfulResult(ephemeralFeatureFlagsProvider)
+
+    val downloadsSupportFlags =
+      ephemeralFeatureFlags.filter { it.id == FeatureFlagId.DOWNLOADS_SUPPORT }
+
+    assertThat(downloadsSupportFlags).hasSize(1)
+  }
+
+  @Test
+  fun testLoadEphemeralFeatureFlags_withTestFlagOverride_returnsOverriddenValue() {
+    TestPlatformParameterModule.forceEnableDownloadsSupport(true)
+    setUpTestApplicationComponent()
+    val ephemeralFeatureFlagsProvider =
+      platformParameterControllerDebugImpl.loadEphemeralFeatureFlags()
+    val ephemeralFeatureFlags =
+      monitorFactory.waitForNextSuccessfulResult(ephemeralFeatureFlagsProvider)
+
+    val downloadsSupportFlag =
+      ephemeralFeatureFlags.find { it.id == FeatureFlagId.DOWNLOADS_SUPPORT }
+
+    assertThat(downloadsSupportFlag?.currentValue).isTrue()
+  }
+
+  @Test
   fun testLoadEphemeralFeatureFlags_withNoRemoteOrLocalOverrides_returnsCorrectDefaultValue() {
     setUpTestApplicationComponent()
     val ephemeralFeatureFlagsProvider =
