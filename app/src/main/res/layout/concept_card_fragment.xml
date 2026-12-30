@@ -70,7 +70,6 @@
             android:layout_marginEnd="@dimen/concept_card_explanation_text_margin_end"
             android:textColorLink="@color/component_color_shared_link_text_color" />
         </LinearLayout>
-        <!-- TODO(#352): Show worked examples in Concept Card. -->
       </ScrollView>
 
       <View

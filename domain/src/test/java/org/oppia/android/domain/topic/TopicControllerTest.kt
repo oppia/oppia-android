@@ -580,6 +580,62 @@ class TopicControllerTest {
   }
 
   @Test
+  fun testGetConceptCard_fractionsSkill0_returnsCardWithWorkedExamplesInExplanation() {
+    val conceptCardProvider = topicController.getConceptCard(profileId1, FRACTIONS_SKILL_ID_0)
+
+    val ephemeralConceptCard = monitorFactory.waitForNextSuccessfulResult(conceptCardProvider)
+    val explanationHtml = ephemeralConceptCard.conceptCard.explanation.html
+    assertThat(explanationHtml).contains("<oppia-noninteractive-workedexample")
+    assertThat(explanationHtml).contains("question-with-value=")
+    assertThat(explanationHtml).contains("A square has 1 large half and 2 equal quarters")
+    assertThat(explanationHtml).contains("answer-with-value=")
+    assertThat(explanationHtml).contains("Split the half into 2 equal quarters.")
+    assertThat(explanationHtml).contains("A circle has 1 large half and 3 equal sixths")
+    assertThat(explanationHtml).contains("Divide the large half into 3 equal sixths")
+  }
+
+  @Test
+  fun testGetConceptCard_fractionsSkill1_returnsCorrectConceptCard() {
+    val conceptCardProvider = topicController.getConceptCard(profileId1, FRACTIONS_SKILL_ID_1)
+
+    val ephemeralConceptCard = monitorFactory.waitForNextSuccessfulResult(conceptCardProvider)
+    assertThat(ephemeralConceptCard.conceptCard.skillId).isEqualTo(FRACTIONS_SKILL_ID_1)
+    assertThat(ephemeralConceptCard.conceptCard.skillDescription)
+      .isEqualTo("Identify the numerator and denominator of a fraction.")
+    assertThat(ephemeralConceptCard.conceptCard.explanation.html)
+      .contains("<p>The numerator is the number at the \"top\" of the fraction.")
+  }
+
+  @Test
+  fun testGetConceptCard_fractionsSkill1_returnsCardWithWorkedExampleInExplanation() {
+    val conceptCardProvider = topicController.getConceptCard(profileId1, FRACTIONS_SKILL_ID_1)
+
+    val ephemeralConceptCard = monitorFactory.waitForNextSuccessfulResult(conceptCardProvider)
+    val explanationHtml = ephemeralConceptCard.conceptCard.explanation.html
+    assertThat(explanationHtml).contains("<oppia-noninteractive-workedexample")
+    assertThat(explanationHtml).contains("question-with-value=")
+    assertThat(explanationHtml).contains("In the fraction 3/5, what are the numerator")
+    assertThat(explanationHtml).contains("answer-with-value=")
+    assertThat(explanationHtml).contains("and the denominator is")
+  }
+
+  @Test
+  fun testGetConceptCard_fractionsSkill1_returnsCardWithArabicWorkedExampleTranslation() {
+    val conceptCardProvider = topicController.getConceptCard(profileId1, FRACTIONS_SKILL_ID_1)
+
+    val ephemeralConceptCard = monitorFactory.waitForNextSuccessfulResult(conceptCardProvider)
+    val contentId = ephemeralConceptCard.conceptCard.explanation.contentId
+    val translationsMap = ephemeralConceptCard.conceptCard.writtenTranslationMap
+    assertThat(translationsMap).containsKey(contentId)
+    val translations = translationsMap.getValue(contentId).translationMappingMap
+    assertThat(translations).containsKey("ar")
+    val arabicHtml = translations.getValue("ar").html
+    assertThat(arabicHtml).contains("<oppia-noninteractive-workedexample")
+    assertThat(arabicHtml).contains("في الكسر 3/5، ما هما البسط والمقام؟")
+    assertThat(arabicHtml).contains("البسط هو &amp;lt;strong&amp;gt;3&amp;lt;/strong&amp;gt;")
+  }
+
+  @Test
   fun testGetConceptCard_ratiosSkill0_isSuccessful() {
     val conceptCardProvider = topicController.getConceptCard(profileId1, RATIOS_SKILL_ID_0)
 
