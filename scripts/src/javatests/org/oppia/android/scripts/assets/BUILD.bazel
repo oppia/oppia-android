@@ -1,0 +1,15 @@
+"""
+Tests for generating synthetic dev image rendering assets.
+"""
+
+load("@io_bazel_rules_kotlin//kotlin:jvm.bzl", "kt_jvm_test")
+
+kt_jvm_test(
+    name = "GenerateDevTestImagesTest",
+    srcs = ["GenerateDevTestImagesTest.kt"],
+    deps = [
+        "//scripts:generate_dev_test_images_lib",
+        "//third_party:com_google_truth_truth",
+        "//third_party:org_jetbrains_kotlin_kotlin-test-junit",
+    ],
+)
