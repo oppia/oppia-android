@@ -461,6 +461,7 @@ file_content_checks {
   exempted_file_name: "domain/src/main/java/org/oppia/android/domain/workmanager/testing/OppiaWorkManagerTestDriver.kt"
   exempted_file_name: "domain/src/test/java/org/oppia/android/domain/workmanager/BootstrapOppiaWorkerTest.kt"
   exempted_file_name: "domain/src/test/java/org/oppia/android/domain/workmanager/WorkManagerConfigurationModuleTest.kt"
+  exempted_file_name: "domain/src/test/java/org/oppia/android/domain/workmanager/testing/OppiaWorkManagerTestDriverTest.kt"
 }
 file_content_checks {
   file_path_regex: ".+?\\.kt$"
@@ -488,6 +489,7 @@ file_content_checks {
   prohibited_content_regex: "androidx.work.WorkManager"
   failure_message: "Never use WorkManager directly. For production code use OppiaWorker and WorkManagerScheduler. For tests use OppiaWorkManagerTestDriver. See the WorkManager wiki page for more."
   exempted_file_name: "scripts/src/javatests/org/oppia/android/scripts/regex/RegexPatternValidationCheckTest.kt"
+  exempted_file_name: "domain/src/test/java/org/oppia/android/domain/workmanager/testing/OppiaWorkManagerTestDriverTest.kt"
   exempted_file_patterns: "domain/src/main/java/org/oppia/android/domain/workmanager/.+"
 }
 file_content_checks {
