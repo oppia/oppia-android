@@ -33,6 +33,7 @@ import org.oppia.android.app.model.ForcedActivityLanguageMode
 import org.oppia.android.app.model.OppiaLanguage
 import org.oppia.android.app.model.OppiaLanguage.BRAZILIAN_PORTUGUESE
 import org.oppia.android.app.model.OppiaLanguage.ENGLISH
+import org.oppia.android.app.model.OppiaLanguage.HINDI
 import org.oppia.android.app.model.OppiaRegion
 import org.oppia.android.app.model.ProfileId
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
@@ -442,6 +443,26 @@ class AppLanguageWatcherMixinTest {
       val localeContext = appLanguageLocaleHandler.getDisplayLocale().localeContext
       assertThat(localeContext.languageDefinition.language).isEqualTo(ENGLISH)
       assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_nonExistentProfile_systemLanguageChanges_recreates() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 99))
+      testCoroutineDispatchers.runCurrent()
+
+      forceSystemLocale(Locale.Builder().setLanguage("hi").setRegion("IN").build())
+
+      // The profile couldn't be restored, so the activity should go back to following the system
+      // language and be recreated when it changes.
+      val localeContext = appLanguageLocaleHandler.getDisplayLocale().localeContext
+      assertThat(localeContext.languageDefinition.language).isEqualTo(HINDI)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(1)
     }
   }
 
