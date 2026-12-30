@@ -1184,6 +1184,98 @@ class AnalyticsControllerTest {
     }
   }
 
+  @Test
+  fun testController_logEvents_firstSuspendsForProfileLanguage_logsInFifoOrder() {
+    setUpTestApplicationComponent()
+    val profileId = addNewProfileAndLogIn()
+    ensureAppLanguageIsUpdatedTo(profileId, ENGLISH)
+    fakeAnalyticsEventLogger.clearAllEvents()
+
+    analyticsController.logImportantEvent(
+      oppiaLogger.createOpenHomeContext(),
+      profileId = profileId,
+      timestamp = 1000L
+    )
+    analyticsController.logImportantEvent(
+      oppiaLogger.createOpenHomeContext(),
+      profileId = null,
+      timestamp = 2000L
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    val loggedEvents = fakeAnalyticsEventLogger.getOldestEvents(2)
+    assertThat(loggedEvents).hasSize(2)
+    assertThat(loggedEvents[0].timestamp).isEqualTo(1000L)
+    assertThat(loggedEvents[1].timestamp).isEqualTo(2000L)
+  }
+
+  @Test
+  fun testController_uploadEventLogsAndWait_calledConcurrently_uploadsAllEventsOnceWithoutError() {
+    setUpTestApplicationComponent(enableLearnerStudyAnalytics = true)
+    logTwoEventsOffline()
+
+    val firstUpload = CoroutineScope(backgroundDispatcher).async {
+      analyticsController.uploadEventLogsAndWait()
+    }
+    val secondUpload = CoroutineScope(backgroundDispatcher).async {
+      analyticsController.uploadEventLogsAndWait()
+    }
+    testCoroutineDispatchers.runCurrent()
+
+    firstUpload.waitForSuccessfulResult()
+    secondUpload.waitForSuccessfulResult()
+    assertThat(fakeAnalyticsEventLogger.getEventListCount()).isEqualTo(2)
+    val eventLogs =
+      monitorFactory.waitForNextSuccessfulResult(analyticsController.getEventLogStore())
+    assertThat(eventLogs.eventLogsToUploadList).isEmpty()
+    assertThat(eventLogs.uploadedEventLogsList).hasSize(2)
+  }
+
+  @Test
+  fun testController_uploadEventLogsAndWait_interleavedWithLogEvent_logsAllEventsWithoutError() {
+    setUpTestApplicationComponent()
+    logTwoEventsOffline()
+
+    val upload = CoroutineScope(backgroundDispatcher).async {
+      analyticsController.uploadEventLogsAndWait()
+    }
+    analyticsController.logImportantEvent(
+      oppiaLogger.createOpenHomeContext(),
+      profileId = null,
+      timestamp = 3000L
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    upload.waitForSuccessfulResult()
+    assertThat(fakeAnalyticsEventLogger.getEventListCount()).isEqualTo(3)
+    val eventLogs =
+      monitorFactory.waitForNextSuccessfulResult(analyticsController.getEventLogStore())
+    assertThat(eventLogs.eventLogsToUploadList).isEmpty()
+  }
+
+  @Test
+  fun testController_logEvent_afterPreviousFailure_stillProcessesSubsequentEvents() {
+    setUpTestApplicationComponent()
+    fakeAnalyticsEventLogger.setFailure(IllegalStateException("Simulated logger failure"))
+    analyticsController.logImportantEvent(
+      oppiaLogger.createOpenHomeContext(),
+      profileId = null,
+      timestamp = 1000L
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    fakeAnalyticsEventLogger.setFailure(null)
+    analyticsController.logImportantEvent(
+      oppiaLogger.createOpenHomeContext(),
+      profileId = null,
+      timestamp = 2000L
+    )
+    testCoroutineDispatchers.runCurrent()
+
+    assertThat(fakeAnalyticsEventLogger.getEventListCount()).isEqualTo(1)
+    assertThat(fakeAnalyticsEventLogger.getMostRecentEvent().timestamp).isEqualTo(2000L)
+  }
+
   private fun setUpTestApplicationComponent(enableLearnerStudyAnalytics: Boolean = false) {
     TestPlatformParameterModule.forceEnableLearnerStudyAnalytics(enableLearnerStudyAnalytics)
     ApplicationProvider.getApplicationContext<TestApplication>().inject(this)
