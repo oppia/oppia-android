@@ -33,8 +33,11 @@ genrule(
         "src/main/assets/dev_image_rendering_test/images/test_image.png",
         "src/main/assets/dev_image_rendering_test/images/test_image.svgz",
     ],
-    cmd = "$(location //scripts:generate_dev_test_images) $(location src/main/assets/dev_image_rendering_test/images/test_image.svg) $(@D)/src/main/assets/dev_image_rendering_test/images/test_image.png $(@D)/src/main/assets/dev_image_rendering_test/images/test_image.svgz",
-    tools = ["//scripts:generate_dev_test_images"],
+    cmd = "$(location //scripts/src/java/org/oppia/android/scripts/assets:generate_dev_test_images) $(location src/main/assets/dev_image_rendering_test/images/test_image.svg) $(@D)/src/main/assets/dev_image_rendering_test/images/test_image.png $(@D)/src/main/assets/dev_image_rendering_test/images/test_image.svgz",
+    tools = [
+        "//scripts/src/java/org/oppia/android/scripts/assets:generate_dev_test_images",
+        "@bazel_tools//tools/jdk:current_java_runtime",
+    ],
 )
 
 # Source files that have been migrated to their own package-based libraries. Files added to this

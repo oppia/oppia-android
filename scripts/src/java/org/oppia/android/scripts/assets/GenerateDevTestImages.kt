@@ -3,6 +3,7 @@ package org.oppia.android.scripts.assets
 import java.awt.Color
 import java.awt.GradientPaint
 import java.awt.RenderingHints
+import java.awt.geom.RoundRectangle2D
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -11,6 +12,14 @@ import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 import javax.imageio.ImageIO
+
+/**
+ * Generates the developer image rendering test fixtures at build time.
+ *
+ * The PNG is drawn manually to match the checked-in SVG fixture, so any change to
+ * test_image.svg must be mirrored in [generatePng] to keep both images identical.
+ * The SVGZ is a deterministic gzip of the SVG source.
+ */
 
 fun main(vararg args: String) {
   require(args.size == 3) {
@@ -25,6 +34,7 @@ private fun generatePng(output: File) {
   val image = BufferedImage(256, 256, BufferedImage.TYPE_INT_RGB)
   val graphics = image.createGraphics()
   try {
+    // Keep this manually drawn pattern in sync with domain/src/main/assets/dev_image_rendering_test/images/test_image.svg.
     graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
     graphics.color = Color(0xF5F8FF)
     graphics.fillRect(0, 0, 256, 256)
@@ -36,7 +46,9 @@ private fun generatePng(output: File) {
       220f,
       Color(0x30A889),
     )
-    graphics.fillRoundRect(24, 24, 208, 208, 24, 24)
+    val frame = RoundRectangle2D.Float(24f, 24f, 208f, 208f, 48f, 48f)
+    graphics.fill(frame)
+    graphics.clip(frame)
     graphics.color = Color(0xFFD447)
     graphics.fillOval(56, 58, 68, 68)
     graphics.color = Color(0x65B96E)

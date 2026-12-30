@@ -71,22 +71,6 @@ kt_jvm_binary(
     runtime_deps = ["//scripts/src/java/org/oppia/android/scripts/ci:retrieve_affected_tests_lib"],
 )
 
-kt_jvm_library(
-    name = "generate_dev_test_images_lib",
-    srcs = ["src/java/org/oppia/android/scripts/assets/GenerateDevTestImages.kt"],
-    visibility = [
-        ":oppia_script_test_visibility",
-        "//scripts:__pkg__",
-    ],
-)
-
-kt_jvm_binary(
-    name = "generate_dev_test_images",
-    main_class = "org.oppia.android.scripts.assets.GenerateDevTestImagesKt",
-    visibility = ["//domain:__pkg__"],
-    runtime_deps = [":generate_dev_test_images_lib"],
-)
-
 # TODO(#3428): Refactor textproto assets to subpackage level.
 REGEX_PATTERN_CHECK_ASSETS = generate_regex_assets_list_from_text_protos(
     name = "regex_asset_files",

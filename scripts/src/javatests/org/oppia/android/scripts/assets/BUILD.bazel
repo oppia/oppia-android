@@ -8,7 +8,7 @@ kt_jvm_test(
     name = "GenerateDevTestImagesTest",
     srcs = ["GenerateDevTestImagesTest.kt"],
     deps = [
-        "//scripts:generate_dev_test_images_lib",
+        "//scripts/src/java/org/oppia/android/scripts/assets:generate_dev_test_images_lib",
         "//third_party:com_google_truth_truth",
         "//third_party:org_jetbrains_kotlin_kotlin-test-junit",
     ],

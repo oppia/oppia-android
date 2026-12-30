@@ -4,8 +4,10 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.awt.Color
 import java.io.File
 import java.util.zip.GZIPInputStream
+import javax.imageio.ImageIO
 import org.oppia.android.scripts.assets.main as generateDevTestImages
 
 /** Tests for [generateDevTestImages]. */
@@ -21,6 +23,16 @@ class GenerateDevTestImagesTest {
 
     assertThat(generatedImages.png.readBytes().take(expectedMagicBytes.size).toByteArray())
       .isEqualTo(expectedMagicBytes)
+  }
+
+  @Test
+  fun testGeneratePng_clipsHillsToRoundedFrame() {
+    val generatedImages = generateImages("clipped_hills")
+    val image = ImageIO.read(generatedImages.png)
+    val backgroundColor = Color(0xF5F8FF).rgb
+
+    assertThat(image.getRGB(30, 228)).isEqualTo(backgroundColor)
+    assertThat(image.getRGB(100, 240)).isEqualTo(backgroundColor)
   }
 
   @Test
@@ -54,6 +66,18 @@ class GenerateDevTestImagesTest {
   private data class GeneratedImages(val png: File, val svgz: File, val inputSvg: File)
 
   private companion object {
-    const val SVG_CONTENT = "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"4\"/></svg>"
+    val SVG_CONTENT =
+      """
+      <svg xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <clipPath id="frame">
+            <rect x="24" y="24" width="208" height="208" rx="24"/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#frame)">
+          <circle r="4"/>
+        </g>
+      </svg>
+      """.trimIndent()
   }
 }
