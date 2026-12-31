@@ -155,7 +155,6 @@ class LintAnalysisReporter(private val repoRoot: File) {
       "Overdraw" to LintIssueId.OVERDRAW,
       "RedundantLabel" to LintIssueId.REDUNDANT_LABEL,
       "Registered" to LintIssueId.REGISTERED,
-      "SwitchIntDef" to LintIssueId.SWITCH_INT_DEF,
       "TypographyDashes" to LintIssueId.TYPOGRAPHY_DASHES,
       "TypographyQuotes" to LintIssueId.TYPOGRAPHY_QUOTES,
       "UseCompoundDrawables" to LintIssueId.USE_COMPOUND_DRAWABLES,

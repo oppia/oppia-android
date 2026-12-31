@@ -116,8 +116,8 @@ class ProfileChooserFragmentPresenter @Inject constructor(
 
     binding.apply {
       when (Resources.getSystem().configuration.orientation) {
-        Configuration.ORIENTATION_PORTRAIT -> setUpPortraitMode()
         Configuration.ORIENTATION_LANDSCAPE -> setUpLandscapeMode()
+        else -> setUpPortraitMode()
       }
     }
 
