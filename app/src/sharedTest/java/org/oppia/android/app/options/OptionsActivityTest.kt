@@ -7,6 +7,11 @@ import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import dagger.Component
@@ -70,6 +75,7 @@ import org.oppia.android.testing.TestPlatform
 import org.oppia.android.testing.firebase.TestAuthenticationModule
 import org.oppia.android.testing.junit.InitializeDefaultLocaleRule
 import org.oppia.android.testing.platformparameter.TestPlatformParameterModule
+import org.oppia.android.testing.profile.ProfileTestHelper
 import org.oppia.android.testing.robolectric.RobolectricModule
 import org.oppia.android.testing.threading.TestCoroutineDispatchers
 import org.oppia.android.testing.threading.TestDispatcherModule
@@ -89,6 +95,7 @@ import org.oppia.android.util.parser.image.GlideImageLoaderModule
 import org.oppia.android.util.parser.image.ImageParsingModule
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -104,6 +111,7 @@ class OptionsActivityTest {
   @get:Rule val oppiaTestRule = OppiaTestRule()
 
   @Inject lateinit var context: Context
+  @Inject lateinit var profileTestHelper: ProfileTestHelper
   @Inject lateinit var testCoroutineDispatchers: TestCoroutineDispatchers
 
   @Before
@@ -205,6 +213,62 @@ class OptionsActivityTest {
           .isFalse()
       }
     }
+  }
+
+  @RunOn(TestPlatform.ROBOLECTRIC) // The system language can only be changed on Robolectric.
+  @Test
+  @Config(qualifiers = "sw600dp")
+  fun testOptionsActivity_tablet_appLanguage_changeSystemLanguage_titleIsTranslated() {
+    profileTestHelper.initializeProfiles()
+    runWithLaunchedActivity {
+      onView(withText("App Language")).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      changeSystemLanguageToPortuguese()
+
+      onView(withId(R.id.options_activity_selected_options_title))
+        .check(matches(withText("Idioma do Aplicativo")))
+    }
+  }
+
+  @RunOn(TestPlatform.ROBOLECTRIC) // The system language can only be changed on Robolectric.
+  @Test
+  @Config(qualifiers = "sw600dp")
+  fun testOptionsActivity_tablet_audioLanguage_changeSystemLanguage_titleIsTranslated() {
+    profileTestHelper.initializeProfiles()
+    runWithLaunchedActivity {
+      onView(withText("Preferred Audio Language")).perform(click())
+      testCoroutineDispatchers.runCurrent()
+
+      changeSystemLanguageToPortuguese()
+
+      onView(withId(R.id.options_activity_selected_options_title))
+        .check(matches(withText("Idioma de áudio preferido")))
+    }
+  }
+
+  @RunOn(TestPlatform.ROBOLECTRIC) // The system language can only be changed on Robolectric.
+  @Test
+  @Config(qualifiers = "sw600dp")
+  fun testOptionsActivity_tablet_readingTextSize_changeSystemLanguage_titleIsTranslated() {
+    profileTestHelper.initializeProfiles()
+    runWithLaunchedActivity {
+      changeSystemLanguageToPortuguese()
+
+      onView(withId(R.id.options_activity_selected_options_title))
+        .check(matches(withText("Tamanho do Texto de Leitura")))
+    }
+  }
+
+  private fun ActivityScenario<OptionsActivity>.changeSystemLanguageToPortuguese() {
+    val portuguese = Locale.forLanguageTag("pt-BR")
+    context.resources.configuration.setLocale(portuguese)
+    Locale.setDefault(portuguese)
+    // The first recreation notices the new language, and the second one displays it.
+    recreate()
+    testCoroutineDispatchers.runCurrent()
+    recreate()
+    testCoroutineDispatchers.runCurrent()
   }
 
   private fun setUpTestApplicationComponent() {

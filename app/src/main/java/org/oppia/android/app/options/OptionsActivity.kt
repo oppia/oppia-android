@@ -3,7 +3,6 @@ package org.oppia.android.app.options
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.widget.TextView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import org.oppia.android.app.activity.ActivityComponentImpl
@@ -124,8 +123,13 @@ class OptionsActivity :
     } else {
       stateArgs?.selectedFragment as String
     }
-    val extraOptionsTitle =
-      stateArgs?.selectedOptionsTitle
+    val extraOptionsTitle = resourceHandler.getStringInLocale(
+      when (selectedFragment) {
+        APP_LANGUAGE_FRAGMENT -> R.string.app_language
+        AUDIO_LANGUAGE_FRAGMENT -> R.string.audio_language
+        else -> R.string.reading_text_size
+      }
+    )
     optionActivityPresenter.handleOnCreate(
       isFromNavigationDrawer,
       openDrawerOnStart,
@@ -216,13 +220,9 @@ class OptionsActivity :
 
   override fun onSaveInstanceState(outState: Bundle) {
     super.onSaveInstanceState(outState)
-    val titleTextView = findViewById<TextView>(R.id.options_activity_selected_options_title)
-    val args = OptionsActivityStateBundle.newBuilder().apply {
-      if (titleTextView != null) {
-        selectedOptionsTitle = titleTextView.text.toString()
-      }
-      selectedFragment = this@OptionsActivity.selectedFragment
-    }.build()
+    val args = OptionsActivityStateBundle.newBuilder()
+      .setSelectedFragment(selectedFragment)
+      .build()
     outState.putProto(OPTIONS_ACTIVITY_STATE_KEY, args)
   }
 }
