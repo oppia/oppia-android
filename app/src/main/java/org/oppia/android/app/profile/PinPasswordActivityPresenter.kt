@@ -260,6 +260,9 @@ class PinPasswordActivityPresenter @Inject constructor(
           R.string.admin_confirm_app_wipe_input_hint,
           resetConfirmationWord
         )
+      setHintTextColor(
+        activity.getColor(R.color.component_color_shared_secondary_2_text_color)
+      )
       setTypeface(Typeface.DEFAULT, Typeface.NORMAL)
     }
 
@@ -299,6 +302,7 @@ class PinPasswordActivityPresenter @Inject constructor(
           profileManagementController.deleteAllProfiles().toLiveData().observe(
             activity,
             Observer {
+              // Regardless of the result of the operation, always restart the app.
               confirmedDeletion = true
               activity.finishAffinity()
             }

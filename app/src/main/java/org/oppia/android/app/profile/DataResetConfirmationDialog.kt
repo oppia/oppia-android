@@ -1,10 +1,11 @@
-
 package org.oppia.android.app.profile
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.OutlinedTextField
@@ -23,9 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import org.oppia.android.app.ui.R
 
-/**
- * Composable that represents the admin's reset app data confirmation dialog.
- */
+/** Composable that represents the admin's reset app data confirmation dialog. */
 @Composable
 fun DataResetConfirmationDialog(
   resetConfirmationWord: String,
@@ -45,7 +44,7 @@ fun DataResetConfirmationDialog(
       )
     },
     text = {
-      Column {
+      Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
         Text(
           text = stringResource(R.string.admin_confirm_app_wipe_message, appName),
           color = colorResource(R.color.component_color_profile_login_dialog_message_text_color)
