@@ -58,7 +58,13 @@ class UrlImageParserTest {
 
   private lateinit var testView: TextView
   private lateinit var urlImageParser: UrlImageParser
-  private var activityController: ActivityController<Activity>? = null
+  private val activityControllers = mutableListOf<ActivityController<Activity>>()
+
+  private val minimumImageSize: Int
+    get() = context.resources.getDimensionPixelSize(R.dimen.minimum_image_size)
+
+  private val maxContentItemPadding: Int
+    get() = context.resources.getDimensionPixelSize(R.dimen.maximum_content_item_padding)
 
   @Before
   fun setUp() {
@@ -75,8 +81,11 @@ class UrlImageParserTest {
 
   @After
   fun tearDown() {
-    activityController?.pause()?.stop()?.destroy()
+    activityControllers.forEach { it.pause().stop().destroy() }
+    activityControllers.clear()
   }
+
+  // TODO(#277): Add sizing tests for inline SVG & LaTeX images, and for RTL alignment.
 
   @Test
   fun testGetDrawable_bitmap_loadsBitmapImage() {
@@ -316,10 +325,16 @@ class UrlImageParserTest {
 
   @Test
   fun testLoadDrawable_bitmap_blockType_beforeImageLoads_hasEmptyBounds() {
-    val drawable = urlImageParser.loadDrawable("test_image.png", BLOCK_IMAGE)
+    val textView = createAttachedTextView(widthPx = 600)
+    testGlideImageLoader.arrangeCustomTargetBitmap("test_image.png", createBitmap(10, 10))
+    val parser = createParser(textView, imageCenterAlign = true)
 
-    // The returned drawable is only sized once the image finishes loading.
+    val drawable = parser.loadDrawable("test_image.png", BLOCK_IMAGE)
+
+    // The drawable is only sized once the loaded image has been laid out in the TextView.
     assertThat(drawable.bounds).isEqualTo(Rect())
+    Shadows.shadowOf(Looper.getMainLooper()).idle()
+    assertThat(drawable.bounds.isEmpty).isFalse()
   }
 
   @Test
@@ -328,9 +343,8 @@ class UrlImageParserTest {
 
     val drawable = loadArrangedBitmap(textView, imageCenterAlign = true, width = 10, height = 10)
 
-    val minimumImageSize = context.resources.getDimensionPixelSize(R.dimen.minimum_image_size)
-    assertThat(drawable.bounds.width().toFloat()).isWithin(1f).of(minimumImageSize.toFloat())
-    assertThat(drawable.bounds.height().toFloat()).isWithin(1f).of(minimumImageSize.toFloat())
+    assertThat(drawable.bounds.width()).isEqualTo(minimumImageSize)
+    assertThat(drawable.bounds.height()).isEqualTo(minimumImageSize)
   }
 
   @Test
@@ -340,24 +354,25 @@ class UrlImageParserTest {
     val drawable = loadArrangedBitmap(textView, imageCenterAlign = true, width = 10, height = 20)
 
     // The shorter side (width) is scaled up to the minimum size, and the height scales with it.
-    val minimumImageSize = context.resources.getDimensionPixelSize(R.dimen.minimum_image_size)
-    assertThat(drawable.bounds.width().toFloat()).isWithin(1f).of(minimumImageSize.toFloat())
-    assertThat(drawable.bounds.height().toFloat()).isWithin(1f).of(minimumImageSize * 2f)
+    assertThat(drawable.bounds.width()).isEqualTo(minimumImageSize)
+    assertThat(drawable.bounds.height()).isEqualTo(minimumImageSize * 2)
   }
 
   @Test
-  fun testLoadDrawable_largeBitmap_blockType_fitsWithinViewWidth() {
+  fun testLoadDrawable_largeBitmap_blockType_scalesDownToFitViewWidth() {
     val viewWidth = 600
     val textView = createAttachedTextView(widthPx = viewWidth)
 
     val drawable =
-      loadArrangedBitmap(textView, imageCenterAlign = true, width = 10_000, height = 5_000)
+      loadArrangedBitmap(textView, imageCenterAlign = true, width = 2_000, height = 1_000)
 
-    val maxContentItemPadding =
-      context.resources.getDimensionPixelSize(R.dimen.maximum_content_item_padding)
-    assertThat(drawable.bounds.width()).isAtMost(viewWidth - maxContentItemPadding)
-    assertThat(drawable.bounds.right).isAtMost(viewWidth)
-    assertThat(drawable.bounds.height()).isLessThan(drawable.bounds.width())
+    // The image is first scaled down (keeping its 2:1 aspect ratio) to the view width minus the
+    // content item padding. The padding is then subtracted from the width a second time without
+    // adjusting the height, so the final drawable is slightly less wide than 2:1 (e.g. 552x288 for
+    // a 600px wide view). This test captures the current behavior.
+    val maximumImageSize = viewWidth - maxContentItemPadding
+    assertThat(drawable.bounds.width()).isEqualTo(maximumImageSize - maxContentItemPadding)
+    assertThat(drawable.bounds.height()).isEqualTo(maximumImageSize / 2)
   }
 
   @Test
@@ -367,8 +382,8 @@ class UrlImageParserTest {
 
     val drawable = loadArrangedBitmap(textView, imageCenterAlign = true, width = 10, height = 10)
 
-    val expectedLeft = (viewWidth - drawable.bounds.width()) / 2f
-    assertThat(drawable.bounds.left.toFloat()).isWithin(1f).of(expectedLeft)
+    assertThat(drawable.bounds.width()).isEqualTo(minimumImageSize)
+    assertThat(drawable.bounds.left).isEqualTo((viewWidth - minimumImageSize) / 2)
     assertThat(drawable.bounds.top).isEqualTo(0)
   }
 
@@ -378,6 +393,7 @@ class UrlImageParserTest {
 
     val drawable = loadArrangedBitmap(textView, imageCenterAlign = false, width = 10, height = 10)
 
+    assertThat(drawable.bounds.width()).isEqualTo(minimumImageSize)
     assertThat(drawable.bounds.left).isEqualTo(0)
     assertThat(drawable.bounds.top).isEqualTo(0)
   }
@@ -388,7 +404,7 @@ class UrlImageParserTest {
    */
   private fun createAttachedTextView(widthPx: Int): TextView {
     val controller = Robolectric.buildActivity(Activity::class.java).create()
-    activityController = controller
+    activityControllers += controller
     val activity = controller.get()
     val textView = TextView(activity)
     val container = FrameLayout(activity)
@@ -399,6 +415,17 @@ class UrlImageParserTest {
     controller.start().resume().visible()
     Shadows.shadowOf(Looper.getMainLooper()).idle()
     return textView
+  }
+
+  /** Returns a new [UrlImageParser] that loads images into the specified [textView]. */
+  private fun createParser(textView: TextView, imageCenterAlign: Boolean): UrlImageParser {
+    return urlImageParserFactory.create(
+      textView,
+      gcsResourceName = "test_gcs_bucket",
+      entityType = "test_entity_type",
+      entityId = "test_entity_id",
+      imageCenterAlign = imageCenterAlign
+    )
   }
 
   /**
@@ -412,20 +439,14 @@ class UrlImageParserTest {
     height: Int
   ): Drawable {
     val filename = "test_image_${width}x$height.png"
-    testGlideImageLoader.arrangeCustomTargetBitmap(
-      filename, Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    )
-    val parser = urlImageParserFactory.create(
-      textView,
-      gcsResourceName = "test_gcs_bucket",
-      entityType = "test_entity_type",
-      entityId = "test_entity_id",
-      imageCenterAlign = imageCenterAlign
-    )
-    val drawable = parser.loadDrawable(filename, BLOCK_IMAGE)
+    testGlideImageLoader.arrangeCustomTargetBitmap(filename, createBitmap(width, height))
+    val drawable = createParser(textView, imageCenterAlign).loadDrawable(filename, BLOCK_IMAGE)
     Shadows.shadowOf(Looper.getMainLooper()).idle()
     return drawable
   }
+
+  private fun createBitmap(width: Int, height: Int): Bitmap =
+    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
 
   private fun setUpTestApplicationComponent() {
     DaggerUrlImageParserTest_TestApplicationComponent.builder()
