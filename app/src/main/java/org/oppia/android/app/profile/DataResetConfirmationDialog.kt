@@ -1,7 +1,5 @@
 package org.oppia.android.app.profile
 
-import android.graphics.Rect
-import android.view.ViewTreeObserver
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -157,28 +155,20 @@ fun DataResetConfirmationDialog(
   }
 }
 
-/** Returns null when the keyboard is hidden, or zero if Android already resized the dialog. */
+/** Returns the dialog's bottom keyboard inset, or null when the keyboard is hidden. */
 @Composable
 private fun rememberKeyboardOverlap(): Dp? {
   val view = LocalView.current
   var overlap by remember(view) { mutableStateOf<Int?>(null) }
   DisposableEffect(view) {
-    val visibleFrame = Rect()
-    val location = IntArray(2)
-    val listener = ViewTreeObserver.OnGlobalLayoutListener {
-      // Compare both bottom edges in screen coordinates to avoid counting space Android
-      // has already reclaimed by resizing the dialog.
-      view.getWindowVisibleDisplayFrame(visibleFrame)
-      view.getLocationOnScreen(location)
-      val coveredHeight = (location[1] + view.height - visibleFrame.bottom).coerceIn(0, view.height)
-      val insets = ViewCompat.getRootWindowInsets(view)
-      val imeVisible = insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
-      overlap = coveredHeight.takeIf { it > 0 || imeVisible }
+    val ime = WindowInsetsCompat.Type.ime()
+    ViewCompat.setOnApplyWindowInsetsListener(view) { _, insets ->
+      overlap = if (insets.isVisible(ime)) insets.getInsets(ime).bottom else null
+      insets
     }
-    val observer = view.viewTreeObserver
-    observer.addOnGlobalLayoutListener(listener)
+    ViewCompat.requestApplyInsets(view)
     onDispose {
-      if (observer.isAlive) observer.removeOnGlobalLayoutListener(listener)
+      ViewCompat.setOnApplyWindowInsetsListener(view, null)
     }
   }
   return with(LocalDensity.current) { overlap?.toDp() }
