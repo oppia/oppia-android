@@ -5,8 +5,12 @@ import android.content.Context
 import android.text.Spannable
 import android.text.style.ClickableSpan
 import android.view.View
+import android.view.WindowManager
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -165,6 +169,18 @@ import javax.inject.Singleton
 
 private val SKILL_ID_LIST = listOf(FRACTIONS_SKILL_ID_0)
 
+private const val NAVIGATION_BAR_HEIGHT = 40
+private const val KEYBOARD_HEIGHT = 300
+
+private val INSETS_WITH_KEYBOARD_CLOSED: WindowInsetsCompat = WindowInsetsCompat.Builder()
+  .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 0, 0, NAVIGATION_BAR_HEIGHT))
+  .build()
+
+private val INSETS_WITH_KEYBOARD_OPEN: WindowInsetsCompat =
+  WindowInsetsCompat.Builder(INSETS_WITH_KEYBOARD_CLOSED)
+    .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, KEYBOARD_HEIGHT))
+    .build()
+
 /** Tests for [QuestionPlayerActivity]. */
 @RunWith(AndroidJUnit4::class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -194,6 +210,8 @@ class QuestionPlayerActivityTest {
     // player otherwise). It must be forced before the component is built -- the override freezes
     // once platform parameters load -- and is cleared in tearDown().
     TestPlatformParameterModule.forceEnableLessonProgressVisualization(true)
+    // Edge-to-edge is needed for the question player to pad its content by the keyboard's height.
+    TestPlatformParameterModule.forceEnableEdgeToEdge(true)
     setUpTestApplicationComponent()
     testCoroutineDispatchers.registerIdlingResource()
     profileTestHelper.initializeProfiles()
@@ -235,6 +253,39 @@ class QuestionPlayerActivityTest {
       // Verify that the activity label is correct as a proxy to verify TalkBack will announce the
       // correct string when it's read out.
       assertThat(title).isEqualTo(context.getString(R.string.question_player_activity_title))
+    }
+  }
+
+  // DEPRECATION: adjustResize is still how activities declare that they make room for the keyboard.
+  @Suppress("DEPRECATION")
+  @Test
+  fun testQuestionPlayer_usesAdjustResize() {
+    launchForSkillList(SKILL_ID_LIST).use { scenario ->
+      scenario.onActivity { activity ->
+        val softInputMode = activity.window.attributes.softInputMode
+
+        // The submit button can only be reached with the keyboard open if the activity resizes.
+        assertThat(softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST)
+          .isEqualTo(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+      }
+    }
+  }
+
+  @Test
+  fun testQuestionPlayer_keyboardOpensAndCloses_bottomPaddingChangesWithKeyboard() {
+    launchForSkillList(SKILL_ID_LIST).use { scenario ->
+      scenario.onActivity { activity ->
+        val contentRoot = activity.findViewById<View>(android.R.id.content)
+
+        ViewCompat.dispatchApplyWindowInsets(contentRoot, INSETS_WITH_KEYBOARD_CLOSED)
+        assertThat(contentRoot.paddingBottom).isEqualTo(NAVIGATION_BAR_HEIGHT)
+
+        ViewCompat.dispatchApplyWindowInsets(contentRoot, INSETS_WITH_KEYBOARD_OPEN)
+        assertThat(contentRoot.paddingBottom).isEqualTo(KEYBOARD_HEIGHT)
+
+        ViewCompat.dispatchApplyWindowInsets(contentRoot, INSETS_WITH_KEYBOARD_CLOSED)
+        assertThat(contentRoot.paddingBottom).isEqualTo(NAVIGATION_BAR_HEIGHT)
+      }
     }
   }
 

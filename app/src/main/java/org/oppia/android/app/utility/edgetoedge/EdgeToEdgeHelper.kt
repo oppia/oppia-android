@@ -6,6 +6,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.annotation.ColorRes
@@ -73,13 +74,13 @@ object EdgeToEdgeHelper {
       insets
     }
     ViewCompat.setOnApplyWindowInsetsListener(contentLayout) { view, insets ->
-      val bars = insets.systemBarsWithCutout()
+      val bars = insets.contentInsets(window)
       view.applyInsetPadding(bars, applyLeft = true, applyRight = true, applyBottom = true)
       insets
     }
 
     disableDecorAncestorFits(window)
-    applyRootInsetsIfAvailable(contentLayout) { bars ->
+    applyRootInsetsIfAvailable(window, contentLayout) { bars ->
       spacer.layoutParams.height = bars.top
       spacer.requestLayout()
       contentLayout.applyInsetPadding(
@@ -117,13 +118,13 @@ object EdgeToEdgeHelper {
       insets
     }
     ViewCompat.setOnApplyWindowInsetsListener(contentRoot) { view, insets ->
-      val bars = insets.systemBarsWithCutout()
+      val bars = insets.contentInsets(window)
       view.applyInsetPadding(bars, applyLeft = true, applyRight = true, applyBottom = true)
       insets
     }
 
     disableDecorAncestorFits(window)
-    applyRootInsetsIfAvailable(appBarLayout) { bars ->
+    applyRootInsetsIfAvailable(window, appBarLayout) { bars ->
       appBarLayout.applyInsetPadding(bars, applyTop = true)
       contentRoot.applyInsetPadding(
         bars, applyLeft = true, applyRight = true, applyBottom = true
@@ -208,7 +209,7 @@ object EdgeToEdgeHelper {
       insets
     }
     ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { view, insets ->
-      val bars = insets.systemBarsWithCutout()
+      val bars = insets.contentInsets(window)
       view.applyInsetPadding(
         bars,
         applyLeft = true,
@@ -220,7 +221,7 @@ object EdgeToEdgeHelper {
     }
 
     disableDecorAncestorFits(window)
-    applyRootInsetsIfAvailable(rootLayout) { bars ->
+    applyRootInsetsIfAvailable(window, rootLayout) { bars ->
       spacer.layoutParams.height = bars.top
       spacer.requestLayout()
       rootLayout.applyInsetPadding(
@@ -339,13 +340,13 @@ object EdgeToEdgeHelper {
       insets
     }
     ViewCompat.setOnApplyWindowInsetsListener(contentRoot) { view, insets ->
-      val bars = insets.systemBarsWithCutout()
+      val bars = insets.contentInsets(window)
       view.applyInsetPadding(bars, applyLeft = true, applyRight = true, applyBottom = true)
       insets
     }
 
     disableDecorAncestorFits(window)
-    applyRootInsetsIfAvailable(spacer) { bars ->
+    applyRootInsetsIfAvailable(window, spacer) { bars ->
       spacer.layoutParams.height = bars.top
       spacer.requestLayout()
       if (topBarParent !is ConstraintLayout) {
@@ -449,6 +450,23 @@ object EdgeToEdgeHelper {
     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
   )
 
+  // The system doesn't resize edge-to-edge windows when the keyboard opens, even when they request
+  // adjustResize, so their content needs to be padded by the keyboard's height to stay reachable.
+  // Note that Insets.max is used since the keyboard's inset already includes the navigation bar.
+  private fun WindowInsetsCompat.contentInsets(window: Window): Insets {
+    val bars = systemBarsWithCutout()
+    return if (window.isAdjustResize) {
+      Insets.max(bars, getInsets(WindowInsetsCompat.Type.ime()))
+    } else bars
+  }
+
+  // DEPRECATION: adjustResize is deprecated in favor of handling keyboard insets directly (which is
+  // done above), but it's still how activities declare that they should make room for the keyboard.
+  @Suppress("DEPRECATION")
+  private val Window.isAdjustResize: Boolean
+    get() = (attributes.softInputMode and WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST) ==
+      WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+
   // AppCompat Bridge themes re-apply status-bar top padding via legacy fitsSystemWindows
   // dispatch on ancestors like FitWindowsLinearLayout; clearing those flags avoids double-counting
   // the top inset.
@@ -466,9 +484,9 @@ object EdgeToEdgeHelper {
 
   // On activity-recreate the dispatch listener may not fire on the first frame; seed the spacer
   // and padding synchronously from getRootWindowInsets to avoid a momentary full-screen flash.
-  private fun applyRootInsetsIfAvailable(view: View, apply: (Insets) -> Unit) {
+  private fun applyRootInsetsIfAvailable(window: Window, view: View, apply: (Insets) -> Unit) {
     val rootInsets = ViewCompat.getRootWindowInsets(view) ?: return
-    apply(rootInsets.systemBarsWithCutout())
+    apply(rootInsets.contentInsets(window))
   }
 
   private fun disableNavBarContrast(window: Window) {
