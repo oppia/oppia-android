@@ -53,8 +53,11 @@ import org.oppia.android.app.devoptions.DeveloperOptionsStarterModule
 import org.oppia.android.app.home.HomeActivity
 import org.oppia.android.app.model.LegacyProfileId
 import org.oppia.android.app.model.OppiaLanguage
+import org.oppia.android.app.model.ProfileChooserActivityParams
+import org.oppia.android.app.model.ProfileChooserFragmentArguments
 import org.oppia.android.app.model.ProfileType
 import org.oppia.android.app.onboarding.IntroActivity
+import org.oppia.android.app.onboarding.PROFILE_CHOOSER_PARAMS_KEY
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
 import org.oppia.android.app.profile.AdminAuthActivity.Companion.ADMIN_AUTH_ACTIVITY_PARAMS_KEY
 import org.oppia.android.app.profile.AdminPinActivity.Companion.ADMIN_PIN_ACTIVITY_PARAMS_KEY
@@ -111,6 +114,8 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
+import org.oppia.android.util.extensions.putProtoExtra
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.LocaleProdModule
 import org.oppia.android.util.logging.LoggerModule
@@ -120,6 +125,7 @@ import org.oppia.android.util.networking.NetworkConnectionUtilDebugModule
 import org.oppia.android.util.parser.html.HtmlParserEntityTypeModule
 import org.oppia.android.util.parser.image.GlideImageLoaderModule
 import org.oppia.android.util.parser.image.ImageParsingModule
+import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.decorateWithUserProfileId
 import org.oppia.android.util.profile.CurrentUserProfileIdIntentDecorator.extractCurrentUserProfileId
 import org.oppia.android.util.profile.PROFILE_ID_INTENT_DECORATOR
 import org.robolectric.annotation.Config
@@ -1613,6 +1619,42 @@ class ProfileChooserFragmentTest {
       ).perform(click())
       testCoroutineDispatchers.runCurrent()
       intended(hasComponent(ClassroomListActivity::class.java.name))
+    }
+  }
+
+  @Test
+  fun testFragment_argumentsAreCorrect() {
+    TestPlatformParameterModule.forceEnableOnboardingFlowV2(true)
+    setUpTestApplicationComponent()
+    profileTestHelper.addOnlyAdminProfile()
+
+    val intent = Intent(context, ProfileChooserActivity::class.java).apply {
+      putProtoExtra(
+        PROFILE_CHOOSER_PARAMS_KEY,
+        ProfileChooserActivityParams.newBuilder()
+          .setParentScreen(ProfileChooserActivityParams.ParentScreen.SPLASH_SCREEN)
+          .build()
+      )
+      decorateWithUserProfileId(testProfileId1)
+    }
+    launch<ProfileChooserActivity>(intent).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val profileChooserFragment = activity.supportFragmentManager
+          .findFragmentById(R.id.profile_chooser_fragment_placeholder) as ProfileChooserFragment
+
+        val args = checkNotNull(profileChooserFragment.arguments) {
+          "Expected arguments to be passed to ProfileChooserFragment"
+        }
+        val receivedArgs = args.getProto(
+          PROFILE_CHOOSER_ARGUMENTS_KEY,
+          ProfileChooserFragmentArguments.getDefaultInstance()
+        )
+
+        assertThat(args.extractCurrentUserProfileId()).isEqualTo(testProfileId1)
+        assertThat(receivedArgs.parentScreen)
+          .isEqualTo(ProfileChooserActivityParams.ParentScreen.SPLASH_SCREEN)
+      }
     }
   }
 
