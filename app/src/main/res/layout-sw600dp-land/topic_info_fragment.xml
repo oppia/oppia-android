@@ -18,12 +18,12 @@
     <ScrollView
       android:layout_width="0dp"
       android:layout_height="match_parent"
-      android:layout_weight="1">
+      android:layout_weight="1"
+      android:fillViewport="true">
 
       <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center">
+        android:layout_height="wrap_content">
 
         <TextView
           android:id="@+id/topic_name_text_view"
@@ -35,10 +35,13 @@
           android:text="@{viewModel.topicTitle}"
           android:textColor="@color/component_color_shared_primary_text_color"
           android:textSize="24sp"
+          app:layout_constrainedWidth="true"
+          app:layout_constraintBottom_toTopOf="@+id/story_count_text_view"
           app:layout_constraintEnd_toEndOf="parent"
           app:layout_constraintHorizontal_bias="0.0"
           app:layout_constraintStart_toStartOf="parent"
-          app:layout_constraintTop_toTopOf="parent" />
+          app:layout_constraintTop_toTopOf="parent"
+          app:layout_constraintVertical_chainStyle="packed" />
 
         <TextView
           android:id="@+id/story_count_text_view"
@@ -51,6 +54,7 @@
           android:text="@{viewModel.storyCountText}"
           android:textColor="@color/component_color_shared_primary_text_color"
           android:textSize="16sp"
+          app:layout_constraintBottom_toTopOf="@+id/topic_description_text_view"
           app:layout_constraintEnd_toEndOf="parent"
           app:layout_constraintHorizontal_bias="0.0"
           app:layout_constraintStart_toStartOf="parent"
@@ -65,6 +69,7 @@
           android:paddingStart="64dp"
           android:paddingEnd="64dp"
           android:text="@{viewModel.topicDescription}"
+          app:layout_constraintBottom_toTopOf="@+id/see_more_text_view"
           app:layout_constraintEnd_toEndOf="parent"
           app:layout_constraintStart_toStartOf="parent"
           app:layout_constraintTop_toBottomOf="@+id/story_count_text_view" />
@@ -85,6 +90,7 @@
           android:textSize="16sp"
           android:textStyle="bold"
           android:visibility="@{viewModel.isSeeMoreVisible() ? View.VISIBLE : View.GONE}"
+          app:layout_constraintBottom_toTopOf="@+id/download_text_container"
           app:layout_constraintEnd_toEndOf="parent"
           app:layout_constraintHorizontal_bias="0.0"
           app:layout_constraintStart_toStartOf="parent"
@@ -95,44 +101,48 @@
           android:layout_width="20dp"
           android:layout_height="20dp"
           android:layout_marginStart="64dp"
-          android:layout_marginTop="32dp"
-          app:layout_constraintBottom_toBottomOf="parent"
+          app:layout_constraintBottom_toBottomOf="@+id/download_text_container"
           app:layout_constraintStart_toStartOf="parent"
-          app:layout_constraintTop_toBottomOf="@+id/see_more_text_view"
+          app:layout_constraintTop_toTopOf="@+id/download_text_container"
           app:srcCompat="@{viewModel.downloadStatusIndicatorDrawableResourceId, default=@drawable/ic_available_offline_primary_24dp}"
           app:tint="@color/component_color_topic_info_fragment_download_status_image_color"
           android:contentDescription="@string/download_status_image_content_description" />
 
-        <TextView
-          android:id="@+id/download_story_count_text_view"
-          style="@style/TextViewCenterVertical"
-          android:layout_width="wrap_content"
+        <com.google.android.flexbox.FlexboxLayout
+          android:id="@+id/download_text_container"
+          android:layout_width="0dp"
           android:layout_height="wrap_content"
           android:layout_marginStart="12dp"
-          android:fontFamily="sans-serif"
-          android:text="@string/topic_downloaded"
-          android:textColor="@color/component_color_shared_download_story_text_color"
-          android:textSize="18sp"
-          app:layout_constraintBottom_toBottomOf="@+id/download_status_image_view"
-          app:layout_constraintHorizontal_bias="0.0"
-          app:layout_constraintStart_toEndOf="@+id/download_status_image_view"
-          app:layout_constraintTop_toTopOf="@+id/download_status_image_view" />
-
-        <TextView
-          android:id="@+id/download_size_text_view"
-          android:layout_width="wrap_content"
-          android:layout_height="wrap_content"
-          android:layout_marginStart="8dp"
+          android:layout_marginTop="32dp"
           android:layout_marginEnd="32dp"
-          android:fontFamily="sans-serif"
-          android:text="@{viewModel.topicSizeText}"
-          android:textColor="@color/component_color_shared_download_story_text_color"
-          android:textSize="18sp"
-          android:textStyle="italic"
-          app:layout_constraintBottom_toBottomOf="@+id/download_status_image_view"
-          app:layout_constraintHorizontal_bias="0.0"
-          app:layout_constraintStart_toEndOf="@+id/download_story_count_text_view"
-          app:layout_constraintTop_toTopOf="@+id/download_status_image_view" />
+          app:alignItems="center"
+          app:flexWrap="wrap"
+          app:layout_constraintBottom_toBottomOf="parent"
+          app:layout_constraintEnd_toEndOf="parent"
+          app:layout_constraintStart_toEndOf="@id/download_status_image_view"
+          app:layout_constraintTop_toBottomOf="@id/see_more_text_view">
+
+          <TextView
+            android:id="@+id/download_story_count_text_view"
+            style="@style/TextViewCenterVertical"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:fontFamily="sans-serif"
+            android:text="@string/topic_downloaded"
+            android:textColor="@color/component_color_shared_download_story_text_color"
+            android:textSize="18sp" />
+
+          <TextView
+            android:id="@+id/download_size_text_view"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="sans-serif"
+            android:text="@{viewModel.topicSizeText}"
+            android:textColor="@color/component_color_shared_download_story_text_color"
+            android:textSize="18sp"
+            android:textStyle="italic" />
+        </com.google.android.flexbox.FlexboxLayout>
       </androidx.constraintlayout.widget.ConstraintLayout>
     </ScrollView>
 
