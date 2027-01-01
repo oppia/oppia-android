@@ -663,6 +663,43 @@ class AppLanguageResourceHandlerTest {
   }
 
   @Test
+  @Iteration("hi-en", "lang=hi-en", "expectedDisplayText=हिन्दी")
+  @Iteration("HI-EN", "lang=HI-EN", "expectedDisplayText=हिन्दी")
+  @Iteration("pcm-ng", "lang=pcm-ng", "expectedDisplayText=Naijá")
+  @Iteration("PCM-NG", "lang=PCM-NG", "expectedDisplayText=Naijá")
+  @Iteration("en", "lang=en", "expectedDisplayText=English")
+  @Iteration("pt-br", "lang=pt-br", "expectedDisplayText=Português")
+  fun testComputeLocalizedDisplayName_languageCode_validCodes_returnsExpectedNames() {
+    updateAppLanguageTo(OppiaLanguage.ENGLISH)
+    runWithLaunchedActivity {
+      onActivity { activity ->
+        val handler = activity.appLanguageResourceHandler
+
+        val displayText = handler.computeLocalizedDisplayName(lang)
+
+        assertThat(displayText).isEqualTo(expectedDisplayText)
+      }
+    }
+  }
+
+  @Test
+  @Iteration("trailing_hyphen", "lang=hi-", "expectedDisplayText=hi-")
+  @Iteration("invalid_tag", "lang=invalidtag", "expectedDisplayText=invalidtag")
+  @Iteration("empty", "lang=", "expectedDisplayText=")
+  fun testComputeLocalizedDisplayName_languageCode_invalidCodes_returnsInputFallback() {
+    updateAppLanguageTo(OppiaLanguage.ENGLISH)
+    runWithLaunchedActivity {
+      onActivity { activity ->
+        val handler = activity.appLanguageResourceHandler
+
+        val displayText = handler.computeLocalizedDisplayName(lang)
+
+        assertThat(displayText).isEqualTo(expectedDisplayText)
+      }
+    }
+  }
+
+  @Test
   fun testComputeDateTimeString_forFixedTime_returnsMinHourMonthDayYearParts() {
     updateAppLanguageTo(OppiaLanguage.ENGLISH)
     runWithLaunchedActivity {

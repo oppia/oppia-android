@@ -17,7 +17,6 @@ import org.oppia.android.domain.audio.AudioPlayerController.PlayStatus
 import org.oppia.android.util.data.AsyncResult
 import org.oppia.android.util.gcsresource.DefaultResourceBucketName
 import org.oppia.android.util.locale.OppiaLocale
-import java.util.Locale
 import javax.inject.Inject
 
 /** [ObservableViewModel] for audio-player state. */
@@ -173,7 +172,7 @@ class AudioViewModel @Inject constructor(
         autoPlay = false
         reloadingMainContent = false
         selectedLanguageUnavailable.set(true)
-        selectedLanguageName.set(getLanguageName(selectedLanguageCode))
+        selectedLanguageName.set(resourceHandler.computeLocalizedDisplayName(selectedLanguageCode))
 
         (defaultLanguage.takeIf { it in languages } ?: languages.first()).also {
           fallbackLanguageCode = it
@@ -226,22 +225,6 @@ class AudioViewModel @Inject constructor(
         currentContentId,
         languageCodeForDataSource
       )
-    }
-  }
-
-  /** Perform display-name lookup independent of locale for Oppia-specific Macaronic Languages. */
-  private fun getLanguageName(languageCode: String): String {
-    return when (languageCode) {
-      "hi-en" -> resourceHandler.getStringInLocale(R.string.hinglish_localized_language_name)
-      "pcm-ng" ->
-        resourceHandler.getStringInLocale(R.string.nigerian_pidgin_localized_language_name)
-      else -> {
-        // TODO(#3791): Remove this dependency.
-        val locale = Locale.Builder()
-          .setLanguage(languageCode)
-          .build()
-        locale.getDisplayLanguage(locale).ifEmpty { languageCode }
-      }
     }
   }
 
