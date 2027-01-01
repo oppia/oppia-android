@@ -2,6 +2,7 @@ package org.oppia.android.util.parser.image
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import com.bumptech.glide.Glide
 import com.bumptech.glide.Registry
 import com.bumptech.glide.annotation.GlideModule
@@ -12,6 +13,7 @@ import org.oppia.android.util.parser.svg.BlockPictureDrawable
 import org.oppia.android.util.parser.svg.BlockSvgDrawableTranscoder
 import org.oppia.android.util.parser.svg.ScalableVectorGraphic
 import org.oppia.android.util.parser.svg.SvgDecoder
+import org.oppia.android.util.parser.svg.SvgToOppiaImageTranscoder
 import org.oppia.android.util.parser.svg.TextSvgDrawableTranscoder
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -33,6 +35,16 @@ class RepositoryGlideModule : AppGlideModule() {
       ScalableVectorGraphic::class.java,
       BlockPictureDrawable::class.java,
       BlockSvgDrawableTranscoder(context)
+    )
+    registry.register(
+      Bitmap::class.java,
+      OppiaImage::class.java,
+      BitmapToOppiaImageTranscoder()
+    )
+    registry.register(
+      ScalableVectorGraphic::class.java,
+      OppiaImage::class.java,
+      SvgToOppiaImageTranscoder()
     )
 
     registry.append(InputStream::class.java, ScalableVectorGraphic::class.java, SvgDecoder())
