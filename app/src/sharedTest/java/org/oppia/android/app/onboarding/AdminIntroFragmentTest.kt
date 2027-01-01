@@ -235,9 +235,9 @@ class AdminIntroFragmentTest {
 
   @Test
   fun testFragment_argumentsAreCorrect() {
-    val testProfileId = LegacyProfileId.newBuilder().setInternalId(0).build()
+    val testProfileId = LegacyProfileId.newBuilder().setInternalId(1).build()
 
-    launchAdminIntroActivity().use { scenario ->
+    launchAdminIntroActivity(internalProfileId = 1).use { scenario ->
       scenario.onActivity { activity ->
         val adminIntroFragment = activity.supportFragmentManager
           .findFragmentById(R.id.admin_intro_fragment_placeholder) as AdminIntroFragment
@@ -257,8 +257,10 @@ class AdminIntroFragmentTest {
     }
   }
 
-  private fun launchAdminIntroActivity(): ActivityScenario<AdminIntroActivity> {
-    val testProfileId = LegacyProfileId.newBuilder().setInternalId(0).build()
+  private fun launchAdminIntroActivity(
+    internalProfileId: Int = 0
+  ): ActivityScenario<AdminIntroActivity> {
+    val testProfileId = LegacyProfileId.newBuilder().setInternalId(internalProfileId).build()
 
     val scenario = launch<AdminIntroActivity>(
       AdminIntroActivity.createAdminIntroActivityIntent(

@@ -261,7 +261,9 @@ class IntroFragmentTest {
 
   @Test
   fun testFragment_argumentsAreCorrect() {
-    launchOnboardingLearnerIntroActivity()?.use { scenario ->
+    val nonDefaultProfileId = LegacyProfileId.newBuilder().setInternalId(1).build()
+
+    launchOnboardingLearnerIntroActivity(profileId = nonDefaultProfileId)?.use { scenario ->
       scenario.onActivity { activity ->
         val introFragment = activity.supportFragmentManager
           .findFragmentById(R.id.learner_intro_fragment_placeholder) as IntroFragment
@@ -274,7 +276,7 @@ class IntroFragmentTest {
           IntroFragmentArguments.getDefaultInstance()
         )
 
-        assertThat(args.extractCurrentUserProfileId()).isEqualTo(testProfileId)
+        assertThat(args.extractCurrentUserProfileId()).isEqualTo(nonDefaultProfileId)
         assertThat(receivedArgs.profileNickname).isEqualTo(testProfileNickname)
         assertThat(receivedArgs.parentScreen).isEqualTo(CREATE_PROFILE_SCREEN)
       }
@@ -282,7 +284,8 @@ class IntroFragmentTest {
   }
 
   private fun launchOnboardingLearnerIntroActivity(
-    parentScreen: IntroActivityParams.ParentScreen = CREATE_PROFILE_SCREEN
+    parentScreen: IntroActivityParams.ParentScreen = CREATE_PROFILE_SCREEN,
+    profileId: LegacyProfileId = testProfileId
   ): ActivityScenario<IntroActivity>? {
     val params = IntroActivityParams.newBuilder()
       .setProfileNickname(testProfileNickname)
@@ -290,7 +293,7 @@ class IntroFragmentTest {
       .build()
 
     val scenario = ActivityScenario.launch<IntroActivity>(
-      IntroActivity.createIntroActivity(context, params, testProfileId)
+      IntroActivity.createIntroActivity(context, params, profileId)
     )
     testCoroutineDispatchers.runCurrent()
     return scenario

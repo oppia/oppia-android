@@ -657,7 +657,7 @@ class QuestionPlayerActivityTest {
     launchForSkillList(SKILL_ID_LIST).use { scenario ->
       scenario.onActivity { activity ->
         val questionPlayerFragment = activity.supportFragmentManager
-          .findFragmentById(R.id.question_player_fragment_placeholder) as QuestionPlayerFragment
+          .findFragmentByTag(TAG_QUESTION_PLAYER_FRAGMENT) as QuestionPlayerFragment
 
         val args = checkNotNull(questionPlayerFragment.arguments) {
           "Expected arguments to be passed to QuestionPlayerFragment"

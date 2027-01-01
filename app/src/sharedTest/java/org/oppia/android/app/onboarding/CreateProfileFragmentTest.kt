@@ -724,9 +724,12 @@ class CreateProfileFragmentTest {
 
   @Test
   fun testFragment_argumentsAreCorrect() {
-    val expectedProfileId = LegacyProfileId.newBuilder().setInternalId(0).build()
+    val expectedProfileId = LegacyProfileId.newBuilder().setInternalId(1).build()
 
-    launchNewLearnerProfileActivity(profileType = ProfileType.SUPERVISOR).use { scenario ->
+    launchNewLearnerProfileActivity(
+      profileType = ProfileType.SUPERVISOR,
+      internalProfileId = 1
+    ).use { scenario ->
       scenario.onActivity { activity ->
         val createProfileFragment = activity.supportFragmentManager
           .findFragmentById(R.id.profile_fragment_placeholder) as CreateProfileFragment
@@ -758,22 +761,24 @@ class CreateProfileFragmentTest {
     return Instrumentation.ActivityResult(Activity.RESULT_OK, resultIntent)
   }
 
-  private fun launchNewLearnerProfileActivity(profileType: ProfileType = ProfileType.SOLE_LEARNER):
-    ActivityScenario<CreateProfileActivity> {
-      val testProfileId = LegacyProfileId.newBuilder().setInternalId(0).build()
-      val intent =
-        CreateProfileActivity.createProfileActivityIntent(context, testProfileId, profileType)
-      intent.decorateWithUserProfileId(testProfileId)
-      intent.putProtoExtra(
-        CREATE_PROFILE_PARAMS_KEY,
-        CreateProfileActivityParams.newBuilder()
-          .setProfileType(profileType)
-          .build()
-      )
-      val scenario = launch<CreateProfileActivity>(intent)
-      testCoroutineDispatchers.runCurrent()
-      return scenario
-    }
+  private fun launchNewLearnerProfileActivity(
+    profileType: ProfileType = ProfileType.SOLE_LEARNER,
+    internalProfileId: Int = 0
+  ): ActivityScenario<CreateProfileActivity> {
+    val testProfileId = LegacyProfileId.newBuilder().setInternalId(internalProfileId).build()
+    val intent =
+      CreateProfileActivity.createProfileActivityIntent(context, testProfileId, profileType)
+    intent.decorateWithUserProfileId(testProfileId)
+    intent.putProtoExtra(
+      CREATE_PROFILE_PARAMS_KEY,
+      CreateProfileActivityParams.newBuilder()
+        .setProfileType(profileType)
+        .build()
+    )
+    val scenario = launch<CreateProfileActivity>(intent)
+    testCoroutineDispatchers.runCurrent()
+    return scenario
+  }
 
   private fun setUpTestApplicationComponent() {
     ApplicationProvider.getApplicationContext<TestApplication>().inject(this)
