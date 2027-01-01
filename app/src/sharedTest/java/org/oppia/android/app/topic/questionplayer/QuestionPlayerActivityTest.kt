@@ -2,6 +2,7 @@ package org.oppia.android.app.topic.questionplayer
 
 import android.app.Application
 import android.content.Context
+import android.os.Looper
 import android.text.Spannable
 import android.text.style.ClickableSpan
 import android.view.View
@@ -156,10 +157,12 @@ import org.oppia.android.util.parser.image.GlideImageLoaderModule
 import org.oppia.android.util.parser.image.ImageParsingModule
 import org.oppia.android.util.profile.toProfileIdPreservingZero
 import org.oppia.android.util.threading.BackgroundDispatcher
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 import java.lang.reflect.InvocationTargetException
 import java.util.ArrayList
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -296,6 +299,42 @@ class QuestionPlayerActivityTest {
           withText(containsString("To refresh your memory, take a look at this refresher lesson"))
         )
       )
+    }
+  }
+
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC) // TODO(#3858): Enable for Espresso.
+  fun testQuestionPlayer_wrongAnswer_announcesFeedbackForAccessibility() {
+    launchForSkillList(SKILL_ID_LIST).use {
+      fakeAccessibilityService.setScreenReaderEnabled(true)
+      fakeAccessibilityService.resetLatestAnnouncement()
+
+      // Option 3 is the wrong answer and should trigger feedback.
+      selectMultipleChoiceOption(optionPosition = 3)
+      shadowOf(Looper.getMainLooper()).idleFor(1_000L, TimeUnit.MILLISECONDS)
+
+      val announcement = fakeAccessibilityService.getLatestAnnouncement()?.toString()
+      assertThat(announcement).contains(
+        "To refresh your memory, take a look at this refresher lesson"
+      )
+      assertThat(announcement).doesNotContain("<")
+      assertThat(announcement).doesNotContain(">")
+    }
+  }
+
+  @Test
+  @RunOn(TestPlatform.ROBOLECTRIC) // TODO(#3858): Enable for Espresso.
+  fun testQuestionPlayer_wrongAnswer_rotate_doesNotReAnnounceFeedback() {
+    launchForSkillList(SKILL_ID_LIST).use {
+      fakeAccessibilityService.setScreenReaderEnabled(true)
+      selectMultipleChoiceOption(optionPosition = 3)
+      shadowOf(Looper.getMainLooper()).idleFor(1_000L, TimeUnit.MILLISECONDS)
+      fakeAccessibilityService.resetLatestAnnouncement()
+
+      rotateToLandscape()
+      shadowOf(Looper.getMainLooper()).idleFor(1_000L, TimeUnit.MILLISECONDS)
+
+      assertThat(fakeAccessibilityService.getLatestAnnouncement()).isNull()
     }
   }
 

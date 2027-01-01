@@ -438,6 +438,7 @@ class StateFragmentPresenter @Inject constructor(
             recyclerViewAssembler.showCelebrationOnCorrectAnswer(result.feedback)
           } else {
             stateViewModel.setCanSubmitAnswer(canSubmitAnswer = false)
+            recyclerViewAssembler.announceAnswerFeedback(result.feedback)
           }
           recyclerViewAssembler.readOutAnswerFeedback(result.feedback)
         }
