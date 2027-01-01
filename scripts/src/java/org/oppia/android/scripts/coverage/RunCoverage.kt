@@ -281,9 +281,17 @@ class RunCoverage(
     val allCoveredLines = reports.flatMap { it.details.coveredLineList }
     val groupedCoveredLines = allCoveredLines.groupBy { it.lineNumber }
     val aggregatedCoveredLines = groupedCoveredLines.map { (lineNumber, coveredLines) ->
-      val allBranches = coveredLines.flatMap { it.branchCoverageList }
-      val aggregatedBranches = allBranches
-        .groupBy { Pair(it.blockId, it.branchId) }
+      val aggregatedBranches = coveredLines
+        .flatMap { coveredLine ->
+          val occurrenceCount = mutableMapOf<Pair<String, String>, Int>()
+          coveredLine.branchCoverageList.map { branch ->
+            val baseKey = Pair(branch.blockId, branch.branchId)
+            val occurrence = occurrenceCount.getOrDefault(baseKey, 0)
+            occurrenceCount[baseKey] = occurrence + 1
+            Triple(branch.blockId, branch.branchId, occurrence) to branch
+          }
+        }
+        .groupBy({ it.first }, { it.second })
         .map { (branchKey, outcomes) ->
           BranchCoverage.newBuilder()
             .setBlockId(branchKey.first)

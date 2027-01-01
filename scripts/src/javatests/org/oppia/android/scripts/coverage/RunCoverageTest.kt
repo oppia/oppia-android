@@ -2424,6 +2424,61 @@ class RunCoverageTest {
   }
 
   @Test
+  fun testRunCoverage_withDuplicateBranchIdsOnSingleLine_remainsPartialInProtoReport() {
+    val filePathList = listOf("coverage/main/java/com/example/AddNums.kt")
+    val protoOutputPath = "${tempFolder.root}/coverage_reports/" +
+      "${filePathList.get(0).substringBeforeLast(".")}/coverage_report.pb"
+
+    testBazelWorkspace.initEmptyWorkspace()
+
+    val sourceWithTwoClassesOnOneLine =
+      """
+      package com.example
+      
+      class AddNums { fun first(a: Int) = if (a > 0) 1 else 0 }; class Second { fun second(b: Int) = if (b > 0) 1 else 0 }
+      """.trimIndent()
+
+    val testContent =
+      """
+      package com.example
+      
+      import org.junit.Assert.assertEquals
+      import org.junit.Test
+      
+      class AddNumsTest {
+      
+          @Test
+          fun testTwoClassesOnSameLine() {
+              assertEquals(AddNums().first(1), 1)
+              assertEquals(Second().second(0), 0)
+          }
+      }
+      """.trimIndent()
+
+    testBazelWorkspace.addSourceAndTestFileWithContent(
+      filename = "AddNums",
+      testFilename = "AddNumsTest",
+      sourceContent = sourceWithTwoClassesOnOneLine,
+      testContent = testContent,
+      sourceSubpackage = "coverage/main/java/com/example",
+      testSubpackage = "coverage/test/java/com/example"
+    )
+
+    RunCoverage(
+      "${tempFolder.root}",
+      filePathList,
+      ReportFormat.PROTO,
+      longCommandExecutor,
+      scriptBgDispatcher
+    ).execute()
+
+    val coverageReport = loadCoverageReportProto(protoOutputPath)
+    val line3 = coverageReport.details.coveredLineList.find { it.lineNumber == 3 }
+
+    assertThat(line3?.coverage).isEqualTo(Coverage.PARTIAL)
+  }
+
+  @Test
   fun testRunCoverage_sharedAndLocalTestsWithUncoveredBranch_remainsPartialInProtoReport() {
     val filePathList = listOf("app/main/java/com/example/AddNums.kt")
     val protoOutputPath = "${tempFolder.root}/coverage_reports/" +
