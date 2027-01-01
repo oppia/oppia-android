@@ -9,6 +9,7 @@ import org.junit.rules.TemporaryFolder
 import org.oppia.android.scripts.common.CommandExecutorImpl
 import org.oppia.android.scripts.common.ScriptBackgroundCoroutineDispatcher
 import org.oppia.android.scripts.proto.BazelTestTarget
+import org.oppia.android.scripts.proto.BranchCoverage
 import org.oppia.android.scripts.proto.Coverage
 import org.oppia.android.scripts.proto.CoverageDetails
 import org.oppia.android.scripts.proto.CoverageFailure
@@ -233,6 +234,10 @@ class CoverageRunnerTest {
             CoveredLine.newBuilder()
               .setLineNumber(7)
               .setCoverage(Coverage.FULL)
+              .addBranchCoverage(createBranchCoverage("0", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("1", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("2", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("3", isTaken = true))
               .build()
           )
           .addCoveredLine(
@@ -254,6 +259,92 @@ class CoverageRunnerTest {
 
     assertThat(results).hasSize(1)
     assertThat(results[0]).isEqualTo(expectedResult)
+  }
+
+  @Test
+  fun testRetrieveCoverageDataForTestTarget_withUncoveredBranch_returnsPartialCoverage() {
+    testBazelWorkspace.initEmptyWorkspace()
+    val partialTestContent =
+      """
+      package com.example
+      
+      import org.junit.Assert.assertEquals
+      import org.junit.Test
+      
+      class AddNumsTest {
+      
+          @Test
+          fun testSumNumbers() {
+              assertEquals(AddNums.sumNumbers(3, 4), 7)
+          }
+      }
+      """.trimIndent()
+
+    testBazelWorkspace.addSourceAndTestFileWithContent(
+      filename = "AddNums",
+      testFilename = "AddNumsTest",
+      sourceContent = sourceContent,
+      testContent = partialTestContent,
+      sourceSubpackage = "coverage/main/java/com/example",
+      testSubpackage = "coverage/test/java/com/example"
+    )
+
+    val results = coverageRunner.retrieveCoverageDataForTestTarget(
+      "//coverage/test/java/com/example:AddNumsTest"
+    )
+
+    val expectedResult = CoverageReport.newBuilder()
+      .setDetails(
+        CoverageDetails.newBuilder()
+          .addBazelTestTargets(
+            BazelTestTarget.newBuilder()
+              .setTestTargetName("//coverage/test/java/com/example:AddNumsTest")
+          )
+          .setFilePath("coverage/main/java/com/example/AddNums.kt")
+          .setFileSha1Hash("cdb04b7e8a1c6a7adaf5807244b1a524b4f4bb44")
+          .addCoveredLine(
+            CoveredLine.newBuilder()
+              .setLineNumber(3)
+              .setCoverage(Coverage.NONE)
+              .build()
+          )
+          .addCoveredLine(
+            CoveredLine.newBuilder()
+              .setLineNumber(7)
+              .setCoverage(Coverage.PARTIAL)
+              .addBranchCoverage(createBranchCoverage("0", isTaken = true))
+              .addBranchCoverage(createBranchCoverage("1", isTaken = false))
+              .addBranchCoverage(createBranchCoverage("2", isTaken = false))
+              .addBranchCoverage(createBranchCoverage("3", isTaken = false))
+              .build()
+          )
+          .addCoveredLine(
+            CoveredLine.newBuilder()
+              .setLineNumber(8)
+              .setCoverage(Coverage.NONE)
+              .build()
+          )
+          .addCoveredLine(
+            CoveredLine.newBuilder()
+              .setLineNumber(10)
+              .setCoverage(Coverage.FULL)
+              .build()
+          )
+          .setLinesFound(4)
+          .setLinesHit(2)
+          .build()
+      ).build()
+
+    assertThat(results).hasSize(1)
+    assertThat(results[0]).isEqualTo(expectedResult)
+  }
+
+  private fun createBranchCoverage(branchId: String, isTaken: Boolean): BranchCoverage {
+    return BranchCoverage.newBuilder()
+      .setBlockId("0")
+      .setBranchId(branchId)
+      .setIsTaken(isTaken)
+      .build()
   }
 
   private fun initializeCommandExecutorWithLongProcessWaitTime(): CommandExecutorImpl {

@@ -67,13 +67,28 @@ message CoveredLine {
   int32 line_number = 1;
   // The coverage status of the covered line.
   Coverage coverage = 2;
+  // Branch outcomes for this line from LCOV BRDA records.
+  repeated BranchCoverage branch_coverage = 3;
+}
+
+// Coverage outcome for a single branch on a line.
+message BranchCoverage {
+  // Block identifier from the LCOV BRDA record.
+  string block_id = 1;
+  // Branch identifier within the block from the LCOV BRDA record.
+  string branch_id = 2;
+  // Whether this branch was taken at least once.
+  bool is_taken = 3;
 }
 
 enum Coverage {
   // Coverage status is unspecified.
   UNSPECIFIED = 0;
-  // The line is fully covered in a test, that is, it was executed at least once.
+  // The line is fully covered in a test, that is, it was executed at least once
+  // and all branches on the line (if any) were taken.
   FULL = 1;
   // The line is not covered at all, that is, it was never executed during a test.
   NONE = 2;
+  // The line is partially covered in a test, that is, it was executed but some branches were not taken.
+  PARTIAL = 3;
 }

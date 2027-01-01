@@ -230,7 +230,7 @@ The data presented includes:
 
 1. **File:** Name of the file that failed to meet the coverage threshold (Clicking the drop-down reveals the file's path in the codebase).
 2. **Coverage Percentage:** Percentage of coverage achieved for the file.
-3. **Lines Covered:** Number of lines covered by the test cases, shown in "lines hit / lines found" format.
+3. **Lines Covered:** Number of lines covered by the test cases, shown in "lines hit / lines found" format (with "(X partial)" appended when any executed lines have missed branches).
 4. **Status:** Indicates whether the coverage status is a pass or fail.
 5. **Required Percentage:** Minimum percentage required to pass the coverage check for the file.
 
@@ -260,7 +260,7 @@ The data presented includes:
 
 1. **File:** Name of the file that met the coverage threshold (Clicking the drop-down reveals the file's path in the codebase).
 2. **Coverage Percentage:** Percentage of coverage achieved for the file.
-3. **Lines Covered:** Number of lines covered by the test cases, shown in "lines hit / lines found" format.
+3. **Lines Covered:** Number of lines covered by the test cases, shown in "lines hit / lines found" format (with "(X partial)" appended when any executed lines have missed branches).
 4. **Status:** Indicates whether the coverage status is a pass or fail.
 5. **Required Percentage:** Minimum percentage required to pass the coverage check for the file.
 
@@ -366,7 +366,8 @@ In the top section of the report, you'll find the following details:
 
 - **File Path:** The relative path of the file to the oppia-android codebase.
 - **Coverage Percentage:** The percentage of code covered by tests.
-- **Line Coverage Data:** Details on the coverage of individual lines.
+- **Line Coverage Data:** Details on the coverage of individual lines (lines hit / lines found).
+- **Partially Covered:** Number of executed lines where not all branches were taken.
 - **Main Content:**
 
 #
@@ -376,7 +377,8 @@ In the top section of the report, you'll find the following details:
 The subsequent section of the report visually represents the coverage status of each line of the source code.
 
 - **Red Lines:** Indicate lines not covered by test cases.
-- **Green Lines:** Represent lines that are covered by test cases.
+- **Yellow Lines:** Indicate lines that were executed, but where not all branches were taken (partially covered).
+- **Green Lines:** Represent lines that are fully covered by test cases (all branches taken, if any).
 
 ![image](https://github.com/user-attachments/assets/c1d55cf8-94bf-4ab5-a02b-c95264e854db)
 
