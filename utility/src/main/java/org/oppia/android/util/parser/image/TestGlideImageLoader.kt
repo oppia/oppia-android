@@ -18,6 +18,7 @@ class TestGlideImageLoader @Inject constructor(
   private val glideImageLoader: GlideImageLoader
 ) : ImageLoader {
   private val availableBitmaps = mutableMapOf<String, Int>()
+  private val availableCustomTargetBitmaps = mutableMapOf<String, Bitmap>()
   private val loadedBitmaps = mutableListOf<String>()
   private val loadedBlockSvgs = mutableListOf<String>()
   private val loadedBlockSvgsPreservingAspectRatio = mutableListOf<String>()
@@ -33,9 +34,14 @@ class TestGlideImageLoader @Inject constructor(
     val filename = imageUrl.substringAfterLast('/')
     if (filename in availableBitmaps) {
       check(target is ImageViewTarget) {
-        "Only ImageViewTarget-type loads are supported to be overwritten in TestGlideImageLoader."
+        "Bitmaps arranged with arrangeBitmap() can only be loaded into an ImageViewTarget. Use" +
+          " arrangeCustomTargetBitmap() for CustomImageTarget loads."
       }
       target.imageView.setImageResource(availableBitmaps.getValue(filename))
+    } else if (target is CustomImageTarget && filename in availableCustomTargetBitmaps) {
+      target.customTarget.onResourceReady(
+        availableCustomTargetBitmaps.getValue(filename), /* transition= */ null
+      )
     } else glideImageLoader.loadBitmap(imageUrl, target, transformations)
   }
 
@@ -95,12 +101,27 @@ class TestGlideImageLoader @Inject constructor(
    * The image loaded will correspond to [imageDrawableResId] instead of being loaded from the
    * requested image URL.
    *
-   * Subsequent calls to this method will override any previous arrangements. Multiple filenames may
-   * point to the same drawable IDs. Referenced drawables do not actually need to be bitmaps (they
+   * Subsequent calls to this method will override any previous arrangements for the same filename,
+   * including one made with [arrangeCustomTargetBitmap]. Multiple filenames may point to the same
+   * drawable IDs. Referenced drawables do not actually need to be bitmaps (they
    * can be any types of drawable).
    */
   fun arrangeBitmap(filename: String, @DrawableRes imageDrawableResId: Int) {
+    availableCustomTargetBitmaps -= filename
     availableBitmaps[filename] = imageDrawableResId
+  }
+
+  /**
+   * Sets a test [Bitmap] to be delivered directly to [CustomImageTarget]s when [loadBitmap] is
+   * called for the specified filename, instead of loading the image through Glide.
+   *
+   * This allows tests to verify how a loaded image is handled by the target (such as how it's
+   * sized and positioned). This replaces any previous arrangement for the same filename, including
+   * one made with [arrangeBitmap].
+   */
+  fun arrangeCustomTargetBitmap(filename: String, bitmap: Bitmap) {
+    availableBitmaps -= filename
+    availableCustomTargetBitmaps[filename] = bitmap
   }
 
   /**
