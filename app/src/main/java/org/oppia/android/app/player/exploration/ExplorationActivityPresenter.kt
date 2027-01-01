@@ -33,7 +33,6 @@ import org.oppia.android.app.survey.TAG_SURVEY_WELCOME_DIALOG
 import org.oppia.android.app.topic.TopicActivity
 import org.oppia.android.app.translation.AppLanguageResourceHandler
 import org.oppia.android.app.ui.R
-import org.oppia.android.app.utility.FontScaleConfigurationUtil
 import org.oppia.android.app.utility.edgetoedge.EdgeToEdgeHelper
 import org.oppia.android.domain.exploration.ExplorationDataController
 import org.oppia.android.domain.oppialogger.OppiaLogger
@@ -61,7 +60,6 @@ class ExplorationActivityPresenter @Inject constructor(
   private val activity: AppCompatActivity,
   private val explorationDataController: ExplorationDataController,
   private val exploreViewModel: ExplorationViewModel,
-  private val fontScaleConfigurationUtil: FontScaleConfigurationUtil,
   private val translationController: TranslationController,
   private val oppiaLogger: OppiaLogger,
   private val learnerAnalyticsLogger: LearnerAnalyticsLogger,
@@ -233,7 +231,6 @@ class ExplorationActivityPresenter @Inject constructor(
           profileId,
           /* isFromNavigationDrawer= */ false
         )
-        fontScaleConfigurationUtil.adjustFontScale(activity, ReadingTextSize.MEDIUM_TEXT_SIZE)
         context.startActivity(intent)
         true
       }
@@ -243,7 +240,6 @@ class ExplorationActivityPresenter @Inject constructor(
           profileId,
           /* isFromNavigationDrawer= */false
         )
-        fontScaleConfigurationUtil.adjustFontScale(activity, ReadingTextSize.MEDIUM_TEXT_SIZE)
         context.startActivity(intent)
         true
       }
@@ -313,7 +309,6 @@ class ExplorationActivityPresenter @Inject constructor(
   }
 
   fun stopExploration(isCompletion: Boolean) {
-    fontScaleConfigurationUtil.adjustFontScale(activity, ReadingTextSize.MEDIUM_TEXT_SIZE)
     explorationDataController.stopPlayingExploration(isCompletion).toLiveData().observe(activity) {
       when (it) {
         is AsyncResult.Pending ->
@@ -415,7 +410,6 @@ class ExplorationActivityPresenter @Inject constructor(
 
   /** Selects the appropriate way to close the activity based on the parent screen. */
   fun backPressActivitySelector() {
-    fontScaleConfigurationUtil.adjustFontScale(activity, ReadingTextSize.MEDIUM_TEXT_SIZE)
     when (parentScreen) {
       ExplorationActivityParams.ParentScreen.TOPIC_SCREEN_LESSONS_TAB,
       ExplorationActivityParams.ParentScreen.STORY_SCREEN -> activity.finish()

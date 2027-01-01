@@ -83,12 +83,15 @@ abstract class InjectableAppCompatActivity :
       activityLanguageInjectorProvider.getAppLanguageActivityInjector()
     val activityLanguageLocaleHandler =
       activityLanguageActivityInjector.getActivityLanguageHandler()
+    val activityReadingTextSizeHandler =
+      activityLanguageActivityInjector.getActivityReadingTextSizeHandler()
 
     val appLanguageWatcherMixin = activityLanguageActivityInjector.getAppLanguageWatcherMixin()
     initializeMixin(appLanguageWatcherMixin)
 
     return Configuration(newBase?.resources?.configuration).also { newConfiguration ->
       activityLanguageLocaleHandler.initializeLocaleForActivity(newConfiguration)
+      activityReadingTextSizeHandler.initializeReadingTextSizeForActivity(newConfiguration)
     }
   }
 

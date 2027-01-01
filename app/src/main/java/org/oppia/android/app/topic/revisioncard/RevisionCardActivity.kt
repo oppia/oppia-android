@@ -61,7 +61,6 @@ class RevisionCardActivity :
       this,
       object : OnBackPressedCallback(/* enabled = */ true) {
         override fun handleOnBackPressed() {
-          revisionCardActivityPresenter.setReadingTextSizeMedium()
           onReturnToTopicRequested()
         }
       }

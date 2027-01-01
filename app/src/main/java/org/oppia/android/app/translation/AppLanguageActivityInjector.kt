@@ -10,4 +10,7 @@ interface AppLanguageActivityInjector {
 
   /** Returns an [ActivityLanguageLocaleHandler] from the Dagger graph. */
   fun getActivityLanguageHandler(): ActivityLanguageLocaleHandler
+
+  /** Returns an [ActivityReadingTextSizeHandler] from the Dagger graph. */
+  fun getActivityReadingTextSizeHandler(): ActivityReadingTextSizeHandler
 }

@@ -34,6 +34,7 @@ import org.oppia.android.app.model.OppiaLanguage.BRAZILIAN_PORTUGUESE
 import org.oppia.android.app.model.OppiaLanguage.ENGLISH
 import org.oppia.android.app.model.OppiaRegion
 import org.oppia.android.app.model.ProfileId
+import org.oppia.android.app.model.ReadingTextSize
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
 import org.oppia.android.app.shim.ViewBindingShimModule
 import org.oppia.android.app.testing.activity.TestActivity
@@ -68,6 +69,7 @@ import org.oppia.android.domain.oppialogger.analytics.CpuPerformanceSnapshotterM
 import org.oppia.android.domain.oppialogger.logscheduler.MetricLogSchedulerModule
 import org.oppia.android.domain.oppialogger.loguploader.LogReportWorkerModule
 import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModule
+import org.oppia.android.domain.profile.ProfileManagementController
 import org.oppia.android.domain.question.QuestionModule
 import org.oppia.android.domain.translation.TranslationController
 import org.oppia.android.domain.workmanager.WorkManagerConfigurationModule
@@ -131,8 +133,10 @@ class AppLanguageWatcherMixinTest {
   @Inject lateinit var context: Context
   @Inject lateinit var testCoroutineDispatchers: TestCoroutineDispatchers
   @Inject lateinit var appLanguageLocaleHandler: AppLanguageLocaleHandler
+  @Inject lateinit var appReadingTextSizeHandler: AppReadingTextSizeHandler
   @Inject lateinit var testActivityRecreator: TestActivityRecreator
   @Inject lateinit var translationController: TranslationController
+  @Inject lateinit var profileManagementController: ProfileManagementController
   @Inject lateinit var profileTestHelper: ProfileTestHelper
   @Inject lateinit var monitorFactory: DataProviderTestMonitor.Factory
 
@@ -268,6 +272,87 @@ class AppLanguageWatcherMixinTest {
       ForcedActivityLanguageMode.USE_SYSTEM_LANGUAGE,
       ForcedActivityLanguageMode.USE_ENGLISH
     )
+  }
+
+  @Test
+  fun testMixin_initialized_noReadingTextSizeChange_doesNothing() {
+    profileTestHelper.initializeProfiles()
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(appReadingTextSizeHandler.getReadingTextSize())
+        .isEqualTo(ReadingTextSize.MEDIUM_TEXT_SIZE)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_initialized_withReadingTextSizeChange_sameSize_doesNotRecreateActivity() {
+    profileTestHelper.initializeProfiles()
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      updateReadingTextSizeTo(ReadingTextSize.MEDIUM_TEXT_SIZE)
+
+      assertThat(appReadingTextSizeHandler.getReadingTextSize())
+        .isEqualTo(ReadingTextSize.MEDIUM_TEXT_SIZE)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_initialized_withReadingTextSizeChange_newSize_updatesHandlerAndRecreates() {
+    profileTestHelper.initializeProfiles()
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      updateReadingTextSizeTo(ReadingTextSize.EXTRA_LARGE_TEXT_SIZE)
+
+      assertThat(appReadingTextSizeHandler.getReadingTextSize())
+        .isEqualTo(ReadingTextSize.EXTRA_LARGE_TEXT_SIZE)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun testMixin_initialized_noProfileLoggedIn_fallsBackToAdminReadingTextSize() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    updateReadingTextSizeTo(ReadingTextSize.LARGE_TEXT_SIZE, internalProfileId = 0)
+
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_SYSTEM_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(appReadingTextSizeHandler.getReadingTextSize())
+        .isEqualTo(ReadingTextSize.LARGE_TEXT_SIZE)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun testMixin_initialized_noProfilesExist_defaultsToMediumReadingTextSize() {
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_SYSTEM_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(appReadingTextSizeHandler.getReadingTextSize())
+        .isEqualTo(ReadingTextSize.MEDIUM_TEXT_SIZE)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  private fun updateReadingTextSizeTo(
+    readingTextSize: ReadingTextSize,
+    internalProfileId: Int = 0
+  ) {
+    val updateProvider = profileManagementController.updateReadingTextSize(
+      ProfileId.newBuilder().setInternalId(internalProfileId).build(),
+      readingTextSize
+    )
+    monitorFactory.waitForNextSuccessfulResult(updateProvider)
   }
 
   private fun updateAppLanguageTo(language: OppiaLanguage) {

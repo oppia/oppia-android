@@ -62,7 +62,6 @@ class StudyGuideActivity :
       this,
       object : OnBackPressedCallback(/* enabled = */ true) {
         override fun handleOnBackPressed() {
-          studyGuideActivityPresenter.setReadingTextSizeMedium()
           onReturnToTopicRequested()
         }
       }

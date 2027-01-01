@@ -6,6 +6,7 @@ import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.WindowManager
 import org.oppia.android.app.model.ReadingTextSize
+import org.oppia.android.app.translation.AppReadingTextSizeHandler
 import javax.inject.Inject
 
 /** Utility to change the scale of font for the entire app. */
@@ -32,12 +33,6 @@ class FontScaleConfigurationUtil @Inject constructor() {
   }
 
   private fun getReadingTextSizeConfigurationUtil(readingTextSize: ReadingTextSize): Float {
-    return when (readingTextSize) {
-      ReadingTextSize.SMALL_TEXT_SIZE -> 0.8f
-      ReadingTextSize.MEDIUM_TEXT_SIZE -> 1.0f
-      ReadingTextSize.LARGE_TEXT_SIZE -> 1.2f
-      ReadingTextSize.EXTRA_LARGE_TEXT_SIZE -> 1.4f
-      else -> 1.0f
-    }
+    return AppReadingTextSizeHandler.getFontScale(readingTextSize)
   }
 }

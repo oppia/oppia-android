@@ -46,7 +46,6 @@ class ResumeLessonActivity :
       this,
       object : OnBackPressedCallback(/* enabled = */ true) {
         override fun handleOnBackPressed() {
-          resumeLessonActivityPresenter.setReadingTextSizeNormal()
           finish()
         }
       }
@@ -104,7 +103,6 @@ class ResumeLessonActivity :
     parentScreen: ExplorationActivityParams.ParentScreen,
     isCheckpointingEnabled: Boolean
   ) {
-    resumeLessonActivityPresenter.setReadingTextSizeNormal()
     startActivity(
       ExplorationActivity.createExplorationActivityIntent(
         this,

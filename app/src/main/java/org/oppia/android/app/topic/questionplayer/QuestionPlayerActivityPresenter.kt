@@ -20,7 +20,6 @@ import org.oppia.android.app.player.exploration.DefaultFontSizeStateListener
 import org.oppia.android.app.player.exploration.TAG_HINTS_AND_SOLUTION_DIALOG
 import org.oppia.android.app.topic.questionplayer.QuestionPlayerActivity.Companion.QUESTION_PLAYER_ACTIVITY_PARAMS_KEY
 import org.oppia.android.app.ui.R
-import org.oppia.android.app.utility.FontScaleConfigurationUtil
 import org.oppia.android.app.utility.edgetoedge.EdgeToEdgeHelper
 import org.oppia.android.domain.oppialogger.OppiaLogger
 import org.oppia.android.domain.profile.ProfileManagementController
@@ -43,7 +42,6 @@ class QuestionPlayerActivityPresenter @Inject constructor(
   private val questionTrainingController: QuestionTrainingController,
   private val oppiaLogger: OppiaLogger,
   private val profileManagementController: ProfileManagementController,
-  private val fontScaleConfigurationUtil: FontScaleConfigurationUtil,
   @EnableEdgeToEdge
   private val enableEdgeToEdge: PlatformParameterValue<Boolean>
 ) {
@@ -216,12 +214,10 @@ class QuestionPlayerActivityPresenter @Inject constructor(
             oppiaLogger.d("QuestionPlayerActivity", "Stopping training session")
           is AsyncResult.Failure -> {
             oppiaLogger.e("QuestionPlayerActivity", "Failed to stop training session", it.error)
-            setReadingTextSizeNormal()
             activity.finish() // Can't recover from the session failing to stop.
           }
           is AsyncResult.Success -> {
             oppiaLogger.d("QuestionPlayerActivity", "Successfully stopped training session")
-            setReadingTextSizeNormal()
             callback()
           }
         }
@@ -313,13 +309,5 @@ class QuestionPlayerActivityPresenter @Inject constructor(
     return activity.supportFragmentManager.findFragmentByTag(
       TAG_HINTS_AND_SOLUTION_DIALOG
     ) as? HintsAndSolutionDialogFragment
-  }
-
-  /** Set reading text size to normal, which is the default. */
-  fun setReadingTextSizeNormal() {
-    fontScaleConfigurationUtil.adjustFontScale(
-      context = activity,
-      ReadingTextSize.MEDIUM_TEXT_SIZE
-    )
   }
 }
