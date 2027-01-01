@@ -14,6 +14,7 @@ import dagger.Provides
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -440,6 +441,96 @@ class PersistentCacheStoreTest {
     val cacheFile = getCacheFile(CACHE_NAME_1)
     assertThat(cacheFile.exists()).isTrue()
     assertThat(monitorFactory.waitForNextSuccessfulResult(cacheStore).strValue).isEqualTo("initial")
+  }
+
+  @Test
+  fun testCache_update_leavesNoNewFileOnDisk() {
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore.storeDataAsync { TEST_INT_MESSAGE_V1 }
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    // The new file used during the write should have been renamed over the cache file.
+    assertThat(storeOp.isCompleted).isTrue()
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isTrue()
+    assertThat(getNewCacheFile(CACHE_NAME_1).exists()).isFalse()
+    verifyDiskCacheHasValue(CACHE_NAME_1, TEST_INT_MESSAGE_V1)
+  }
+
+  @Test
+  fun testCache_updateWithCustomChannel_leavesNoNewFileOnDisk() {
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore.storeDataWithCustomChannelAsync {
+      Pair(TEST_INT_MESSAGE_V1, TEST_INT_V1)
+    }
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    assertThat(storeOp.waitForSuccessfulResult()).isEqualTo(TEST_INT_V1)
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isTrue()
+    assertThat(getNewCacheFile(CACHE_NAME_1).exists()).isFalse()
+    verifyDiskCacheHasValue(CACHE_NAME_1, TEST_INT_MESSAGE_V1)
+  }
+
+  @Test
+  fun testNewCache_leftoverNewFile_readsPreviousDiskValue() {
+    val cacheStore1 = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore1.storeDataAsync { TEST_INT_MESSAGE_V1 }
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    // Simulate the app being killed while saving a new value: a partially written new file is
+    // left behind, but the previous cache file should be untouched.
+    getNewCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
+    val cacheStore2 = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+
+    assertThat(storeOp.isCompleted).isTrue()
+    assertThat(monitorFactory.waitForNextSuccessfulResult(cacheStore2))
+      .isEqualTo(TEST_INT_MESSAGE_V1)
+  }
+
+  @Test
+  fun testNewCache_onlyLeftoverNewFile_providesInitialValue() {
+    // Simulate the app being killed during the very first save, before any cache file existed.
+    getNewCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+
+    assertThat(monitorFactory.waitForNextSuccessfulResult(cacheStore)).isEqualToDefaultInstance()
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isFalse()
+  }
+
+  @Test
+  fun testCache_update_clear_removesCacheAndNewFile() {
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore.storeDataAsync { TEST_INT_MESSAGE_V1 }
+    testCoroutineDispatchers.advanceUntilIdle()
+    getNewCacheFile(CACHE_NAME_1).writeBytes(byteArrayOf(0, 1, 2, 3))
+
+    val clearOp = cacheStore.clearCacheAsync()
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    assertThat(storeOp.isCompleted).isTrue()
+    assertThat(clearOp.isCompleted).isTrue()
+    assertThat(getCacheFile(CACHE_NAME_1).exists()).isFalse()
+    assertThat(getNewCacheFile(CACHE_NAME_1).exists()).isFalse()
+  }
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  @Test
+  fun testCache_update_writeFails_oldValueStillOnDisk() {
+    val cacheStore = cacheFactory.create(CACHE_NAME_1, TestMessage.getDefaultInstance())
+    val storeOp = cacheStore.storeDataAsync { TEST_INT_MESSAGE_V1 }
+    testCoroutineDispatchers.advanceUntilIdle()
+    assertThat(storeOp.isCompleted).isTrue()
+    verifyDiskCacheHasValue(CACHE_NAME_1, TEST_INT_MESSAGE_V1)
+
+    // Block the write by putting a folder where AtomicFile creates its new file, so the write
+    // fails before anything is written and the previous cache file is left untouched.
+    assertThat(getNewCacheFile(CACHE_NAME_1).mkdir()).isTrue()
+    val failingStoreOp = cacheStore.storeDataAsync { TEST_INT_MESSAGE_V2 }
+    testCoroutineDispatchers.advanceUntilIdle()
+
+    assertThat(failingStoreOp.isCompleted).isTrue()
+    assertThat(failingStoreOp.getCompletionExceptionOrNull()).isNotNull()
+    verifyDiskCacheHasValue(CACHE_NAME_1, TEST_INT_MESSAGE_V1)
+    assertThat(getNewCacheFile(CACHE_NAME_1).delete()).isTrue()
   }
 
   @Test
@@ -1618,6 +1709,8 @@ class PersistentCacheStoreTest {
   }
 
   private fun getCacheFile(cacheName: String) = File(context.filesDir, "$cacheName.cache")
+
+  private fun getNewCacheFile(cacheName: String) = File(context.filesDir, "$cacheName.cache.new")
 
   private fun deleteCacheFile(cacheName: String) = getCacheFile(cacheName).delete()
 

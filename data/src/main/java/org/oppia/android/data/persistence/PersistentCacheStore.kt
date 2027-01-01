@@ -2,6 +2,7 @@ package org.oppia.android.data.persistence
 
 import android.app.Application
 import androidx.annotation.GuardedBy
+import androidx.core.util.AtomicFile
 import com.google.protobuf.MessageLite
 import kotlinx.coroutines.Deferred
 import org.oppia.android.app.model.LegacyProfileId
@@ -11,8 +12,6 @@ import org.oppia.android.util.data.DataProvider
 import org.oppia.android.util.data.InMemoryBlockingCache
 import org.oppia.android.util.profile.DirectoryManagementUtil
 import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.util.concurrent.locks.ReentrantLock
 import javax.inject.Inject
@@ -47,6 +46,8 @@ class PersistentCacheStore<T : MessageLite> private constructor(
   private val failureLock = ReentrantLock()
 
   private val cacheFile = File(directory, cacheFileName)
+  private val atomicCacheFile = AtomicFile(cacheFile)
+
   @GuardedBy("failureLock")
   private var deferredLoadCacheFailure: Throwable? = null
   private val cache =
@@ -237,9 +238,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   fun clearCacheAsync(): Deferred<Any> {
     return cache.updateIfPresentAsync { currentPayload ->
-      if (cacheFile.exists()) {
-        cacheFile.delete()
-      }
+      atomicCacheFile.delete()
       failureLock.withLock {
         deferredLoadCacheFailure = null
       }
@@ -282,7 +281,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
     return try {
       currentPayload.copy(
         state = CacheState.IN_MEMORY_AND_ON_DISK,
-        value = FileInputStream(cacheFile).use { cacheBuilder.mergeFrom(it) }.build() as T
+        value = atomicCacheFile.openRead().use { cacheBuilder.mergeFrom(it) }.build() as T
       )
     } catch (e: IOException) {
       failureLock.withLock {
@@ -300,7 +299,7 @@ class PersistentCacheStore<T : MessageLite> private constructor(
    */
   private fun storeFileCache(currentPayload: CachePayload<T>, update: (T) -> T): CachePayload<T> {
     val updatedCacheValue = update(currentPayload.value)
-    FileOutputStream(cacheFile).use { updatedCacheValue.writeTo(it) }
+    writeCacheFileAtomically(updatedCacheValue)
     return currentPayload.copy(state = CacheState.IN_MEMORY_AND_ON_DISK, value = updatedCacheValue)
   }
 
@@ -311,11 +310,31 @@ class PersistentCacheStore<T : MessageLite> private constructor(
   ): Pair<CachePayload<T>, V> {
     val (updatedCacheValue, customResult) = update(currentPayload.value)
     // TODO(#4264): Move this over to using an I/O-specific dispatcher.
-    FileOutputStream(cacheFile).use { updatedCacheValue.writeTo(it) }
+    writeCacheFileAtomically(updatedCacheValue)
     return Pair(
       currentPayload.copy(state = CacheState.IN_MEMORY_AND_ON_DISK, value = updatedCacheValue),
       customResult
     )
+  }
+
+  /**
+   * Writes [value] to disk such that the previous cache contents survive if the process is killed
+   * partway through the write.
+   *
+   * [AtomicFile] writes the value to a new file and only renames it over the cache file once the
+   * write has completed and been synced to disk, so readers only ever see the complete previous
+   * value or the complete new value, never a truncated or partially written one. If anything
+   * fails before the rename, the previous cache file is left untouched.
+   */
+  private fun writeCacheFileAtomically(value: T) {
+    val outputStream = atomicCacheFile.startWrite()
+    try {
+      value.writeTo(outputStream)
+      atomicCacheFile.finishWrite(outputStream)
+    } catch (e: Exception) {
+      atomicCacheFile.failWrite(outputStream)
+      throw e
+    }
   }
 
   private fun CachePayload<T>.maybeReprimePayload(

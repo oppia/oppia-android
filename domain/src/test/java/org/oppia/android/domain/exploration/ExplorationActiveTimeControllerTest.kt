@@ -583,15 +583,13 @@ class ExplorationActiveTimeControllerTest {
     monitorFactory.waitForNextSuccessfulResult(explorationActiveTimeController.flushLearningTime())
     testCoroutineDispatchers.advanceTimeBy(SESSION_LENGTH_3)
 
-    // Replace the cache file with a directory to force the pause's disk write to fail.
+    // Create a directory at AtomicFile's temporary path to force the pause's disk write to fail.
     val context = ApplicationProvider.getApplicationContext<TestApplication>()
     val profileDirectory =
       context.getDir(firstTestProfile.internalId.toString(), Context.MODE_PRIVATE)
-    val cacheFile = File(profileDirectory, "topic_learning_time_database.cache")
-    val backupFile = File(profileDirectory, "topic_learning_time_database.cache.backup")
-    assertThat(cacheFile.renameTo(backupFile)).isTrue()
+    val newCacheFile = File(profileDirectory, "topic_learning_time_database.cache.new")
     try {
-      assertThat(cacheFile.mkdir()).isTrue()
+      assertThat(newCacheFile.mkdir()).isTrue()
       fakeExceptionLogger.clearAllExceptions()
       explorationActiveTimeController.onAppInBackground()
       testCoroutineDispatchers.runCurrent()
@@ -608,8 +606,7 @@ class ExplorationActiveTimeControllerTest {
         .waitForNextSuccessfulResult(explorationActiveTimeController.flushLearningTime())
       assertThat(fakeExceptionLogger.noExceptionsPresent()).isTrue()
     } finally {
-      assertThat(cacheFile.delete()).isTrue()
-      assertThat(backupFile.renameTo(cacheFile)).isTrue()
+      assertThat(newCacheFile.delete()).isTrue()
     }
   }
 
