@@ -246,5 +246,5 @@ private fun gcd(x: Int, y: Int): Int {
 /** Returns the least common multiple between two integers. */
 private fun lcm(x: Int, y: Int): Int {
   // Reference: https://en.wikipedia.org/wiki/Least_common_multiple#Calculation.
-  return (x * y).absoluteValue / gcd(x, y)
+  return ((x / gcd(x, y)) * y).absoluteValue
 }
