@@ -358,3 +358,27 @@ todo_open_exemption {
   line_number: 263
   line_number: 266
 }
+todo_open_exemption {
+  exempted_file_path: "config/proguard/androidx-proguard-rules.pro"
+  line_number: 2
+}
+todo_open_exemption {
+  exempted_file_path: "config/proguard/glide-proguard-rules.pro"
+  line_number: 3
+}
+todo_open_exemption {
+  exempted_file_path: "config/proguard/material-proguard-rules.pro"
+  line_number: 2
+}
+todo_open_exemption {
+  exempted_file_path: "config/proguard/protobuf-proguard-rules.pro"
+  line_number: 3
+}
+todo_open_exemption {
+  exempted_file_path: "testing/src/main/java/org/oppia/android/testing/math/NumberWithUnitsSubject.kt"
+  line_number: 15
+}
+todo_open_exemption {
+  exempted_file_path: "testing/src/main/java/org/oppia/android/testing/math/NumberWithUnitsTokenSubject.kt"
+  line_number: 12
+}
