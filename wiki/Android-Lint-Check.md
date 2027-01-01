@@ -98,6 +98,19 @@ Example: `bazel run //scripts:android_lint_check -- $(pwd) --mode=full --proto=s
 
 The script can also be analyzed through the **Static Checks CI workflow** for automated code quality monitoring in continuous integration.
 
+### Dependency Resolution and Prerequisites
+
+The lint classpath is built only from the **fetched external repository AAR/JAR files** (e.g. `external/<repo>/file/v1/...`) that Bazel fetches for the `app`, `domain`, `testing`, `utility`, and `data` layers (via `bazel cquery`). Built outputs under `bazel-out/` are intentionally never added to the classpath, even when they exist, so that results remain identical across clean and previously built workspaces and no build is required before running the script.
+
+Because built outputs are excluded, lint cannot resolve symbols from:
+- Third-party libraries built from source (such as `spotlight`, `KotliTeX`, and `androidsvg`)
+- Generated proto JARs (e.g. `model/src/main/proto/*`)
+- The lint layers' own JARs (in `fast` mode, unchanged internal sources are also omitted from `<src>`)
+
+(Copies of Maven artifacts under `bazel-out/` are excluded as well, since their fetched `external/` counterparts are retained.)
+
+Before running lint, the script verifies that every external AAR/JAR on the classpath exists and fails fast (without writing a partial project description) if any is missing. This only happens when Bazel's external repository cache is incomplete or corrupted. `bazel fetch` does not restore individual deleted files, so remove the repository directories listed in the error from the Bazel output base (or run `bazel clean --expunge`) and re-run the script.
+
 ## Lint Execution Modes
 
 The lint script supports four execution modes, selected via `--mode=<mode>`:

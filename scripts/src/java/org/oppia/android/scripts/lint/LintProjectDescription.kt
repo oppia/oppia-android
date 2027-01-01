@@ -391,12 +391,27 @@ private class LayerConfigurationBuilder(
   )
   private val bazelInfo = bazelClient.retrieveBazelInfo()
 
-  /** Builds configurations for all layers in the project. */
-  fun buildAllLayerConfigurations(): List<LayerConfig> = buildList {
-    add(buildLayerConfiguration(LayerName.APPLICATION_LAYER, isLibrary = false))
+  /**
+   * Builds configurations for all layers in the project.
+   *
+   * Before any layer is configured, this verifies that every fetched `external/` AAR/JAR artifact
+   * passing [DependencyResolver.isLintClasspathArtifact] physically exists (see
+   * [DependencyResolver.verifyDeclaredDependencies]), so that lint is never run against a silently
+   * incomplete classpath.
+   *
+   * @throws IllegalStateException if any fetched `external/` AAR/JAR artifact passing
+   *     [DependencyResolver.isLintClasspathArtifact] is missing from disk
+   */
+  fun buildAllLayerConfigurations(): List<LayerConfig> {
+    dependencyResolver.verifyDeclaredDependencies(
+      listOf(LayerName.APPLICATION_LAYER) + LayerName.LIBRARY_LAYERS
+    )
+    return buildList {
+      add(buildLayerConfiguration(LayerName.APPLICATION_LAYER, isLibrary = false))
 
-    LayerName.LIBRARY_LAYERS.forEach { layer ->
-      add(buildLayerConfiguration(layer, isLibrary = true))
+      LayerName.LIBRARY_LAYERS.forEach { layer ->
+        add(buildLayerConfiguration(layer, isLibrary = true))
+      }
     }
   }
 
@@ -554,13 +569,155 @@ private class DependencyResolver(
   private val cacheManager: CacheManager,
   logger: LintLogger
 ) {
+  companion object {
+    /** The maximum number of missing artifacts itemized in the missing-dependency error. */
+    private const val MAX_REPORTED_MISSING_ARTIFACTS = 25
+
+    /**
+     * Bazel build-rule tool packages whose fetched `external/` outputs are never part of the Lint
+     * classpath. These are build-system internals (Kotlin compiler/workers and Java builder tools)
+     * that `cquery` declares under `external/` but that Lint never needs to resolve symbols.
+     */
+    private val BUILD_TOOL_PACKAGE_FRAGMENTS = listOf(
+      "io_bazel_rules_kotlin/",
+      "remote_java_tools/"
+    )
+  }
+
+  /**
+   * Checks if [declaredPath] is a file in a fetched external repository (e.g. a Maven AAR/JAR under
+   * 'external/...').
+   *
+   * Unlike 'bazel-out/...' outputs, these are materialized by Bazel's repository fetch rather than
+   * by building a particular target, so they exist regardless of which targets were built. Every
+   * 'bazel-out/...' output (internal libraries, test targets, and generated copies of external
+   * artifacts) only exists once its specific producing target has been built, and `cquery
+   * deps(//layer:*)` declares such outputs for every test in the layer. Requiring those would mean
+   * building the entire test suite before Lint, so they can't be a precondition for running Lint.
+   *
+   * This is also what defines the Lint classpath (see [isLintClasspathArtifact]): only files that
+   * are guaranteed to exist are ever used, so that the classpath is identical for clean and
+   * previously built workspaces.
+   *
+   * Note that 'external/androidsdk/dummy.jar' is excluded: it's a placeholder output declared by the
+   * Android SDK repository rule that is intentionally never created.
+   */
+  private fun isFetchedExternalRepoFile(declaredPath: String): Boolean =
+    declaredPath.startsWith("external/") && declaredPath != "external/androidsdk/dummy.jar"
+
+  /**
+   * Returns true when [declaredPath] is a genuine JAR or AAR artifact that belongs on the Lint
+   * classpath or AAR dependency list and therefore must exist on disk before Lint can run.
+   *
+   * This is the single predicate used both to validate declared dependencies and to resolve the
+   * classpath, so the two can never disagree: an artifact is either required and validated, or it
+   * is never used (even if it happens to exist on disk).
+   *
+   * Only fetched external repository files (see [isFetchedExternalRepoFile]) are ever on the
+   * classpath. Everything under 'bazel-out/...' is excluded because it only exists once its
+   * producing target is built, which would make the classpath differ between clean and previously
+   * built workspaces. Concretely, inspecting `bazel cquery` across all five layers showed that
+   * 'bazel-out/...' outputs fall into:
+   * - Copies of external Maven artifacts (e.g. 'processed_*.jar' and '.aar' copies), where each
+   *   `processed_*.jar` (143/143) and Maven `.aar` copy (142/142) has an exact fetched counterpart
+   *   under `external/<repo>/file/v1/...` that is retained.
+   * - The JARs and resource JARs of the lint layers themselves. In `full` mode Lint receives all
+   *   layer source files through the project description's module model; in `fast` mode only
+   *   changed `.kt`/`.java` files are included as `<src>` entries.
+   * - Generated proto JARs and third-party libraries built from source, which can't be a
+   *   precondition for running Lint without building (most of) the app first.
+   *
+   * Fetched `external/` build-tool packages (see [BUILD_TOOL_PACKAGE_FRAGMENTS]) are also
+   * excluded, while external prebuilt deploy JARs such as
+   * `external/android_tools/all_android_tools_deploy.jar` are retained.
+   */
+  private fun isLintClasspathArtifact(declaredPath: String): Boolean {
+    // Only artifacts that always exist (fetched external files) can be part of a deterministic
+    // classpath; built outputs are excluded regardless of whether they currently exist.
+    if (!isFetchedExternalRepoFile(declaredPath)) return false
+
+    // Bazel build-rule tool packages (io_bazel_rules_kotlin, remote_java_tools).
+    if (BUILD_TOOL_PACKAGE_FRAGMENTS.any { declaredPath.startsWith("external/$it") }) return false
+
+    return true
+  }
+
   private val pathResolver = PathResolver(repoRoot, bazelClient, cacheManager, logger)
   private val aarExtractor = AarExtractor(cacheManager)
+
+  /**
+   * Verifies that every Lint-classpath AAR and JAR artifact declared by Bazel for each of the
+   * provided [layers] exists on disk.
+   *
+   * `bazel cquery --output=files` reports the *declared* outputs of each target, including many
+   * build-system intermediate artifacts (compile-avoidance JARs, build-tool JARs, exec-config
+   * outputs) that are never part of the Lint classpath. Only the artifacts identified as
+   * Lint-classpath entries by [isLintClasspathArtifact] are checked. Since that is the same
+   * predicate used to resolve the classpath, every entry that can end up on the classpath is
+   * validated here, and nothing else is ever used.
+   *
+   * Without this check, missing artifacts would be silently dropped from the lint classpath,
+   * making lint results depend on whatever happened to be built beforehand (e.g. clean vs.
+   * previously built workspaces).
+   *
+   * This intentionally never triggers a Bazel build; it only reports what is missing.
+   *
+   * @throws IllegalStateException if any Lint-classpath AAR/JAR is missing from disk. The message
+   *     lists the missing artifacts and the layers that depend on them.
+   */
+  fun verifyDeclaredDependencies(layers: List<LayerName>) {
+    // Maps each missing declared path to its resolved location & the layers that declare it.
+    val missingArtifacts = linkedMapOf<String, Pair<String, MutableSet<String>>>()
+    val artifactExtensions = listOf(".${SdkConstants.EXT_AAR}", ".${SdkConstants.EXT_JAR}")
+    layers.forEach { layer ->
+      getDependenciesWithCache(layer.layerName)
+        .filter { declaredPath ->
+          artifactExtensions.any { declaredPath.endsWith(it) } &&
+            isLintClasspathArtifact(declaredPath)
+        }
+        .forEach { declaredPath ->
+          val resolvedPath = pathResolver.computeAbsolutePath(declaredPath)
+          if (!File(resolvedPath).exists()) {
+            missingArtifacts.getOrPut(declaredPath) { resolvedPath to linkedSetOf<String>() }
+              .second.add(layer.layerName)
+          }
+        }
+    }
+    if (missingArtifacts.isEmpty()) return
+
+    val listedArtifacts = missingArtifacts.entries.take(MAX_REPORTED_MISSING_ARTIFACTS)
+      .joinToString(separator = "\n") { (declaredPath, resolvedAndLayers) ->
+        val (resolvedPath, declaringLayers) = resolvedAndLayers
+        "  - $declaredPath (expected at $resolvedPath; needed by layer(s): " +
+          "${declaringLayers.joinToString(", ")})"
+      }
+    val omittedCount = missingArtifacts.size - MAX_REPORTED_MISSING_ARTIFACTS
+    val omittedNote = if (omittedCount > 0) "\n  ... and $omittedCount more." else ""
+    val affectedLayers = missingArtifacts.values.flatMap { it.second }.distinct().joinToString(", ")
+    throw IllegalStateException(
+      "Android Lint cannot run: ${missingArtifacts.size} AAR/JAR artifact(s) declared by Bazel " +
+        "for the lint classpath do not exist on disk.\n" +
+        "These are files of fetched external repositories (e.g. Maven artifacts), which should " +
+        "always exist once Bazel has fetched them, so the Bazel external repository cache is " +
+        "incomplete or corrupted. Running lint without them would silently produce an " +
+        "incomplete classpath and inconsistent results.\n" +
+        "Missing artifacts:\n$listedArtifacts$omittedNote\n" +
+        "'bazel fetch' will not restore individual deleted files, so remove the affected " +
+        "repository directories listed above from the Bazel output base (or run 'bazel clean " +
+        "--expunge'), then re-run lint (affected layers: $affectedLayers). See " +
+        "https://github.com/oppia/oppia-android/wiki/Android-Lint-Check" +
+        "#dependency-resolution-and-prerequisites for details.\n" +
+        "Note that built outputs (e.g. generated proto JARs) are intentionally never used, so " +
+        "building targets beforehand does not change the lint classpath."
+    )
+  }
 
   /** Resolves the AAR files for the given layer. */
   fun resolveAarFiles(layer: LayerName): List<AarFileInfo> {
     val allDependencies = getDependenciesWithCache(layer.layerName)
-    val aarFiles = allDependencies.filter { it.endsWith(".${SdkConstants.EXT_AAR}") }
+    val aarFiles = allDependencies.filter {
+      it.endsWith(".${SdkConstants.EXT_AAR}") && isLintClasspathArtifact(it)
+    }
 
     if (aarFiles.isEmpty()) {
       return emptyList()
@@ -577,7 +734,7 @@ private class DependencyResolver(
   fun resolveJarFiles(layer: LayerName): List<String> {
     val allDependencies = getDependenciesWithCache(layer.layerName)
     return allDependencies
-      .filter { it.endsWith(".${SdkConstants.EXT_JAR}") }
+      .filter { it.endsWith(".${SdkConstants.EXT_JAR}") && isLintClasspathArtifact(it) }
       .mapNotNull { jarFile ->
         pathResolver.resolveBazelPath(jarFile)
       }
@@ -650,14 +807,25 @@ private class PathResolver(
     private const val BAZEL_OUTPUT_BASE_KEY = "output_base"
   }
 
+  private val outputBase: String? by lazy {
+    bazelClient.retrieveBazelInfo()[BAZEL_OUTPUT_BASE_KEY]
+  }
+
+  /**
+   * Computes the absolute file system location where Bazel declares [path] to be, without checking
+   * whether the file exists.
+   */
+  fun computeAbsolutePath(path: String): String =
+    when {
+      File(path).isAbsolute -> path
+      path.startsWith("external/") -> resolveExternalPath(path)
+      else -> File(repoRoot, path).absolutePath
+    }
+
   /** Resolves a Bazel path to an absolute file system path. */
   fun resolveBazelPath(path: String): String? =
     cacheManager.getPathResolution(path) {
-      val resolvedPath = when {
-        File(path).isAbsolute -> path
-        path.startsWith("external/") -> resolveExternalPath(path)
-        else -> File(repoRoot, path).absolutePath
-      }
+      val resolvedPath = computeAbsolutePath(path)
 
       if (File(resolvedPath).exists()) {
         resolvedPath
@@ -669,13 +837,12 @@ private class PathResolver(
     }
 
   private fun resolveExternalPath(path: String): String {
-    val bazelInfo = bazelClient.retrieveBazelInfo()
-    val outputBase = bazelInfo[BAZEL_OUTPUT_BASE_KEY]
+    val resolvedOutputBase = outputBase
       ?: throw IllegalStateException(
         "Could not retrieve Bazel $BAZEL_OUTPUT_BASE_KEY for path: $path"
       )
 
-    return File(outputBase, path).absolutePath
+    return File(resolvedOutputBase, path).absolutePath
   }
 }
 
