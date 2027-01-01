@@ -173,7 +173,6 @@ class QuestionPlayerActivityTest {
   @get:Rule val initializeDefaultLocaleRule = InitializeDefaultLocaleRule()
   @get:Rule val oppiaTestRule = OppiaTestRule()
 
-  // TODO(#503): add tests for QuestionPlayerActivity (use StateFragmentTest for a reference).
   // TODO(#1273): add tests for Hints and Solution in Question Player.
 
   @Inject lateinit var testCoroutineDispatchers: TestCoroutineDispatchers
