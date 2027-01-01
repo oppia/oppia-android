@@ -21,6 +21,7 @@ kt_android_library(
 kt_android_library(
     name = "startup_worker_schedule_readiness_monitor",
     srcs = ["StartupWorkerScheduleReadinessMonitor.kt"],
+    visibility = ["//domain:domain_testing_visibility"],
     deps = [
         ":startup_worker_schedule_readiness_listener",
         ":work_manager_scheduler",
