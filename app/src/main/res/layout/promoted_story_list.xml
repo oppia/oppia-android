@@ -17,23 +17,28 @@
     android:layout_marginTop="24dp"
     android:orientation="vertical">
 
-    <LinearLayout
+    <com.google.android.flexbox.FlexboxLayout
+      android:id="@+id/promoted_story_list_header_container"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:gravity="center_vertical"
-      android:orientation="horizontal">
+      app:alignItems="center"
+      app:flexDirection="row"
+      app:flexWrap="wrap"
+      app:justifyContent="flex_end">
 
       <TextView
         android:id="@+id/recently_played_stories_text_view"
         style="@style/TextViewStart"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/promoted_story_list_layout_margin_start"
-        android:layout_weight="1"
         android:fontFamily="sans-serif-medium"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
         android:text="@{viewModel.getHeader()}"
         android:textColor="@color/component_color_shared_primary_text_color"
-        android:textSize="18sp" />
+        android:textSize="18sp"
+        app:layout_flexGrow="1" />
 
       <TextView
         android:id="@+id/view_all_text_view"
@@ -51,7 +56,7 @@
         android:textColor="@color/component_color_home_activity_view_all_text_color"
         android:textSize="14sp"
         android:visibility="@{viewModel.getViewAllButtonVisibility()}" />
-    </LinearLayout>
+    </com.google.android.flexbox.FlexboxLayout>
 
     <org.oppia.android.app.home.promotedlist.PromotedStoryListView
       android:id="@+id/promoted_story_list_recycler_view"

@@ -36,7 +36,9 @@ class RecentlyPlayedActivityPresenter @Inject constructor(
     binding.recentlyPlayedToolbar.setNavigationOnClickListener {
       (activity as RecentlyPlayedActivity).finish()
     }
-    binding.recentlyPlayedToolbar.title = getTitle(recentlyPlayedActivityParams)
+    binding.recentlyPlayedToolbarTitle.text = getTitle(recentlyPlayedActivityParams)
+    // The title only scrolls (when it's too long to fit) while it's selected.
+    binding.recentlyPlayedToolbarTitle.isSelected = true
 
     if (enableEdgeToEdge.value) {
       EdgeToEdgeHelper.applyToAppBarLayout(

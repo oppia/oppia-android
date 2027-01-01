@@ -43,33 +43,26 @@
       android:textColor="@color/component_color_shared_secondary_4_text_color"
       android:textSize="14sp" />
 
-    <LinearLayout
-      android:id="@+id/progress_linear_layout"
-      android:layout_width="wrap_content"
+    <com.google.android.flexbox.FlexboxLayout
+      android:id="@+id/progress_flexbox_layout"
+      android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:orientation="horizontal">
+      android:layout_marginTop="4dp"
+      android:layout_marginBottom="8dp"
+      app:alignItems="flex_start"
+      app:dividerDrawableVertical="@drawable/navigation_drawer_progress_separator"
+      app:flexDirection="row"
+      app:flexWrap="wrap"
+      app:justifyContent="flex_start"
+      app:showDividerVertical="middle">
 
       <TextView
         android:id="@+id/profile_story_progress_text_view"
         style="@style/TextViewStart"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="8dp"
         android:fontFamily="sans-serif"
         android:text="@{viewModel.profileStoryProgressText}"
-        android:textColor="@color/component_color_shared_secondary_4_text_color"
-        android:textSize="14sp" />
-
-      <TextView
-        android:id="@+id/profile_topic_separator"
-        style="@style/TextViewStart"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="8dp"
-        android:fontFamily="sans-serif"
-        android:text="@{viewModel.getBarSeparator()}"
         android:textColor="@color/component_color_shared_secondary_4_text_color"
         android:textSize="14sp" />
 
@@ -78,12 +71,10 @@
         style="@style/TextViewStart"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:layout_marginBottom="8dp"
         android:fontFamily="sans-serif"
         android:text="@{viewModel.profileTopicProgressText}"
         android:textColor="@color/component_color_shared_secondary_4_text_color"
         android:textSize="14sp" />
-    </LinearLayout>
+    </com.google.android.flexbox.FlexboxLayout>
   </LinearLayout>
 </layout>

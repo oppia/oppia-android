@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
@@ -231,6 +232,27 @@ class HomeActivityTest {
     TestPlatformParameterModule.reset()
     testCoroutineDispatchers.unregisterIdlingResource()
     Intents.release()
+  }
+
+  /** Lays out this container so that both [first] and [second] can be next to each other. */
+  private fun ViewGroup.layOutWithEnoughWidth(first: View, second: View) =
+    layOutWithWidth(first.computeWantedWidth() + second.computeWantedWidth() + 1000)
+
+  /** Lays out this container so that [first] and [second] can't be next to each other. */
+  private fun ViewGroup.layOutWithTooLittleWidth(first: View, second: View) =
+    layOutWithWidth(first.computeWantedWidth() + second.computeWantedWidth() - 1)
+
+  private fun ViewGroup.layOutWithWidth(width: Int) {
+    measure(
+      View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+      View.MeasureSpec.makeMeasureSpec(/* size= */ 0, View.MeasureSpec.UNSPECIFIED)
+    )
+    layout(/* l= */ 0, /* t= */ 0, measuredWidth, measuredHeight)
+  }
+
+  private fun View.computeWantedWidth(): Int {
+    measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+    return measuredWidth
   }
 
   private fun setUpTestApplicationComponent() {
@@ -576,7 +598,7 @@ class HomeActivityTest {
           withId(R.id.view_all_text_view),
           withEffectiveVisibility(Visibility.GONE)
         )
-      )
+      ).check(matches(withEffectiveVisibility(Visibility.GONE)))
     }
   }
 
@@ -862,6 +884,130 @@ class HomeActivityTest {
         )
       ).perform(click())
       intended(hasComponent(RecentlyPlayedActivity::class.java.name))
+    }
+  }
+
+  @Test
+  fun testHomeActivity_navigationHeader_progressFits_isOnOneLine() {
+    setUpTestWithOnboardingV2Disabled()
+    logIntoUserTwice()
+    launch<HomeActivity>(createHomeActivityIntent(internalProfileId1)).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val container = activity.findViewById<ViewGroup>(R.id.progress_flexbox_layout)
+        val storyProgress = container.findViewById<TextView>(R.id.profile_story_progress_text_view)
+        val topicProgress = container.findViewById<TextView>(R.id.profile_topic_progress_text_view)
+
+        container.layOutWithEnoughWidth(storyProgress, topicProgress)
+
+        assertThat(topicProgress.top).isLessThan(storyProgress.bottom)
+      }
+    }
+  }
+
+  @Test
+  fun testHomeActivity_navigationHeader_progressDoesNotFit_topicProgressIsOnNextLine() {
+    setUpTestWithOnboardingV2Disabled()
+    logIntoUserTwice()
+    launch<HomeActivity>(createHomeActivityIntent(internalProfileId1)).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scenario.onActivity { activity ->
+        val container = activity.findViewById<ViewGroup>(R.id.progress_flexbox_layout)
+        val storyProgress = container.findViewById<TextView>(R.id.profile_story_progress_text_view)
+        val topicProgress = container.findViewById<TextView>(R.id.profile_topic_progress_text_view)
+
+        container.layOutWithTooLittleWidth(storyProgress, topicProgress)
+
+        assertThat(topicProgress.top).isAtLeast(storyProgress.bottom)
+      }
+    }
+  }
+
+  @Test
+  fun testHomeActivity_promotedStories_headerAndViewAllFit_areOnOneLine() {
+    setUpTestWithOnboardingV2Disabled()
+    fakeOppiaClock.setFakeTimeMode(FakeOppiaClock.FakeTimeMode.MODE_UPTIME_MILLIS)
+    storyProgressTestHelper.markInProgressSavedFractionsStory0Exp0(
+      profileId = profileId1,
+      timestampOlderThanOneWeek = false
+    )
+    storyProgressTestHelper.markInProgressSavedRatiosStory0Exp0(
+      profileId = profileId1,
+      timestampOlderThanOneWeek = false
+    )
+    storyProgressTestHelper.markInProgressSavedTestTopic1(
+      profileId = profileId1,
+      timestampOlderThanOneWeek = false
+    )
+    logIntoUserTwice()
+    launch<HomeActivity>(createHomeActivityIntent(internalProfileId1)).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scrollToPosition(position = 1)
+      scenario.onActivity { activity ->
+        val container = activity.findViewById<ViewGroup>(R.id.promoted_story_list_header_container)
+        val header = container.findViewById<TextView>(R.id.recently_played_stories_text_view)
+        val viewAll = container.findViewById<TextView>(R.id.view_all_text_view)
+
+        container.layOutWithEnoughWidth(header, viewAll)
+
+        assertThat(viewAll.top).isLessThan(header.bottom)
+      }
+    }
+  }
+
+  @Test
+  fun testHomeActivity_promotedStories_headerAndViewAllDoNotFit_viewAllIsOnNextLine() {
+    setUpTestWithOnboardingV2Disabled()
+    fakeOppiaClock.setFakeTimeMode(FakeOppiaClock.FakeTimeMode.MODE_UPTIME_MILLIS)
+    storyProgressTestHelper.markInProgressSavedFractionsStory0Exp0(
+      profileId = profileId1,
+      timestampOlderThanOneWeek = false
+    )
+    storyProgressTestHelper.markInProgressSavedRatiosStory0Exp0(
+      profileId = profileId1,
+      timestampOlderThanOneWeek = false
+    )
+    storyProgressTestHelper.markInProgressSavedTestTopic1(
+      profileId = profileId1,
+      timestampOlderThanOneWeek = false
+    )
+    logIntoUserTwice()
+    launch<HomeActivity>(createHomeActivityIntent(internalProfileId1)).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scrollToPosition(position = 1)
+      scenario.onActivity { activity ->
+        val container = activity.findViewById<ViewGroup>(R.id.promoted_story_list_header_container)
+        val header = container.findViewById<TextView>(R.id.recently_played_stories_text_view)
+        val viewAll = container.findViewById<TextView>(R.id.view_all_text_view)
+
+        container.layOutWithTooLittleWidth(header, viewAll)
+
+        assertThat(viewAll.top).isAtLeast(header.bottom)
+      }
+    }
+  }
+
+  @Test
+  fun testHomeActivity_promotedCard_textIsNotTruncated() {
+    setUpTestWithOnboardingV2Disabled()
+    fakeOppiaClock.setFakeTimeMode(FakeOppiaClock.FakeTimeMode.MODE_UPTIME_MILLIS)
+    storyProgressTestHelper.markInProgressSavedFractionsStory0Exp0(
+      profileId = profileId1,
+      timestampOlderThanOneWeek = false
+    )
+    logIntoUserTwice()
+    launch<HomeActivity>(createHomeActivityIntent(internalProfileId1)).use { scenario ->
+      testCoroutineDispatchers.runCurrent()
+      scrollToPosition(position = 1)
+      scenario.onActivity { activity ->
+        val chapterName = activity.findViewById<TextView>(R.id.chapter_name_text_view)
+        val storyName = activity.findViewById<TextView>(R.id.story_name_text_view)
+
+        assertThat(chapterName.ellipsize).isNull()
+        assertThat(chapterName.maxLines).isEqualTo(Int.MAX_VALUE)
+        assertThat(storyName.ellipsize).isNull()
+        assertThat(storyName.maxLines).isEqualTo(Int.MAX_VALUE)
+      }
     }
   }
 

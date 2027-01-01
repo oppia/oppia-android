@@ -49,8 +49,6 @@ class NavigationDrawerHeaderViewModel @Inject constructor(
     )
   }
 
-  fun getBarSeparator() = resourceHandler.getStringInLocale(R.string.bar_separator)
-
   private fun computeProfileTopicProgressText(): String {
     return resourceHandler.getQuantityStringInLocaleWithWrapping(
       R.plurals.ongoing_topic_count,

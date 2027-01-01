@@ -2,6 +2,7 @@ package org.oppia.android.app.home.recentlyplayed
 
 import android.app.Application
 import android.content.Context
+import android.text.TextUtils
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.RecyclerView
@@ -204,6 +205,41 @@ class RecentlyPlayedActivityTest {
           withParent(withId(R.id.recently_played_toolbar))
         )
       ).check(matches(withText(R.string.recently_played_activity)))
+    }
+  }
+
+  @Test
+  fun testActivity_toolbarTitle_scrollsWhenTooLong() {
+    runWithLaunchedActivity(internalProfileId) {
+      onActivity { activity ->
+        val toolbarTitle = activity.findViewById<TextView>(R.id.recently_played_toolbar_title)
+
+        assertThat(toolbarTitle.ellipsize).isEqualTo(TextUtils.TruncateAt.MARQUEE)
+        assertThat(toolbarTitle.isSelected).isTrue()
+      }
+    }
+  }
+
+  @Test
+  fun testActivity_storyCard_textIsNotTruncated() {
+    fakeOppiaClock.setFakeTimeMode(FakeOppiaClock.FakeTimeMode.MODE_UPTIME_MILLIS)
+    storyProgressTestHelper.markInProgressSavedFractionsStory0Exp0(
+      profileId = profileId,
+      timestampOlderThanOneWeek = false
+    )
+    runWithLaunchedActivity(internalProfileId) {
+      onActivity { activity ->
+        val storyName = activity.findViewById<TextView>(R.id.story_name_text_view)
+        val topicName = activity.findViewById<TextView>(R.id.topic_name_text_view)
+        val classroomName = activity.findViewById<TextView>(R.id.classroom_name_text_view)
+
+        assertThat(storyName.ellipsize).isNull()
+        assertThat(storyName.maxLines).isEqualTo(Int.MAX_VALUE)
+        assertThat(topicName.ellipsize).isNull()
+        assertThat(topicName.maxLines).isEqualTo(Int.MAX_VALUE)
+        assertThat(classroomName.ellipsize).isNull()
+        assertThat(classroomName.maxLines).isEqualTo(Int.MAX_VALUE)
+      }
     }
   }
 

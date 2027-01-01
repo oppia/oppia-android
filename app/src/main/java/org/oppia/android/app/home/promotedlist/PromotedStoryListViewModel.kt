@@ -75,10 +75,10 @@ class PromotedStoryListViewModel(
     if (activity.resources.getBoolean(R.bool.isTablet)) {
       when (Resources.getSystem().configuration.orientation) {
         Configuration.ORIENTATION_PORTRAIT -> {
-          return if (promotedStoryList.size > 2) View.VISIBLE else View.INVISIBLE
+          return if (promotedStoryList.size > 2) View.VISIBLE else View.GONE
         }
         Configuration.ORIENTATION_LANDSCAPE -> {
-          return if (promotedStoryList.size > 3) View.VISIBLE else View.INVISIBLE
+          return if (promotedStoryList.size > 3) View.VISIBLE else View.GONE
         }
         else -> View.VISIBLE
       }
@@ -86,7 +86,7 @@ class PromotedStoryListViewModel(
       return if (promotedStoryList.size > promotedStoryListLimit - 1) {
         View.VISIBLE
       } else {
-        View.INVISIBLE
+        View.GONE
       }
     }
     return View.VISIBLE
