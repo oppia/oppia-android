@@ -148,6 +148,17 @@ class BazelClientTest {
   }
 
   @Test
+  fun testRetrieveBazelTargets_forFileWithPlusInPath_returnsBazelTarget() {
+    val bazelClient = BazelClient(tempFolder.root, commandExecutor)
+    testBazelWorkspace.initEmptyWorkspace()
+    testBazelWorkspace.createTest("FirstTest", subpackage = "values-b+es+419")
+
+    val fileTargets = bazelClient.retrieveBazelTargets(listOf("values-b+es+419/FirstTest.kt"))
+
+    assertThat(fileTargets).containsExactly("//values-b+es+419:FirstTest.kt")
+  }
+
+  @Test
   fun testRetrieveBazelTargets_resultsJumbled_returnsCorrectBazelTargets() {
     val bazelClient = BazelClient(tempFolder.root, mockCommandExecutor)
     fakeCommandExecutorWithResult(singleLine = "//:FirstTest.kt//:SecondTest.kt")
@@ -214,6 +225,19 @@ class BazelClientTest {
     assertThat(testTargets).containsExactly(
       "//:FirstTest", "//:SecondTest", "//subpackage:FourthTest"
     )
+  }
+
+  @Test
+  fun testRetrieveRelatedTestTargets_forFileTargetWithPlusInPath_returnsTestTarget() {
+    val bazelClient = BazelClient(tempFolder.root, commandExecutor)
+    testBazelWorkspace.initEmptyWorkspace()
+    testBazelWorkspace.createTest("FirstTest", subpackage = "values-b+es+419")
+    testBazelWorkspace.createTest("SecondTest")
+
+    val testTargets =
+      bazelClient.retrieveRelatedTestTargets(listOf("//values-b+es+419:FirstTest.kt"))
+
+    assertThat(testTargets).containsExactly("//values-b+es+419:FirstTest")
   }
 
   @Test
