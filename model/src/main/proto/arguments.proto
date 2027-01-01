@@ -567,8 +567,8 @@ message OptionsActivityParams {
 
 // The bundle of properties that are saved upon configuration changes in OptionsActivity.
 message OptionsActivityStateBundle {
-  // Title for loaded fragment.
-  string selected_options_title = 1;
+  // Earlier used for the title of the loaded fragment.
+  reserved 1;
 
   // Stores the identifier of the currently selected fragment.
   string selected_fragment = 2;
