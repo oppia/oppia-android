@@ -369,7 +369,7 @@ Feature flags (called **platform parameters** in this codebase) allow features t
 and deployed incrementally — enabled for one flavor or environment at a time — without gating
 on a full release.
 
-See the **[Platform Parameters & Feature Flags](Platform-Parameters-&-Feature-Flags.md)** wiki
+See the **[Platform Parameters & Feature Flags](https://github.com/oppia/oppia-android/wiki/Platform-Parameters-&-Feature-Flags)** wiki
 page for the complete guide on defining, enabling, graduating, and removing flags, including
 the full progression model and the exact code constructs involved.
 
@@ -414,7 +414,7 @@ flowchart TD
 
 ### 6.3 Feature flag lifecycle
 
-See the [Platform Parameters & Feature Flags](Platform-Parameters-&-Feature-Flags.md) wiki
+See the [Platform Parameters & Feature Flags](https://github.com/oppia/oppia-android/wiki/Platform-Parameters-&-Feature-Flags) wiki
 page for the definitive guide on the feature flag progression model.
 
 ---
@@ -465,4 +465,4 @@ reviewer must approve the run in the GitHub Actions UI before any step executes.
 
 ---
 
-*See also: [Interpreting CI Results](Interpreting-CI-Results.md) · [Platform Parameters & Feature Flags](Platform-Parameters-&-Feature-Flags.md) · [Instructions for Making a Code Change](Instructions-for-making-a-code-change.md)*
+*See also: [Interpreting CI Results](https://github.com/oppia/oppia-android/wiki/Interpreting-CI-Results) · [Platform Parameters & Feature Flags](https://github.com/oppia/oppia-android/wiki/Platform-Parameters-&-Feature-Flags) · [Instructions for Making a Code Change](https://github.com/oppia/oppia-android/wiki/Instructions-for-making-a-code-change)*

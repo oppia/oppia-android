@@ -2,9 +2,9 @@
 
 This page is the step-by-step coordinator guide for Oppia Android releases using the automated
 release pipeline. For conceptual background on any step, see the
-[App and Feature Release Process](app-and-feature-release-process.md) wiki page. For manual
+[App and Feature Release Process](https://github.com/oppia/oppia-android/wiki/app-and-feature-release-process) wiki page. For manual
 fallback procedures when automation fails, see the
-[In-Depth Release Reference](In-Depth-Release-Reference.md).
+[In-Depth Release Reference](https://github.com/oppia/oppia-android/wiki/In-Depth-Release-Reference).
 
 ---
 
@@ -45,7 +45,7 @@ gate.
   ![Deploy to Play Console dispatch dialog](https://github.com/user-attachments/assets/76b3dbbd-eede-4a1c-a359-8751d08b304e)
 
 > If **Auto Release Alpha** exits with an error or finds no passing commit, see the
-> [In-Depth Release Reference](In-Depth-Release-Reference.md) for manual fallback steps.
+> [In-Depth Release Reference](https://github.com/oppia/oppia-android/wiki/In-Depth-Release-Reference) for manual fallback steps.
 
 ---
 
@@ -144,7 +144,7 @@ Monitor Firebase Crashlytics between each step; halt and investigate if crash ra
 Run through this checklist each week:
 
 - [ ] Check whether **Auto Release Alpha** completed successfully on Tuesday. If not,
-  consult the [In-Depth Release Reference](In-Depth-Release-Reference.md).
+  consult the [In-Depth Release Reference](https://github.com/oppia/oppia-android/wiki/In-Depth-Release-Reference).
 - [ ] Check whether **Pull Latest Lesson Versions** opened a PR on Monday. If so, review
   and merge the lesson-versions PR.
 - [ ] Check for any pending changelog PRs opened by **Generate Changelogs** and merge them.
