@@ -28,6 +28,8 @@ abstract class InjectableAppCompatActivity :
    */
   lateinit var activityComponent: ActivityComponent
 
+  private lateinit var appLanguageWatcherMixin: AppLanguageWatcherMixin
+
   override fun attachBaseContext(newBase: Context?) {
     val applicationContext = checkNotNull(newBase?.applicationContext) {
       "Expected attached Context to have an application context defined."
@@ -41,11 +43,17 @@ abstract class InjectableAppCompatActivity :
   override fun onCreate(savedInstanceState: Bundle?) {
     ensureLayoutDirection()
     super.onCreate(savedInstanceState)
+    appLanguageWatcherMixin.restoreCurrentProfile(savedInstanceState)
   }
 
   override fun onCreate(savedInstanceState: Bundle?, persistentState: PersistableBundle?) {
     ensureLayoutDirection()
     super.onCreate(savedInstanceState, persistentState)
+  }
+
+  override fun onSaveInstanceState(outState: Bundle) {
+    super.onSaveInstanceState(outState)
+    appLanguageWatcherMixin.saveCurrentProfile(outState)
   }
 
   override fun createFragmentComponent(fragment: Fragment): FragmentComponent {
@@ -84,7 +92,7 @@ abstract class InjectableAppCompatActivity :
     val activityLanguageLocaleHandler =
       activityLanguageActivityInjector.getActivityLanguageHandler()
 
-    val appLanguageWatcherMixin = activityLanguageActivityInjector.getAppLanguageWatcherMixin()
+    appLanguageWatcherMixin = activityLanguageActivityInjector.getAppLanguageWatcherMixin()
     initializeMixin(appLanguageWatcherMixin)
 
     return Configuration(newBase?.resources?.configuration).also { newConfiguration ->

@@ -998,6 +998,19 @@ class ProfileManagementController @Inject constructor(
     }
   }
 
+  /**
+   * Restores [profileId] as the current profile without treating it as a new login, so the
+   * profile's last logged in time, number of logins and the session ID are not changed. This is
+   * meant for restoring the current profile after the app's process is recreated, such as after a
+   * low-memory process death.
+   *
+   * @param profileId the ID of the profile to restore as the current profile.
+   * @return a [DataProvider] that indicates the success/failure of this operation. It fails if
+   *     [profileId] doesn't correspond to an existing profile.
+   */
+  fun restoreCurrentProfile(profileId: ProfileId): DataProvider<Any?> =
+    setCurrentProfileId(profileId)
+
   private fun setCurrentProfileId(profileId: ProfileId): DataProvider<Any?> {
     return dataProviders.createInMemoryDataProviderAsync(SET_CURRENT_PROFILE_ID_PROVIDER_ID) {
       val profileDatabase = profileDataStore.readDataAsync().await()

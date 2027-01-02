@@ -2,6 +2,7 @@ package org.oppia.android.app.translation
 
 import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -32,11 +33,13 @@ import org.oppia.android.app.model.ForcedActivityLanguageMode
 import org.oppia.android.app.model.OppiaLanguage
 import org.oppia.android.app.model.OppiaLanguage.BRAZILIAN_PORTUGUESE
 import org.oppia.android.app.model.OppiaLanguage.ENGLISH
+import org.oppia.android.app.model.OppiaLanguage.HINDI
 import org.oppia.android.app.model.OppiaRegion
 import org.oppia.android.app.model.ProfileId
 import org.oppia.android.app.player.state.itemviewmodel.SplitScreenInteractionModule
 import org.oppia.android.app.shim.ViewBindingShimModule
 import org.oppia.android.app.testing.activity.TestActivity
+import org.oppia.android.app.translation.AppLanguageWatcherMixin.Companion.CURRENT_PROFILE_ID_KEY
 import org.oppia.android.app.translation.testing.ActivityRecreatorTestModule
 import org.oppia.android.app.translation.testing.TestActivityRecreator
 import org.oppia.android.data.backends.gae.NetworkConfigProdModule
@@ -60,6 +63,7 @@ import org.oppia.android.domain.exploration.ExplorationProgressModule
 import org.oppia.android.domain.exploration.ExplorationStorageModule
 import org.oppia.android.domain.hintsandsolution.HintsAndSolutionConfigModule
 import org.oppia.android.domain.hintsandsolution.HintsAndSolutionProdModule
+import org.oppia.android.domain.locale.LocaleController
 import org.oppia.android.domain.onboarding.testing.ExpirationMetaDataRetrieverTestModule
 import org.oppia.android.domain.oppialogger.LogStorageModule
 import org.oppia.android.domain.oppialogger.LoggingIdentifierModule
@@ -68,6 +72,7 @@ import org.oppia.android.domain.oppialogger.analytics.CpuPerformanceSnapshotterM
 import org.oppia.android.domain.oppialogger.logscheduler.MetricLogSchedulerModule
 import org.oppia.android.domain.oppialogger.loguploader.LogReportWorkerModule
 import org.oppia.android.domain.platformparameter.PlatformParameterSingletonModule
+import org.oppia.android.domain.profile.ProfileManagementController
 import org.oppia.android.domain.question.QuestionModule
 import org.oppia.android.domain.translation.TranslationController
 import org.oppia.android.domain.workmanager.WorkManagerConfigurationModule
@@ -84,6 +89,8 @@ import org.oppia.android.testing.threading.TestDispatcherModule
 import org.oppia.android.testing.time.FakeOppiaClockModule
 import org.oppia.android.util.accessibility.AccessibilityTestModule
 import org.oppia.android.util.caching.AssetModule
+import org.oppia.android.util.extensions.getProto
+import org.oppia.android.util.extensions.putProto
 import org.oppia.android.util.gcsresource.GcsResourceModule
 import org.oppia.android.util.locale.testing.LocaleTestModule
 import org.oppia.android.util.logging.LoggerModule
@@ -95,6 +102,7 @@ import org.oppia.android.util.parser.image.GlideImageLoaderModule
 import org.oppia.android.util.parser.image.ImageParsingModule
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -135,6 +143,8 @@ class AppLanguageWatcherMixinTest {
   @Inject lateinit var translationController: TranslationController
   @Inject lateinit var profileTestHelper: ProfileTestHelper
   @Inject lateinit var monitorFactory: DataProviderTestMonitor.Factory
+  @Inject lateinit var profileManagementController: ProfileManagementController
+  @Inject lateinit var localeController: LocaleController
 
   @Before
   fun setUp() {
@@ -270,15 +280,208 @@ class AppLanguageWatcherMixinTest {
     )
   }
 
-  private fun updateAppLanguageTo(language: OppiaLanguage) {
+  @Test
+  fun testMixin_saveCurrentProfile_profileLoggedIn_savesProfileId() {
+    profileTestHelper.initializeProfiles() // Logs into the admin profile (ID 0).
+    runAlongsideTestActivity { mixin ->
+      val outState = Bundle()
+
+      mixin.saveCurrentProfile(outState)
+
+      assertThat(outState.getProto(CURRENT_PROFILE_ID_KEY, ProfileId.getDefaultInstance()))
+        .isEqualTo(ProfileId.newBuilder().setInternalId(0).build())
+    }
+  }
+
+  @Test
+  fun testMixin_saveCurrentProfile_noProfileLoggedIn_savesNothing() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      val outState = Bundle()
+
+      mixin.saveCurrentProfile(outState)
+
+      assertThat(outState.containsKey(CURRENT_PROFILE_ID_KEY)).isFalse()
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_noSavedState_doesNotRestoreProfile() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(savedInstanceState = null)
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId()).isNull()
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_savedStateWithoutProfileId_doesNotRestoreProfile() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(Bundle())
+      testCoroutineDispatchers.runCurrent()
+
+      // An empty bundle shouldn't result in the default profile ID (0) being restored.
+      assertThat(profileManagementController.getCurrentProfileId()).isNull()
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileLost_newAppLanguage_updatesLocaleAndRecreates() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    updateAppLanguageTo(BRAZILIAN_PORTUGUESE, internalProfileId = 1)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      // The restored profile's app language differs from the system language (English), so the
+      // locale should be updated and the activity should be recreated only once.
+      assertThat(profileManagementController.getCurrentProfileId())
+        .isEqualTo(ProfileId.newBuilder().setInternalId(1).build())
+      val localeContext = appLanguageLocaleHandler.getDisplayLocale().localeContext
+      assertThat(localeContext.languageDefinition.language).isEqualTo(BRAZILIAN_PORTUGUESE)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileLost_sameAppLanguage_doesNotRecreate() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    updateAppLanguageTo(ENGLISH, internalProfileId = 1)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      // The restored profile's app language matches the system language (English), so the
+      // activity shouldn't be recreated.
+      assertThat(profileManagementController.getCurrentProfileId())
+        .isEqualTo(ProfileId.newBuilder().setInternalId(1).build())
+      val localeContext = appLanguageLocaleHandler.getDisplayLocale().localeContext
+      assertThat(localeContext.languageDefinition.language).isEqualTo(ENGLISH)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileLost_systemLanguageChanges_doesNotRecreateAgain() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    updateAppLanguageTo(BRAZILIAN_PORTUGUESE, internalProfileId = 1)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      forceSystemLocale(Locale.Builder().setLanguage("hi").setRegion("IN").build())
+
+      // Once the profile is restored, the activity should follow the profile's app language rather
+      // than the system language, so a system language change shouldn't recreate it again.
+      val localeContext = appLanguageLocaleHandler.getDisplayLocale().localeContext
+      assertThat(localeContext.languageDefinition.language).isEqualTo(BRAZILIAN_PORTUGUESE)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(1)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileLost_systemLanguage_restoresWithoutRecreating() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_SYSTEM_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId())
+        .isEqualTo(ProfileId.newBuilder().setInternalId(1).build())
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_profileAlreadySet_doesNotChangeProfile() {
+    profileTestHelper.initializeProfiles() // Logs into the admin profile (ID 0).
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 1))
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId())
+        .isEqualTo(ProfileId.newBuilder().setInternalId(0).build())
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_nonExistentProfile_doesNotRestoreProfile() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 99))
+      testCoroutineDispatchers.runCurrent()
+
+      assertThat(profileManagementController.getCurrentProfileId()).isNull()
+      val localeContext = appLanguageLocaleHandler.getDisplayLocale().localeContext
+      assertThat(localeContext.languageDefinition.language).isEqualTo(ENGLISH)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(0)
+    }
+  }
+
+  @Test
+  fun testMixin_restoreCurrentProfile_nonExistentProfile_systemLanguageChanges_recreates() {
+    profileTestHelper.initializeProfiles(autoLogIn = false)
+    runAlongsideTestActivity { mixin ->
+      mixin.initialize(ForcedActivityLanguageMode.USE_APP_LANGUAGE)
+      testCoroutineDispatchers.runCurrent()
+
+      mixin.restoreCurrentProfile(createSavedStateWithProfileId(internalProfileId = 99))
+      testCoroutineDispatchers.runCurrent()
+
+      forceSystemLocale(Locale.Builder().setLanguage("hi").setRegion("IN").build())
+
+      // The profile couldn't be restored, so the activity should go back to following the system
+      // language and be recreated when it changes.
+      val localeContext = appLanguageLocaleHandler.getDisplayLocale().localeContext
+      assertThat(localeContext.languageDefinition.language).isEqualTo(HINDI)
+      assertThat(testActivityRecreator.getRecreateCount()).isEqualTo(1)
+    }
+  }
+
+  private fun updateAppLanguageTo(language: OppiaLanguage, internalProfileId: Int = 0) {
     val updateLanguageSelection = AppLanguageSelection.newBuilder().apply {
       selectedLanguage = language
     }.build()
     val updateProvider =
       translationController.updateAppLanguage(
-        ProfileId.newBuilder().setInternalId(0).build(), updateLanguageSelection
+        ProfileId.newBuilder().setInternalId(internalProfileId).build(), updateLanguageSelection
       )
     monitorFactory.waitForNextSuccessfulResult(updateProvider)
+  }
+
+  private fun forceSystemLocale(locale: Locale) {
+    context.applicationContext.resources.configuration.setLocale(locale)
+    Locale.setDefault(locale)
+    localeController.notifyPotentialLocaleChange()
+    testCoroutineDispatchers.runCurrent()
   }
 
   private fun launchTestActivity(): ActivityScenario<TestActivity> {
@@ -294,6 +497,11 @@ class AppLanguageWatcherMixinTest {
       scenario.onActivity { activity -> mixin = activity.appLanguageWatcherMixin }
       block(mixin)
     }
+  }
+
+  private fun createSavedStateWithProfileId(internalProfileId: Int): Bundle {
+    val profileId = ProfileId.newBuilder().setInternalId(internalProfileId).build()
+    return Bundle().apply { putProto(CURRENT_PROFILE_ID_KEY, profileId) }
   }
 
   private fun setUpTestApplicationComponent() {
