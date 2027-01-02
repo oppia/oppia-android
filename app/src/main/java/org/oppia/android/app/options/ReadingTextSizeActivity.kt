@@ -35,22 +35,35 @@ class ReadingTextSizeActivity : InjectableAutoLocalizedAppCompatActivity() {
       savedInstanceState?.retrieveStateBundle()?.selectedReadingTextSize
         ?: retrieveActivityParams().readingTextSize
     readingTextSizeActivityPresenter.handleOnCreate(readingTextSize)
+    if (savedInstanceState != null) {
+      prepareResult(readingTextSize)
+    }
 
     onBackPressedDispatcher.addCallback(
       this,
       object : OnBackPressedCallback(/* enabled = */ true) {
         override fun handleOnBackPressed() {
-          val resultBundle = ReadingTextSizeActivityResultBundle.newBuilder().apply {
-            selectedReadingTextSize = readingTextSizeActivityPresenter.getSelectedReadingTextSize()
-          }.build()
-          val intent = Intent().apply {
-            putProtoExtra(MESSAGE_READING_TEXT_SIZE_RESULTS_KEY, resultBundle)
-          }
-          setResult(RESULT_OK, intent)
+          prepareResult(readingTextSizeActivityPresenter.getSelectedReadingTextSize())
           finish()
         }
       }
     )
+  }
+
+  /** Stages the selection so a system finish can return it without a dispatcher callback. */
+  fun onTextSizeSelected(textSize: ReadingTextSize) {
+    readingTextSizeActivityPresenter.setSelectedReadingTextSize(textSize)
+    prepareResult(textSize)
+  }
+
+  private fun prepareResult(textSize: ReadingTextSize) {
+    val resultBundle = ReadingTextSizeActivityResultBundle.newBuilder().apply {
+      selectedReadingTextSize = textSize
+    }.build()
+    val intent = Intent().apply {
+      putProtoExtra(MESSAGE_READING_TEXT_SIZE_RESULTS_KEY, resultBundle)
+    }
+    setResult(RESULT_OK, intent)
   }
 
   companion object {

@@ -50,8 +50,7 @@ class ReadingTextSizeFragmentPresenter @Inject constructor(
     // The first branch of (when) will be used in the case of multipane
     when (val parentActivity = fragment.activity) {
       is OptionsActivity -> parentActivity.optionActivityPresenter.updateReadingTextSize(textSize)
-      is ReadingTextSizeActivity ->
-        parentActivity.readingTextSizeActivityPresenter.setSelectedReadingTextSize(textSize)
+      is ReadingTextSizeActivity -> parentActivity.onTextSizeSelected(textSize)
     }
   }
 
