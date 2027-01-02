@@ -1,12 +1,20 @@
 package org.oppia.android.util.parser.svg
 
+import android.graphics.Canvas
+import android.graphics.Picture
 import android.graphics.RectF
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.oppia.android.util.parser.image.ImageTransformation
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.annotation.LooperMode
+import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowPicture
 
 /** Tests for [ScalableVectorGraphic]. */
 // FunctionName: test names are conventionally named with underscores.
@@ -269,6 +277,26 @@ class ScalableVectorGraphicTest {
   }
 
   @Test
+  @Config(shadows = [RecordingShadowPicture::class])
+  fun testRenderToBlockPicture_preserving_contentOverflowsViewBox_drawsOverflowInPadding() {
+    // The content sticks out of the 100x100 SVG by 10 pixels above and below, which exactly fills
+    // the padding of the 100x120 box.
+    val svg = ScalableVectorGraphic(SVG_100_BY_100_WITH_OVERFLOWING_CONTENT)
+      .withFilenameSizePreservingAspectRatio(width = 100, height = 120)
+
+    val picture = svg.renderToBlockPicture()
+
+    // The content needs to be drawn directly into the picture. Android clips a nested picture to its
+    // own bounds, which would cut off the overflow.
+    val canvas = shadowOf(Shadow.extract<RecordingShadowPicture>(picture).recordingCanvas)
+    assertThat(canvas.pathPaintHistoryCount).isEqualTo(1)
+    val contentBounds = RectF().also { canvas.getDrawnPath(0).computeBounds(it, /* exact= */ true) }
+    val documentBounds = checkNotNull(svg.computeLetterboxedPictureSize()).documentBounds
+    contentBounds.offset(documentBounds.left, documentBounds.top)
+    assertThat(contentBounds).isEqualTo(RectF(0f, 0f, 100f, 120f))
+  }
+
+  @Test
   fun testRenderToBlockPicture_preserving_svgAllowsStretching_pictureHasDocumentSize() {
     // SVGs that opt into stretching are still stretched, like they are on web.
     val svg = ScalableVectorGraphic(SVG_VIEW_BOX_144_BY_108_STRETCHABLE)
@@ -345,6 +373,18 @@ class ScalableVectorGraphicTest {
     )
   }
 
+  /** A [ShadowPicture] that exposes the [Canvas] that its picture was recorded with. */
+  @Implements(Picture::class)
+  class RecordingShadowPicture : ShadowPicture() {
+    /** The [Canvas] most recently returned by [beginRecording]. */
+    lateinit var recordingCanvas: Canvas
+      private set
+
+    @Implementation
+    override fun beginRecording(width: Int, height: Int): Canvas =
+      super.beginRecording(width, height).also { recordingCanvas = it }
+  }
+
   private companion object {
     private const val TOLERANCE = 1e-3f
 
@@ -371,6 +411,10 @@ class ScalableVectorGraphicTest {
     private const val SVG_100_BY_100_WITHOUT_VIEW_BOX =
       "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\">" +
         "<rect width=\"100\" height=\"100\"/></svg>"
+
+    private const val SVG_100_BY_100_WITH_OVERFLOWING_CONTENT =
+      "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"" +
+        " viewBox=\"0 0 100 100\"><rect y=\"-10\" width=\"100\" height=\"120\"/></svg>"
 
     private const val SVG_WITHOUT_SIZE =
       "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"10\" height=\"10\"/></svg>"
