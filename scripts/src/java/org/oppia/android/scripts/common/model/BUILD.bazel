@@ -12,3 +12,12 @@ kt_jvm_library(
     visibility = ["//scripts:oppia_script_library_visibility"],
     deps = ["//third_party:moshi"],
 )
+
+kt_jvm_library(
+    name = "github_pull_request",
+    testonly = True,
+    srcs = ["GitHubPullRequest.kt"],
+    plugins = ["//tools:moshi_annotation_processor_plugin"],
+    visibility = ["//scripts:oppia_script_library_visibility"],
+    deps = ["//third_party:moshi"],
+)

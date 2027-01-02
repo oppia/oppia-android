@@ -112,6 +112,7 @@ echo "********************************"
 echo "Running TODO correctness checks"
 echo "********************************"
 bazel run //scripts:todo_open_check -- $(pwd) scripts/assets/todo_open_exemptions.pb || FAILURES=$((FAILURES+1))
+bazel run //scripts:todo_closing_issues_check -- $(pwd) || FAILURES=$((FAILURES+1))
 echo ""
 
 if [ "$FAILURES" -gt 0 ]; then

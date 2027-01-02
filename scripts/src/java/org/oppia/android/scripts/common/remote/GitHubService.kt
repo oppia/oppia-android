@@ -1,14 +1,18 @@
 package org.oppia.android.scripts.common.remote
 
+import org.oppia.android.scripts.common.model.GitHubGraphQlRequest
 import org.oppia.android.scripts.common.model.GitHubIssue
+import org.oppia.android.scripts.common.model.GitHubPullRequestQueryResponse
 import retrofit2.Call
+import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Headers
+import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/** Retrofit service for interacting with GitHub's REST API. */
+/** Retrofit service for interacting with GitHub's REST and GraphQL APIs. */
 interface GitHubService {
 
   /**
@@ -37,4 +41,22 @@ interface GitHubService {
     @Query("page") pageNumber: Int,
     @Query("per_page") countPerPage: Int = 100
   ): Call<List<GitHubIssue>>
+
+  /**
+   * Runs a GraphQL query that looks up pull requests.
+   *
+   * This uses GraphQL instead of the REST API since the issues that a pull request will close
+   * (i.e. its 'closingIssuesReferences') are only available through GraphQL.
+   *
+   * API reference: https://docs.github.com/en/graphql/reference/objects#pullrequest.
+   *
+   * @param authorizationBearer the authorization access token bearer to allow repository reading
+   * @param request the query to run, along with its variables
+   * @return the [GitHubPullRequestQueryResponse] containing the query's result (as a [Call])
+   */
+  @POST("graphql")
+  fun queryPullRequests(
+    @Header("Authorization") authorizationBearer: String,
+    @Body request: GitHubGraphQlRequest
+  ): Call<GitHubPullRequestQueryResponse>
 }

@@ -50,6 +50,7 @@ kt_jvm_library(
     deps = [
         ":command_executor",
         "//scripts/src/java/org/oppia/android/scripts/common/model:github_issue",
+        "//scripts/src/java/org/oppia/android/scripts/common/model:github_pull_request",
         "//scripts/src/java/org/oppia/android/scripts/common/remote:github_service",
         "//third_party:com_squareup_okhttp3_okhttp",
         "//third_party:com_squareup_retrofit2_converter-moshi",
