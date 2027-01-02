@@ -176,7 +176,10 @@ kt_android_library(
     srcs = [
         "TextPictureDrawable.kt",
     ],
-    visibility = ["//utility/src/main/java/org/oppia/android/util/parser/svg:__pkg__"],
+    visibility = [
+        "//utility/src/main/java/org/oppia/android/util/parser/svg:__pkg__",
+        "//utility/src/test/java/org/oppia/android/util/parser/image:__pkg__",
+    ],
     deps = [
         "//utility/src/main/java/org/oppia/android/util/parser/svg:scalable_vector_graphic",
         "//utility/src/main/java/org/oppia/android/util/parser/svg:svg_picture_drawable",

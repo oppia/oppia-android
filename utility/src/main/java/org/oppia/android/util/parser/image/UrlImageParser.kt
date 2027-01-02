@@ -3,18 +3,26 @@ package org.oppia.android.util.parser.image
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.text.Html
 import android.util.DisplayMetrics
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.RelativeLayout
 import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
 import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.transition.Transition
 import org.oppia.android.util.R
@@ -80,7 +88,6 @@ class UrlImageParser private constructor(
       imageDownloadUrlTemplate.formatForMachines(entityType, entityId, filename)
     }
     val imageUrl = "$gcsPrefix/$gcsResourceName/$imagePath"
-    val proxyDrawable = ProxyDrawable()
     // TODO(#1039): Introduce custom type OppiaImage for rendering Bitmap and Svg.
     val isSvg = machineLocale.run {
       imageUrl.endsWithIgnoreCase("svg") || imageUrl.endsWithIgnoreCase("svgz")
@@ -90,6 +97,7 @@ class UrlImageParser private constructor(
       consoleLogger.w("UrlImageParser", "Forcing image $filename to block image")
       BLOCK_IMAGE
     } else type
+    val proxyDrawable = ProxyDrawable(context, isBlockImage = adjustedType == BLOCK_IMAGE)
 
     return when (adjustedType) {
       INLINE_TEXT_IMAGE -> {
@@ -133,7 +141,7 @@ class UrlImageParser private constructor(
     equationColor: Int,
     type: ImageRetriever.Type
   ): Drawable {
-    return ProxyDrawable().also { drawable ->
+    return ProxyDrawable(context, isBlockImage = false).also { drawable ->
       imageLoader.loadMathDrawable(
         rawLatex,
         lineHeight,
@@ -256,13 +264,13 @@ class UrlImageParser private constructor(
         val maxAvailableWidth = when (layoutParams.width) {
           ViewGroup.LayoutParams.WRAP_CONTENT -> {
             // Assume that wrap_content cases means that the view cannot exceed its parent's width
-            // minus margins.
+            // minus margins (and any offset from sibling views such as a radio button).
             val parent = htmlContentTextView.parent
             if (parent is View && layoutParams is ViewGroup.MarginLayoutParams) {
-              // Only pick the computed space if it allows the view to expand to accommodate larger
-              // images.
-              max(viewWidth, parent.width - (layoutParams.leftMargin + layoutParams.rightMargin))
-            } else viewWidth
+              computeWrapContentAvailableWidth(
+                htmlContentTextView, parent, layoutParams, viewWidth, padding
+              )
+            } else (viewWidth - (padding.left + padding.right)).coerceAtLeast(0)
           }
           ViewGroup.LayoutParams.MATCH_PARENT -> {
             // match_parent means the view's width likely represents the maximum space that can be
@@ -276,6 +284,11 @@ class UrlImageParser private constructor(
         var drawableHeight = drawable.intrinsicHeight.toFloat()
         val maxContentItemPadding =
           context.resources.getDimensionPixelSize(R.dimen.maximum_content_item_padding)
+        val blockBackgroundPadding = if (proxyDrawable.shouldDrawBackground()) {
+          proxyDrawable.backgroundPadding
+        } else 0
+        val maxTotalWidth = maxAvailableWidth - maxContentItemPadding
+        val maxDrawableWidth = maxTotalWidth - 2 * blockBackgroundPadding
         if (autoResizeImage) {
           // Treat the drawable's dimensions as dp so that the image scales for higher density
           // displays.
@@ -300,37 +313,41 @@ class UrlImageParser private constructor(
             drawableWidth *= multipleFactor
           }
 
-          val maximumImageSize = maxAvailableWidth - maxContentItemPadding
-          if (drawableWidth >= maximumImageSize) {
+          if (maxDrawableWidth > 0 && drawableWidth >= maxDrawableWidth) {
             // The multipleFactor value is used to make sure that the aspect ratio of the image
             // remains the same. Example: Height is 420, width is 440 and maximumImageSize is 200.
             // Then multipleFactor will be (200/440). The new height will be 191 and new width will
             // be 200.
             val multipleFactor = if (drawableHeight >= drawableWidth) {
               // If height is greater then the width, multipleFactor value is determined by height.
-              (maximumImageSize.toFloat() / drawableHeight)
+              (maxDrawableWidth.toFloat() / drawableHeight)
             } else {
               // If height is greater then the width, multipleFactor value is determined by width.
-              (maximumImageSize.toFloat() / drawableWidth)
+              (maxDrawableWidth.toFloat() / drawableWidth)
             }
             drawableHeight *= multipleFactor
             drawableWidth *= multipleFactor
           }
         }
 
-        if (drawableWidth >= (maxAvailableWidth - maxContentItemPadding)) {
-          drawableWidth -= maxContentItemPadding
+        if (maxDrawableWidth > 0 && drawableWidth > maxDrawableWidth) {
+          val scaleFactor = maxDrawableWidth.toFloat() / drawableWidth
+          drawableWidth = maxDrawableWidth.toFloat()
+          drawableHeight *= scaleFactor
         }
 
+        val totalWidth = drawableWidth + 2 * blockBackgroundPadding
+        val totalHeight = drawableHeight + 2 * blockBackgroundPadding
+
         val drawableLeft = if (imageCenterAlign && !isRTLMode()) {
-          calculateInitialMargin(maxAvailableWidth, drawableWidth)
+          calculateInitialMargin(maxAvailableWidth, totalWidth)
         } else {
           0f
         }
 
         val drawableTop = 0f
-        val drawableRight = drawableLeft + drawableWidth
-        val drawableBottom = drawableTop + drawableHeight
+        val drawableRight = drawableLeft + totalWidth
+        val drawableBottom = drawableTop + totalHeight
         return Rect(
           drawableLeft.toInt(), drawableTop.toInt(), drawableRight.toInt(), drawableBottom.toInt()
         )
@@ -445,8 +462,31 @@ class UrlImageParser private constructor(
    * A [Drawable] that can be created & used immediately, but whose drawing properties will be
    * defined later, asynchronously.
    */
-  private class ProxyDrawable : Drawable() {
+  private class ProxyDrawable(
+    private val context: Context,
+    private val isBlockImage: Boolean
+  ) : Drawable() {
     private var drawable: Drawable? = null
+    private val backgroundRect = RectF()
+    private val backgroundPaint by lazy {
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ResourcesCompat.getColor(
+          context.resources,
+          R.color.component_color_shared_block_image_background_color,
+          null
+        )
+      }
+    }
+    private val cornerRadius by lazy {
+      context.resources.getDimension(R.dimen.block_image_background_corner_radius)
+    }
+    val backgroundPadding by lazy {
+      context.resources.getDimensionPixelSize(R.dimen.block_image_background_padding)
+    }
+
+    fun shouldDrawBackground(): Boolean {
+      return isBlockImage && Color.alpha(backgroundPaint.color) > 0
+    }
 
     /** Initializes the drawable with the specified root [Drawable] and [bounds]. */
     fun initialize(drawable: Drawable, bounds: Rect) {
@@ -455,11 +495,20 @@ class UrlImageParser private constructor(
     }
 
     override fun draw(canvas: Canvas) {
-      val currentDrawable = drawable
-      drawable?.apply {
-        bounds = this@ProxyDrawable.bounds
+      val currentDrawable = drawable ?: return
+      if (shouldDrawBackground() && !bounds.isEmpty) {
+        backgroundRect.set(bounds)
+        canvas.drawRoundRect(backgroundRect, cornerRadius, cornerRadius, backgroundPaint)
+        currentDrawable.setBounds(
+          bounds.left + backgroundPadding,
+          bounds.top + backgroundPadding,
+          bounds.right - backgroundPadding,
+          bounds.bottom - backgroundPadding
+        )
+      } else {
+        currentDrawable.bounds = bounds
       }
-      currentDrawable?.draw(canvas)
+      currentDrawable.draw(canvas)
     }
 
     override fun setAlpha(alpha: Int) {
@@ -526,6 +575,49 @@ class UrlImageParser private constructor(
 private fun calculateInitialMargin(availableAreaWidth: Int, drawableWidth: Float): Float {
   val margin = (availableAreaWidth - drawableWidth) / 2
   return margin.coerceAtLeast(0f)
+}
+
+private fun computeWrapContentAvailableWidth(
+  view: TextView,
+  parent: View,
+  layoutParams: ViewGroup.MarginLayoutParams,
+  viewWidth: Int,
+  padding: Rect
+): Int {
+  val isCenteredHorizontally = when (layoutParams) {
+    is RelativeLayout.LayoutParams -> {
+      layoutParams.rules[RelativeLayout.CENTER_HORIZONTAL] != 0 ||
+        layoutParams.rules[RelativeLayout.CENTER_IN_PARENT] != 0
+    }
+    is FrameLayout.LayoutParams -> {
+      (layoutParams.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.CENTER_HORIZONTAL
+    }
+    is LinearLayout.LayoutParams -> {
+      (layoutParams.gravity and Gravity.HORIZONTAL_GRAVITY_MASK) == Gravity.CENTER_HORIZONTAL
+    }
+    else -> false
+  }
+  val unpositionedAvailableSpace =
+    parent.width - parent.paddingLeft - parent.paddingRight -
+      (layoutParams.leftMargin + layoutParams.rightMargin)
+  val availableParentSpace = if (isCenteredHorizontally) {
+    unpositionedAvailableSpace
+  } else if (view.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+    if (view.right > 0) {
+      view.right - parent.paddingLeft - layoutParams.leftMargin
+    } else {
+      unpositionedAvailableSpace
+    }
+  } else {
+    val minStartOffset = parent.paddingLeft + layoutParams.leftMargin
+    if (parent.width > 0 && view.left >= minStartOffset) {
+      parent.width - parent.paddingRight - layoutParams.rightMargin - view.left
+    } else {
+      unpositionedAvailableSpace
+    }
+  }
+  // Only pick the computed space if it allows the view to expand to accommodate larger images.
+  return (max(viewWidth, availableParentSpace) - (padding.left + padding.right)).coerceAtLeast(0)
 }
 
 // References: https://stackoverflow.com/a/51865494 and
