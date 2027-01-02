@@ -22,9 +22,9 @@ class ScalableVectorGraphic {
   private var shouldPreserveAspectRatio: Boolean = false
   val transformations: List<ImageTransformation>
 
-  /** Constructs a new [ScalableVectorGraphic] from the specified SVG source code. */
-  constructor(svgSource: String) {
-    parsedSvg = lazy { SVG.getFromString(svgSource) }
+  /** Constructs a new [ScalableVectorGraphic] from plain or gzip-compressed SVG bytes. */
+  constructor(svgSource: ByteArray) {
+    parsedSvg = lazy { SVG.getFromInputStream(svgSource.inputStream()) }
     transformations = listOf()
   }
 

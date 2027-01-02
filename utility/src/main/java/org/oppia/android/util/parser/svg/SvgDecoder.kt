@@ -8,7 +8,7 @@ import com.bumptech.glide.load.resource.SimpleResource
 import com.bumptech.glide.request.RequestOptions
 import java.io.InputStream
 
-/** Decodes an SVG internal representation from an {@link InputStream}. */
+/** Decodes plain and gzip-compressed SVGs from an [InputStream]. */
 class SvgDecoder : ResourceDecoder<InputStream?, ScalableVectorGraphic?> {
 
   override fun handles(source: InputStream, options: Options): Boolean =
@@ -19,10 +19,8 @@ class SvgDecoder : ResourceDecoder<InputStream?, ScalableVectorGraphic?> {
     width: Int,
     height: Int,
     options: Options
-  ): Resource<ScalableVectorGraphic?> {
-    val svgSource = source.bufferedReader().readLines().joinToString(separator = "\n")
-    return SimpleResource(ScalableVectorGraphic(svgSource))
-  }
+  ): Resource<ScalableVectorGraphic?> =
+    SimpleResource(ScalableVectorGraphic(source.readBytes()))
 
   companion object {
     // Reference: https://stackoverflow.com/q/54360199.

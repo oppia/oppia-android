@@ -1,0 +1,18 @@
+"""
+Kotlin tools for generating development image-rendering assets.
+"""
+
+load("@io_bazel_rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_library")
+
+kt_jvm_library(
+    name = "generate_dev_test_images_lib",
+    srcs = ["GenerateDevTestImages.kt"],
+    visibility = ["//scripts:oppia_script_test_visibility"],
+)
+
+kt_jvm_binary(
+    name = "generate_dev_test_images",
+    main_class = "org.oppia.android.scripts.assets.GenerateDevTestImagesKt",
+    visibility = ["//domain:__pkg__"],
+    runtime_deps = [":generate_dev_test_images_lib"],
+)

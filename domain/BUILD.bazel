@@ -26,6 +26,20 @@ package_group(
     packages = ["//domain/..."],
 )
 
+genrule(
+    name = "generate_dev_image_rendering_test_images",
+    srcs = ["src/main/assets/dev_image_rendering_test/images/test_image.svg"],
+    outs = [
+        "src/main/assets/dev_image_rendering_test/images/test_image.png",
+        "src/main/assets/dev_image_rendering_test/images/test_image.svgz",
+    ],
+    cmd = "$(location //scripts/src/java/org/oppia/android/scripts/assets:generate_dev_test_images) $(location src/main/assets/dev_image_rendering_test/images/test_image.svg) $(@D)/src/main/assets/dev_image_rendering_test/images/test_image.png $(@D)/src/main/assets/dev_image_rendering_test/images/test_image.svgz",
+    tools = [
+        "//scripts/src/java/org/oppia/android/scripts/assets:generate_dev_test_images",
+        "@bazel_tools//tools/jdk:current_java_runtime",
+    ],
+)
+
 # Source files that have been migrated to their own package-based libraries. Files added to this
 # list will be excluded automatically from the top-level utility library. It is recommended to use
 # globs here to ensure that new files added to migrated packages don't accidentally get included in the
@@ -39,6 +53,16 @@ MIGRATED_PROD_FILES = glob([
     "src/main/java/org/oppia/android/domain/state/*.kt",
     "src/main/java/org/oppia/android/domain/survey/*.kt",
 ])
+
+local_assets_library(
+    name = "dev_image_rendering_test_assets",
+    assets_dir = "src/main/assets/dev_image_rendering_test",
+    image_assets = [
+        ":src/main/assets/dev_image_rendering_test/images/test_image.png",
+        ":src/main/assets/dev_image_rendering_test/images/test_image.svgz",
+    ],
+    visibility = ["//:oppia_binary_visibility"],
+)
 
 local_assets_library(
     name = "domain_dev_assets",

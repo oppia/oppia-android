@@ -15,6 +15,7 @@ import org.oppia.android.app.devoptions.ForceDownloadRemoteParametersDialogFragm
 import org.oppia.android.app.devoptions.PendingChangesDialogFragment
 import org.oppia.android.app.devoptions.featureflags.FeatureFlagsFragment
 import org.oppia.android.app.devoptions.forcenetworktype.ForceNetworkTypeFragment
+import org.oppia.android.app.devoptions.imagerendering.ImageRenderingFragment
 import org.oppia.android.app.devoptions.markchapterscompleted.MarkChaptersCompletedFragment
 import org.oppia.android.app.devoptions.markstoriescompleted.MarkStoriesCompletedFragment
 import org.oppia.android.app.devoptions.marktopicscompleted.MarkTopicsCompletedFragment
@@ -161,6 +162,7 @@ interface FragmentComponentImpl : FragmentComponent, ViewComponentBuilderInjecto
   fun inject(hintsAndSolutionQuestionManagerFragment: HintsAndSolutionQuestionManagerFragment)
   fun inject(homeFragment: HomeFragment)
   fun inject(imageRegionSelectionTestFragment: ImageRegionSelectionTestFragment)
+  fun inject(imageRenderingFragment: ImageRenderingFragment)
   fun inject(languageDialogFragment: LanguageDialogFragment)
   fun inject(licenseListFragment: LicenseListFragment)
   fun inject(licenseTextViewerFragment: LicenseTextViewerFragment)

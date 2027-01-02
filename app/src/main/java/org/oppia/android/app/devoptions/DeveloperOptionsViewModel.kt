@@ -38,6 +38,8 @@ class DeveloperOptionsViewModel @Inject constructor(
   private val routeToForceNetworkTypeListener = activity as RouteToForceNetworkTypeListener
   private val routeToMathExpressionParserTestListener =
     activity as RouteToMathExpressionParserTestListener
+  private val routeToImageRenderingTestListener =
+    activity as RouteToImageRenderingTestListener
   private val routeToFeatureFlagsListener = activity as RouteToFeatureFlagsListener
   private val routeToPlatformParametersListener = activity as RouteToPlatformParametersListener
   private val addOneProfileButtonClickListener =
@@ -71,7 +73,10 @@ class DeveloperOptionsViewModel @Inject constructor(
         routeToFeatureFlagsListener,
         routeToPlatformParametersListener
       ),
-      DeveloperOptionsTestParsersViewModel(routeToMathExpressionParserTestListener),
+      DeveloperOptionsTestParsersViewModel(
+        routeToMathExpressionParserTestListener,
+        routeToImageRenderingTestListener
+      ),
       DeveloperOptionsAddAndDeleteProfilesViewModel(
         addOneProfileButtonClickListener,
         addThreeProfilesButtonClickListener,
