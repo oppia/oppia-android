@@ -367,6 +367,9 @@
   <!-- Profile Login Activity -->
   <color name="component_color_profile_login_background_color">@color/color_palette_profile_login_background_color</color>
   <color name="component_color_profile_login_primary_text_color">@color/color_palette_profile_login_primary_text_color</color>
+  <color name="component_color_profile_login_dialog_input_box_border_color">@color/color_palette_primary_text_color</color>
+  <color name="component_color_profile_login_dialog_input_text_color">@color/color_palette_primary_text_color</color>
+  <color name="component_color_profile_login_dialog_input_label_color">@color/color_palette_primary_text_color</color>
   <color name="component_color_profile_login_button_text_color">@color/color_palette_profile_login_button_text_color</color>
   <color name="component_color_profile_login_focused_outline_color">@color/color_palette_profile_login_focused_outline_color</color>
   <color name="component_color_profile_login_unfocused_outline_color">@color/color_palette_profile_login_unfocused_state_color</color>
