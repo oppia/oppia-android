@@ -19,8 +19,11 @@ kt_jvm_library(
     name = "string_resource_parser",
     testonly = True,
     srcs = ["StringResourceParser.kt"],
+    resource_strip_prefix = "config/src/java",
+    resources = ["//config/src/java/org/oppia/android/config:all_language_definitions"],
     visibility = ["//scripts:oppia_script_test_visibility"],
     deps = [
+        "//model/src/main/proto:languages_java_proto",
         "//scripts/src/java/org/oppia/android/scripts/common:repository_file",
     ],
 )
@@ -32,6 +35,7 @@ kt_jvm_library(
     visibility = ["//scripts:oppia_script_binary_visibility"],
     deps = [
         ":string_resource_parser",
+        "//model/src/main/proto:languages_java_proto",
     ],
 )
 
